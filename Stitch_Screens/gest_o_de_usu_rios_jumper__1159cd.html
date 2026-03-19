@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Gestão de Usuários - Admin</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#a6d63d",
+                        "background-light": "#f7f7f7",
+                        "background-dark": "#0a0a0a",
+                        "surface-dark": "#161616",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            min-height: max(884px, 100dvh);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .fill-1 {
+            font-variation-settings: 'FILL' 1;
+        }
+    </style>
+</head>
+<body class="bg-background-dark font-display text-slate-100">
+<div class="relative flex min-h-screen w-full flex-col max-w-md mx-auto bg-surface-dark shadow-xl overflow-x-hidden">
+<!-- Header -->
+<div class="flex items-center bg-surface-dark p-4 pb-2 justify-between sticky top-0 z-10 border-b border-white/5">
+<div class="text-primary flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-primary/10 cursor-pointer">
+<span class="material-symbols-outlined">arrow_back</span>
+</div>
+<h2 class="text-slate-100 text-lg font-bold leading-tight tracking-[-0.015em] flex-1 ml-2">Gestão de Usuários</h2>
+<div class="text-primary flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-primary/10 cursor-pointer">
+<span class="material-symbols-outlined">more_vert</span>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="px-4 py-4 sticky top-[61px] bg-surface-dark z-10">
+<label class="flex flex-col min-w-40 h-12 w-full">
+<div class="flex w-full flex-1 items-stretch rounded-lg h-full">
+<div class="text-slate-400 flex border-none bg-white/5 items-center justify-center pl-4 rounded-l-lg border-r-0">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-slate-100 focus:outline-0 focus:ring-2 focus:ring-primary/20 border-none bg-white/5 h-full placeholder:text-slate-500 px-4 rounded-l-none border-l-0 pl-2 text-base font-normal leading-normal" placeholder="Buscar funcionários..." value=""/>
+</div>
+</label>
+</div>
+<!-- User List Content -->
+<div class="flex-1 overflow-y-auto pb-24">
+<!-- Section Title -->
+<div class="px-4 py-2">
+<p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Equipe (24)</p>
+</div>
+<!-- User Row 1 (Ativo) -->
+<div class="border-b border-white/5">
+<div class="flex items-center gap-4 bg-surface-dark px-4 min-h-[72px] py-2 justify-between">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-12 w-12 border-2 border-primary/20" data-alt="Avatar de funcionário masculino sorridente" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDo7tuYatZL0pM6Nm_ywuSCfQ19myRBKBFKFgj6nHAWJVmQ0o4kO24OLPzENET5wLBEJl4G84LY0lP16q0Djd2ChGDIKXr6bdi-gl6dPo8-HlPiQeaOzdth7APL93vOvqoV0JmUdqNuupcltkzSevWFJkAhVClaR8QlWsaS_2K1-zDI8VlXnnfZsBRW1XrZqpyS6qBe-lfx32v_Jhsa3OcZWB5BzABhAq7qijnR4oSoa340wlHINv5STQ3NiKM5jmd93o5CyRXpyCAI");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-100 text-base font-semibold leading-tight">Carlos Silva</p>
+<p class="text-slate-500 text-sm font-normal">Gerente de Vendas</p>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Ativo</span>
+</div>
+</div>
+<div class="flex items-center gap-4 bg-surface-dark px-4 pb-3 justify-end">
+<button class="flex items-center gap-2 text-primary text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-sm">lock_reset</span>
+                    Redefinir Senha
+                </button>
+</div>
+</div>
+<!-- User Row 2 (Inativo) -->
+<div class="border-b border-white/5">
+<div class="flex items-center gap-4 bg-surface-dark px-4 min-h-[72px] py-2 justify-between">
+<div class="flex items-center gap-4 opacity-70">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-12 w-12 border-2 border-white/10" data-alt="Avatar de funcionária feminina com óculos" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBKTv7dbcspoCegZolHAvO3SwCGpXLtj1Y6lRq54MvnPBWDLfEo4nzAsDtQYKxn45fIfG1uqZQViLChK9HFp3pSoBASYvzEP0x4BJIMmXLEoF2hBw9jj2Mx3KZZzEUjisVLQhcGrJ5zhmGmEM4Blh6aRjDhRoLfhQN1he0YHtpU9QC2ZUpSef__6_i_VVd8gqrOIe6joV_lTYYqMiA2gkp_nsciUdicUf0ZRmmHklujYRyDjjr26IT2c-zlAN7O3E-cLG8LFD9uf25q");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-100 text-base font-semibold leading-tight">Ana Oliveira</p>
+<p class="text-slate-500 text-sm font-normal">Analista de Marketing</p>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-slate-400">Inativo</span>
+</div>
+</div>
+<div class="flex items-center gap-4 bg-surface-dark px-4 pb-3 justify-end">
+<button class="flex items-center gap-2 text-primary text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-sm">lock_reset</span>
+                    Redefinir Senha
+                </button>
+</div>
+</div>
+<!-- User Row 3 (Ativo) -->
+<div class="border-b border-white/5">
+<div class="flex items-center gap-4 bg-surface-dark px-4 min-h-[72px] py-2 justify-between">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-12 w-12 border-2 border-primary/20" data-alt="Avatar de funcionário jovem barba curta" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAVb_07ZP87_BQ0KaSAbb3bdIm2m-E4QsEhQyfYoz0HbuLLz8EgjFlMSR4itXcoZthJV60g-knU58spiQ6WCeilTCkTBvF-2m6-8qQYi4qgOG_2W1FegW8dOn5pZXL-4PvFmF3csp2gFXSUqVwu4rOYje6ORJzeuaLxeElqncOztU65ICbGZw_MGqv6Y9fEjmyMJbnx8eA5Sh-aZa7HD8L8d_AtA6TGXEHSwnlEsfEP5dTB865ixyyaVaAuHEHnB609b0rH0XL1BOgF");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-100 text-base font-semibold leading-tight">Ricardo Santos</p>
+<p class="text-slate-500 text-sm font-normal">Desenvolvedor Pleno</p>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Ativo</span>
+</div>
+</div>
+<div class="flex items-center gap-4 bg-surface-dark px-4 pb-3 justify-end">
+<button class="flex items-center gap-2 text-primary text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-sm">lock_reset</span>
+                    Redefinir Senha
+                </button>
+</div>
+</div>
+<!-- User Row 4 (Ativo) -->
+<div class="border-b border-white/5">
+<div class="flex items-center gap-4 bg-surface-dark px-4 min-h-[72px] py-2 justify-between">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-12 w-12 border-2 border-primary/20" data-alt="Avatar de funcionária feminina cabelo cacheado" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDJCbjKrlRzAbMlltUJ8PFugA4wUwQ0oXFwfqtUBRjZQRgM2u_zJKsayLDqpaeEDfcD_CSWl7bQj70RDVgihZW2GPNHHM6OTct8DliU4zPyJf15hYi276oTebDqri6M-PllbLdwupsg0IKlU0IWNbl1f3zzOJLlXajei58Rzv4ajqRFau064ZwpvD51OMgUSzLsf3LhO69DYl1pKlKCC5bwVDaTC0P6YMnq1UsE-7lvqne2oEUtRPogQ5UbbcIACzKzKEWtiZrovRrI");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-100 text-base font-semibold leading-tight">Juliana Lima</p>
+<p class="text-slate-500 text-sm font-normal">Designer UI/UX</p>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Ativo</span>
+</div>
+</div>
+<div class="flex items-center gap-4 bg-surface-dark px-4 pb-3 justify-end">
+<button class="flex items-center gap-2 text-primary text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-sm">lock_reset</span>
+                    Redefinir Senha
+                </button>
+</div>
+</div>
+</div>
+<!-- Floating Action Button -->
+<button class="fixed bottom-24 right-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-black shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all active:scale-95 z-20">
+<span class="material-symbols-outlined text-3xl font-bold">add</span>
+</button>
+<!-- Bottom Navigation Bar -->
+<div class="fixed bottom-0 w-full max-w-md border-t border-white/5 bg-surface-dark/80 backdrop-blur-md px-4 pb-6 pt-2 z-10">
+<div class="flex gap-2">
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<span class="material-symbols-outlined">home</span>
+<p class="text-[10px] font-medium leading-normal tracking-wide">Início</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-primary" href="#">
+<span class="material-symbols-outlined fill-1">group</span>
+<p class="text-[10px] font-bold leading-normal tracking-wide">Usuários</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<span class="material-symbols-outlined">bar_chart</span>
+<p class="text-[10px] font-medium leading-normal tracking-wide">Relatórios</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-slate-400" href="#">
+<span class="material-symbols-outlined">settings</span>
+<p class="text-[10px] font-medium leading-normal tracking-wide">Config</p>
+</a>
+</div>
+</div>
+</div>
+</body></html>

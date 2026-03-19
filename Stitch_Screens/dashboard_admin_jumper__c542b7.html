@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dashboard do Administrador</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#a6d63d",
+              "background-light": "#f7f7f7",
+              "background-dark": "#121212",
+              "surface-dark": "#1e1e1e",
+            },
+            fontFamily: {
+              "display": ["Inter"]
+            },
+            borderRadius: {
+                "DEFAULT": "0.5rem", 
+                "lg": "0.75rem", 
+                "xl": "1rem", 
+                "full": "9999px"
+            },
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .fill-icon {
+            font-variation-settings: 'FILL' 1;
+        }
+    </style>
+<style>
+        body {
+            min-height: max(884px, 100dvh);
+        }
+    </style>
+</head>
+<body class="bg-background-dark text-slate-100 font-display">
+<!-- Header Section -->
+<header class="sticky top-0 z-50 w-full border-b border-white/5 bg-background-dark/80 backdrop-blur-md">
+<div class="flex items-center justify-between px-4 py-4 max-w-7xl mx-auto">
+<div class="flex items-center gap-3">
+<div class="bg-primary text-background-dark p-1.5 rounded-lg">
+<span class="material-symbols-outlined block fill-icon">dashboard</span>
+</div>
+<h1 class="text-xl font-bold tracking-tight">AdminPortal</h1>
+<span class="ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">Administrador</span>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-slate-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30 overflow-hidden">
+<img alt="Profile" class="w-full h-full object-cover" data-alt="Foto de perfil do administrador" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMYIZfpUvmdCL9pz0kVF_Y90PSJOUW1U6E_WE6DQftjD2OV6uPo6oVEzTMEvtOjnfJk3RyL4lm-XCvKzaw_7WdOMFGu1kmQK0IMYXZVM3tq9c-CdFYF2qKtZr4w1OHPiWWdQ--UKWfrXW9xRiFHQCQWEW9zmqMfL-fLaNZfwYcPHiAcBHAcMJcJ5sHXK1I-6pHHkLYgi1e0fX-13DW5idlh8j520xcLTdLtMtxB1Madtkyg_jP70a2mORNPs5fQZbKYNkr4j04Z16V"/>
+</div>
+</div>
+</div>
+</header>
+<main class="max-w-7xl mx-auto px-4 pb-32 pt-6">
+<!-- Resumo Geral Header -->
+<div class="mb-8">
+<h2 class="text-2xl font-bold text-slate-100 mb-1">Resumo Geral</h2>
+<p class="text-slate-400">Bem-vindo de volta, aqui estão as atualizações de hoje.</p>
+</div>
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+<div class="flex flex-col gap-3 rounded-xl p-6 bg-surface-dark shadow-sm border border-white/5 group hover:border-primary/30 transition-colors">
+<div class="flex items-center justify-between">
+<p class="text-slate-400 text-sm font-medium">Funcionários Ativos</p>
+<span class="material-symbols-outlined text-primary">groups</span>
+</div>
+<div class="flex items-end justify-between">
+<p class="text-slate-100 text-3xl font-bold">128</p>
+<span class="text-primary text-sm font-semibold flex items-center">
+<span class="material-symbols-outlined text-sm mr-1">trending_up</span>+5%
+                    </span>
+</div>
+</div>
+<div class="flex flex-col gap-3 rounded-xl p-6 bg-surface-dark shadow-sm border border-white/5 group hover:border-primary/30 transition-colors">
+<div class="flex items-center justify-between">
+<p class="text-slate-400 text-sm font-medium">Pontos Pendentes</p>
+<span class="material-symbols-outlined text-primary">pending_actions</span>
+</div>
+<div class="flex items-end justify-between">
+<p class="text-slate-100 text-3xl font-bold">15</p>
+<span class="text-amber-400 text-sm font-semibold flex items-center">
+<span class="material-symbols-outlined text-sm mr-1">schedule</span>Urgente
+                    </span>
+</div>
+</div>
+<div class="flex flex-col gap-3 rounded-xl p-6 bg-surface-dark shadow-sm border border-white/5 group hover:border-primary/30 transition-colors">
+<div class="flex items-center justify-between">
+<p class="text-slate-400 text-sm font-medium">Atrasos Hoje</p>
+<span class="material-symbols-outlined text-primary">timer_off</span>
+</div>
+<div class="flex items-end justify-between">
+<p class="text-slate-100 text-3xl font-bold">3</p>
+<span class="text-primary text-sm font-semibold flex items-center">
+<span class="material-symbols-outlined text-sm mr-1">trending_down</span>-2%
+                    </span>
+</div>
+</div>
+<div class="flex flex-col gap-3 rounded-xl p-6 bg-surface-dark shadow-sm border border-white/5 group hover:border-primary/30 transition-colors">
+<div class="flex items-center justify-between">
+<p class="text-slate-400 text-sm font-medium">Produtividade</p>
+<span class="material-symbols-outlined text-primary">bolt</span>
+</div>
+<div class="flex items-end justify-between">
+<p class="text-slate-100 text-3xl font-bold">94%</p>
+<span class="text-primary text-sm font-semibold flex items-center">
+<span class="material-symbols-outlined text-sm mr-1">check_circle</span>Estável
+                    </span>
+</div>
+</div>
+</div>
+<!-- Relatórios e Gestão -->
+<div class="mb-6">
+<h2 class="text-xl font-bold text-slate-100 mb-4">Ações Rápidas de Gestão</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="p-4 bg-primary text-background-dark rounded-xl flex items-center justify-between cursor-pointer hover:brightness-110 transition-all shadow-lg shadow-primary/10">
+<div class="flex items-center gap-4">
+<div class="bg-background-dark/20 p-3 rounded-lg">
+<span class="material-symbols-outlined fill-icon">description</span>
+</div>
+<div>
+<p class="font-bold">Relatório Mensal</p>
+<p class="text-sm opacity-80">Exportar dados de folha de ponto</p>
+</div>
+</div>
+<span class="material-symbols-outlined">chevron_right</span>
+</div>
+<div class="p-4 bg-surface-dark border border-white/5 rounded-xl flex items-center justify-between cursor-pointer hover:border-primary/50 transition-all shadow-sm">
+<div class="flex items-center gap-4">
+<div class="bg-primary/20 text-primary p-3 rounded-lg">
+<span class="material-symbols-outlined">person_add</span>
+</div>
+<div>
+<p class="font-bold text-slate-100">Novo Colaborador</p>
+<p class="text-sm text-slate-400">Cadastrar no sistema</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-slate-500">chevron_right</span>
+</div>
+</div>
+</div>
+<!-- Recent Activity Table Placeholder -->
+<div class="bg-surface-dark rounded-xl border border-white/5 overflow-hidden shadow-sm">
+<div class="px-6 py-4 border-b border-white/5 flex justify-between items-center">
+<h3 class="font-bold text-slate-100">Pontos Recentes Pendentes</h3>
+<button class="text-primary text-sm font-semibold hover:underline">Ver todos</button>
+</div>
+<div class="p-0">
+<ul class="divide-y divide-white/5">
+<li class="px-6 py-4 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="size-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">JS</div>
+<div>
+<p class="text-sm font-semibold text-slate-100">João Silva</p>
+<p class="text-xs text-slate-400">Desenvolvedor Frontend</p>
+</div>
+</div>
+<div class="text-right">
+<p class="text-sm font-medium text-slate-200">08:45 - 18:15</p>
+<p class="text-xs text-amber-400 font-medium">Aguardando aprovação</p>
+</div>
+</li>
+<li class="px-6 py-4 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="size-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">MO</div>
+<div>
+<p class="text-sm font-semibold text-slate-100">Maria Oliveira</p>
+<p class="text-xs text-slate-400">Gerente de RH</p>
+</div>
+</div>
+<div class="text-right">
+<p class="text-sm font-medium text-slate-200">09:00 - 18:00</p>
+<p class="text-xs text-amber-400 font-medium">Ajuste manual solicitado</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation Bar -->
+<nav class="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-md border-t border-white/5 pb-safe">
+<div class="flex max-w-7xl mx-auto px-4 py-2 gap-2">
+<a class="flex flex-1 flex-col items-center justify-center gap-1 py-1 text-primary" href="#">
+<span class="material-symbols-outlined text-[24px] fill-icon">bar_chart</span>
+<span class="text-[10px] font-bold uppercase tracking-wider">Geral</span>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 py-1 text-slate-500 hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[24px]">list_alt</span>
+<span class="text-[10px] font-medium uppercase tracking-wider">Detalhado</span>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 py-1 text-slate-500 hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[24px]">manage_accounts</span>
+<span class="text-[10px] font-medium uppercase tracking-wider">Usuários</span>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 py-1 text-slate-500 hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[24px]">settings</span>
+<span class="text-[10px] font-medium uppercase tracking-wider">Config</span>
+</a>
+</div>
+</nav>
+</body></html>

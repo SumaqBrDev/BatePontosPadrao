@@ -1,0 +1,224 @@
+import { Request, Response } from 'express';
+import prisma from '../utils/prisma';
+import { NotFoundError, ValidationError } from '../utils/errors';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+
+const criarUsuarioSchema = z.object({
+  nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
+  cpf:          z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.'),
+  email:        z.string().email('E-mail inválido.'),
+  tipo:         z.enum(['administrador', 'colaborador']).default('colaborador'),
+  senhaInicial: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
+});
+
+const atualizarUsuarioSchema = z.object({
+  nomeCompleto: z.string().min(3).optional(),
+  email:        z.string().email().optional(),
+  tipo:         z.enum(['administrador', 'colaborador']).optional(),
+  ativo:        z.boolean().optional(),
+});
+
+export async function listarRelatorioGeral(req: Request, res: Response) {
+  const { mes, ano } = req.query as { mes?: string; ano?: string };
+
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const m = mes ? parseInt(mes) - 1 : now.getMonth();
+  const a = ano ? parseInt(ano) : now.getFullYear();
+  const mm = String(m + 1).padStart(2, '0');
+  const lastDay = new Date(a, m + 1, 0).getDate();
+  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
+  const fim    = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+
+  const usuarios = await prisma.usuario.findMany({
+    where: { deletedAt: null, ativo: true },
+    select: {
+      id: true,
+      nomeCompleto: true,
+      email: true,
+      tipo: true,
+      registros: {
+        where: { dataRegistro: { gte: inicio, lte: fim } },
+        select: { status: true, totalTrabalhado: true, dataRegistro: true },
+      },
+    },
+    orderBy: { nomeCompleto: 'asc' },
+  });
+
+  const relatorio = usuarios.map(u => ({
+    id:           u.id,
+    nome:         u.nomeCompleto,
+    email:        u.email,
+    tipo:         u.tipo,
+    totalDias:    u.registros.length,
+    completos:    u.registros.filter(r => r.status === 'verde').length,
+    incompletos:  u.registros.filter(r => r.status === 'amarelo' || r.status === 'incompleto').length,
+    problemas:    u.registros.filter(r => r.status === 'vermelho').length,
+  }));
+
+  return res.json({ sucesso: true, dados: relatorio, periodo: `${String(m + 1).padStart(2, '0')}/${a}` });
+}
+
+export async function listarUsuarios(req: Request, res: Response) {
+  const usuarios = await prisma.usuario.findMany({
+    where: { deletedAt: null },
+    select: {
+      id: true, nomeCompleto: true, cpf: true,
+      email: true, tipo: true, ativo: true,
+      trocarSenha: true, criadoEm: true,
+    },
+    orderBy: { nomeCompleto: 'asc' },
+  });
+
+  return res.json({ sucesso: true, dados: usuarios });
+}
+
+export async function criarUsuario(req: Request, res: Response) {
+  const body = criarUsuarioSchema.parse(req.body);
+
+  const hash = await bcrypt.hash(body.senhaInicial, 12);
+
+  const usuario = await prisma.usuario.create({
+    data: {
+      nomeCompleto: body.nomeCompleto,
+      cpf:          body.cpf,
+      email:        body.email,
+      tipo:         body.tipo,
+      senhaHash:    hash,
+      trocarSenha:  true, // Usuário troca na 1ª vez
+    },
+    select: {
+      id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true,
+    },
+  });
+
+  return res.status(201).json({ sucesso: true, dados: usuario });
+}
+
+export async function atualizarUsuario(req: Request, res: Response) {
+  const { id } = req.params;
+  const body = atualizarUsuarioSchema.parse(req.body);
+
+  const existe = await prisma.usuario.findUnique({ where: { id, deletedAt: null } });
+  if (!existe) throw new NotFoundError('Usuário');
+
+  const atualizado = await prisma.usuario.update({
+    where: { id },
+    data: body,
+    select: { id: true, nomeCompleto: true, email: true, tipo: true, ativo: true },
+  });
+
+  return res.json({ sucesso: true, dados: atualizado });
+}
+
+export async function desativarUsuario(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const existe = await prisma.usuario.findUnique({ where: { id, deletedAt: null } });
+  if (!existe) throw new NotFoundError('Usuário');
+
+  // Soft delete
+  await prisma.usuario.update({
+    where: { id },
+    data: { deletedAt: new Date(), ativo: false },
+  });
+
+  return res.json({ sucesso: true, mensagem: 'Usuário desativado com sucesso.' });
+}
+
+export async function obterRelatorioDetalhado(req: Request, res: Response) {
+  const { userId, mes, ano } = req.query as { userId?: string; mes?: string; ano?: string };
+
+  if (!userId) throw new ValidationError('userId é obrigatório.');
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: userId, deletedAt: null },
+    select: { id: true, nomeCompleto: true, email: true, tipo: true },
+  });
+  if (!usuario) throw new NotFoundError('Usuário');
+
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const m = mes ? parseInt(mes) - 1 : now.getMonth();
+  const a = ano ? parseInt(ano) : now.getFullYear();
+  const mm = String(m + 1).padStart(2, '0');
+  const lastDay = new Date(a, m + 1, 0).getDate();
+  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
+  const fim    = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+
+  const registros = await prisma.registroPonto.findMany({
+    where: { usuarioId: userId, dataRegistro: { gte: inicio, lte: fim } },
+    orderBy: { dataRegistro: 'asc' },
+    include: { historicos: { select: { justificativa: true, dataEdicao: true } } },
+  });
+
+  return res.json({
+    sucesso: true,
+    dados: { usuario, periodo: `${String(m + 1).padStart(2, '0')}/${a}`, registros },
+  });
+}
+
+// Preencher automaticamente os dias faltantes de um mês anterior para um colaborador (admin only)
+export async function preencherDiasFaltantes(req: Request, res: Response) {
+  const { userId, mes, ano } = req.body as { userId: string; mes: number; ano: number };
+
+  if (!userId || !mes || !ano) throw new ValidationError('userId, mes e ano são obrigatórios.');
+
+  // Validação: o mês não pode ser o atual nem futuro
+  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const mesAtual = nowBRT.getMonth() + 1;
+  const anoAtual = nowBRT.getFullYear();
+
+  const ehFuturo = ano > anoAtual || (ano === anoAtual && mes >= mesAtual);
+  if (ehFuturo) throw new ValidationError('Não é possível preencher dias de um mês atual ou futuro.');
+
+  const usuario = await prisma.usuario.findUnique({ where: { id: userId, deletedAt: null } });
+  if (!usuario) throw new NotFoundError('Usuário');
+
+  // Buscar dias já registrados no mês
+  const mm = String(mes).padStart(2, '0');
+  const totalDias = new Date(ano, mes, 0).getDate();
+  const inicio = new Date(`${ano}-${mm}-01T12:00:00Z`);
+  const fim = new Date(`${ano}-${mm}-${String(totalDias).padStart(2, '0')}T12:00:00Z`);
+
+  const registrosExistentes = await prisma.registroPonto.findMany({
+    where: { usuarioId: userId, dataRegistro: { gte: inicio, lte: fim } },
+    select: { dataRegistro: true },
+  });
+
+  const datasExistentes = new Set(
+    registrosExistentes.map(r => {
+      const d = new Date(r.dataRegistro);
+      return d.getUTCDate();
+    })
+  );
+
+  // Detectar dias faltantes (excluindo domingos)
+  const diasParaAdicionar: Date[] = [];
+  for (let dia = 1; dia <= totalDias; dia++) {
+    const dt = new Date(`${ano}-${mm}-${String(dia).padStart(2, '0')}T12:00:00Z`);
+    const dow = dt.getUTCDay(); // 0 = Domingo
+    if (dow !== 0 && !datasExistentes.has(dia)) {
+      diasParaAdicionar.push(dt);
+    }
+  }
+
+  if (diasParaAdicionar.length === 0) {
+    return res.json({ sucesso: true, mensagem: 'Não há dias pendentes para adicionar neste mês.', adicionados: 0 });
+  }
+
+  // Criar registros em lote (incompleto por padrão para o colaborador editar)
+  await prisma.registroPonto.createMany({
+    data: diasParaAdicionar.map(dt => ({
+      usuarioId: userId,
+      dataRegistro: dt,
+      status: 'incompleto',
+    })),
+    skipDuplicates: true,
+  });
+
+  return res.json({
+    sucesso: true,
+    mensagem: `${diasParaAdicionar.length} dia(s) adicionado(s) com sucesso para o colaborador editar.`,
+    adicionados: diasParaAdicionar.length,
+  });
+}

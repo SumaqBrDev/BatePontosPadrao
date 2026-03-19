@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Espelho de Ponto - Edição</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#a6d63d",
+                        "background-light": "#f7f7f7",
+                        "background-dark": "#121212",
+                        "surface-dark": "#1e1e1e",
+                        "success": "#a6d63d",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            min-height: max(884px, 100dvh);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-dark font-display text-slate-100 min-h-screen">
+<!-- Mock Background: Mirror Sheet View (Simulated underlying screen) -->
+<div class="p-6 max-w-4xl mx-auto opacity-30 pointer-events-none">
+<header class="flex justify-between items-center mb-8">
+<h1 class="text-2xl font-bold">Espelho de Ponto</h1>
+<div class="flex gap-2">
+<div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30">
+<span class="material-symbols-outlined text-primary">person</span>
+</div>
+</div>
+</header>
+<div class="bg-surface-dark rounded-xl shadow-sm border border-white/5 overflow-hidden">
+<div class="p-4 border-b border-white/5 bg-white/5">
+<p class="font-semibold text-sm uppercase tracking-wider text-slate-400">Julho 2025</p>
+</div>
+<div class="divide-y divide-white/5">
+<div class="p-4 flex justify-between items-center">
+<span>14/07 - Seg</span>
+<span class="text-slate-400">08:00 - 12:00 - 13:00 - 18:00</span>
+</div>
+<div class="p-4 flex justify-between items-center bg-primary/10">
+<span class="font-bold text-primary">15/07 - Ter</span>
+<span class="text-amber-400 font-medium">Inconsistência</span>
+</div>
+<div class="p-4 flex justify-between items-center">
+<span>16/07 - Qua</span>
+<span class="text-slate-400">08:05 - 12:10 - 13:05 - 18:02</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal Bottom Sheet Overlay -->
+<div class="fixed inset-0 z-50 flex flex-col justify-end bg-background-dark/80 backdrop-blur-sm">
+<div class="flex flex-col w-full max-w-2xl mx-auto bg-surface-dark rounded-t-xl shadow-2xl overflow-hidden border-x border-t border-white/10">
+<!-- BottomSheetHandle -->
+<button class="flex h-6 w-full items-center justify-center group">
+<div class="h-1.5 w-12 rounded-full bg-white/10 group-hover:bg-white/20 transition-colors"></div>
+</button>
+<!-- Header -->
+<div class="flex items-center px-6 py-4 border-b border-white/5">
+<h2 class="text-slate-100 text-xl font-bold leading-tight tracking-tight flex-1">
+                    Corrigir Marcação — 15/07/2025
+                </h2>
+<button class="text-slate-400 hover:text-slate-200 p-2 transition-colors">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<!-- Content Area -->
+<div class="p-6 space-y-6 max-h-[707px] overflow-y-auto">
+<div>
+<h3 class="text-slate-100 text-base font-semibold mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-xl">schedule</span>
+                        Horários Registrados
+                    </h3>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+<label class="flex flex-col gap-2">
+<span class="text-slate-400 text-sm font-medium">Entrada 1</span>
+<input class="form-input block w-full rounded-lg border-white/10 bg-background-dark text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary h-12 px-3 transition-all" type="time" value="08:00"/>
+</label>
+<label class="flex flex-col gap-2">
+<span class="text-slate-400 text-sm font-medium">Saída 1</span>
+<input class="form-input block w-full rounded-lg border-white/10 bg-background-dark text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary h-12 px-3 transition-all" type="time" value="12:00"/>
+</label>
+<label class="flex flex-col gap-2">
+<span class="text-slate-400 text-sm font-medium">Entrada 2</span>
+<input class="form-input block w-full rounded-lg border-white/10 bg-background-dark text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary h-12 px-3 transition-all" type="time" value=""/>
+</label>
+<label class="flex flex-col gap-2">
+<span class="text-slate-400 text-sm font-medium">Saída 2</span>
+<input class="form-input block w-full rounded-lg border-white/10 bg-background-dark text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary h-12 px-3 transition-all" type="time" value=""/>
+</label>
+</div>
+</div>
+<div class="space-y-2">
+<label class="flex flex-col gap-2">
+<span class="text-slate-100 text-base font-semibold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-xl">description</span>
+                            Justificativa <span class="text-primary font-bold">*</span>
+</span>
+<textarea class="form-textarea block w-full rounded-lg border-white/10 bg-background-dark text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary min-h-[120px] p-4 placeholder:text-slate-600 transition-all" placeholder="Descreva o motivo da alteração..." required=""></textarea>
+</label>
+<p class="text-xs text-slate-500">* Campo obrigatório para auditoria do RH.</p>
+</div>
+</div>
+<!-- Footer / Actions -->
+<div class="p-6 flex flex-col sm:flex-row gap-3 border-t border-white/5 bg-background-dark/50">
+<button class="flex-1 bg-primary hover:brightness-110 text-background-dark font-bold py-4 rounded-lg transition-all shadow-lg shadow-primary/10 order-1 sm:order-2">
+                    Salvar Correção
+                </button>
+<button class="flex-1 bg-white/5 hover:bg-white/10 text-slate-300 font-semibold py-4 rounded-lg transition-all order-2 sm:order-1 border border-white/5">
+                    Cancelar
+                </button>
+</div>
+</div>
+</div>
+</body></html>

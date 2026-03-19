@@ -1,0 +1,175 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { Request, Response } from 'express';
+import prisma from '../utils/prisma';
+import { UnauthorizedError, NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
+import { AuthPayload } from '../middlewares/auth';
+import { z } from 'zod';
+
+const loginSchema = z.object({
+  email: z.string().email('E-mail inválido.'),
+  senha: z.string().min(6, 'Senha deve ter ao menos 6 caracteres.'),
+});
+
+const trocaSenhaSchema = z.object({
+  senhaAtual: z.string().min(1),
+  novaSenha: z.string()
+    .min(8, 'A nova senha deve ter no mínimo 8 caracteres.')
+    .regex(/[A-Z]/, 'Deve conter ao menos uma letra maiúscula.')
+    .regex(/[0-9]/, 'Deve conter ao menos um número.'),
+});
+
+function gerarTokens(payload: Omit<AuthPayload, 'iat' | 'exp'>) {
+  const accessToken = jwt.sign(payload, process.env.JWT_ACCESS_SECRET as string, {
+    expiresIn: (process.env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn']) || '15m',
+  });
+  const refreshToken = jwt.sign({ sub: payload.sub }, process.env.JWT_REFRESH_SECRET as string, {
+    expiresIn: (process.env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn']) || '7d',
+  });
+  return { accessToken, refreshToken };
+}
+
+export async function login(req: Request, res: Response) {
+  const { email, senha } = loginSchema.parse(req.body);
+
+  const usuario = await prisma.usuario.findFirst({
+    where: { email, deletedAt: null },
+  });
+
+  if (!usuario || !usuario.ativo) {
+    throw new UnauthorizedError('E-mail ou senha inválidos.');
+  }
+
+  const senhaValida = await bcrypt.compare(senha, usuario.senhaHash);
+  if (!senhaValida) {
+    throw new UnauthorizedError('E-mail ou senha inválidos.');
+  }
+
+  const payload: Omit<AuthPayload, 'iat' | 'exp'> = {
+    sub: usuario.id,
+    tipo: usuario.tipo,
+    nome: usuario.nomeCompleto,
+  };
+
+  const { accessToken, refreshToken } = gerarTokens(payload);
+
+  // Persiste refresh token
+  const expiraEm = new Date();
+  expiraEm.setDate(expiraEm.getDate() + 7);
+
+  await prisma.sessao.create({
+    data: {
+      usuarioId: usuario.id,
+      token: refreshToken,
+      tokenType: 'refresh',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      expiraEm,
+    },
+  });
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      accessToken,
+      refreshToken,
+      usuario: {
+        id: usuario.id,
+        nome: usuario.nomeCompleto,
+        email: usuario.email,
+        tipo: usuario.tipo,
+        trocarSenha: usuario.trocarSenha,
+      },
+    },
+  });
+}
+
+export async function logout(req: Request, res: Response) {
+  const { refreshToken } = req.body as { refreshToken?: string };
+
+  if (refreshToken) {
+    await prisma.sessao.updateMany({
+      where: { token: refreshToken, usuarioId: req.usuario!.sub },
+      data: { isActive: false },
+    });
+  }
+
+  return res.json({ sucesso: true, mensagem: 'Sessão encerrada com sucesso.' });
+}
+
+export async function refreshToken(req: Request, res: Response) {
+  const { refreshToken: token } = req.body as { refreshToken?: string };
+
+  if (!token) throw new UnauthorizedError('Refresh token não fornecido.');
+
+  let decoded: { sub: string };
+  try {
+    decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET as string) as { sub: string };
+  } catch {
+    throw new UnauthorizedError('Refresh token inválido ou expirado.');
+  }
+
+  const sessao = await prisma.sessao.findFirst({
+    where: { token, isActive: true, expiraEm: { gt: new Date() } },
+  });
+
+  if (!sessao) throw new UnauthorizedError('Sessão não encontrada ou expirada.');
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: decoded.sub, deletedAt: null },
+  });
+
+  if (!usuario || !usuario.ativo) throw new UnauthorizedError('Usuário inativo.');
+
+  const payload: Omit<AuthPayload, 'iat' | 'exp'> = {
+    sub: usuario.id,
+    tipo: usuario.tipo,
+    nome: usuario.nomeCompleto,
+  };
+
+  const { accessToken } = gerarTokens(payload);
+
+  return res.json({ sucesso: true, dados: { accessToken } });
+}
+
+export async function trocarSenha(req: Request, res: Response) {
+  const { senhaAtual, novaSenha } = trocaSenhaSchema.parse(req.body);
+  const usuarioId = req.usuario!.sub;
+
+  const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } });
+  if (!usuario) throw new NotFoundError('Usuário');
+
+  const senhaValida = await bcrypt.compare(senhaAtual, usuario.senhaHash);
+  if (!senhaValida) throw new ValidationError('Senha atual incorreta.');
+
+  const hash = await bcrypt.hash(novaSenha, 12);
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { senhaHash: hash, trocarSenha: false },
+  });
+
+  return res.json({ sucesso: true, mensagem: 'Senha alterada com sucesso.' });
+}
+
+export async function resetarSenha(req: Request, res: Response) {
+  // Apenas administradores; verificado pelo middleware exigirAdmin
+  const { userId } = req.params;
+  const { novaSenha } = req.body as { novaSenha: string };
+
+  if (!novaSenha || novaSenha.length < 8) {
+    throw new ValidationError('A nova senha deve ter no mínimo 8 caracteres.');
+  }
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: userId, deletedAt: null },
+  });
+  if (!usuario) throw new NotFoundError('Usuário');
+
+  const hash = await bcrypt.hash(novaSenha, 12);
+  await prisma.usuario.update({
+    where: { id: userId },
+    data: { senhaHash: hash, trocarSenha: true },
+  });
+
+  return res.json({ sucesso: true, mensagem: 'Senha redefinida. Usuário deverá trocar no próximo acesso.' });
+}

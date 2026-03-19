@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Bate Pontos - Dashboard do Colaborador</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#a6d63d",
+                        "background-light": "#f7f7f7",
+                        "background-dark": "#121212",
+                        "surface": "#1e1e1e"
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            min-height: max(884px, 100dvh);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .fill-1 {
+            font-variation-settings: 'FILL' 1;
+        }
+    </style>
+</head>
+<body class="bg-background-dark font-display text-slate-100 min-h-screen">
+<header class="sticky top-0 z-50 w-full bg-surface border-b border-white/5 px-4 py-3">
+<div class="max-w-md mx-auto flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="size-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden">
+<img alt="Logotipo da empresa Bate Pontos" class="size-8 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdLsP_Fn5TVO4RLCYiSAH4x_lDLhi_AuC1NzRYfrFXikcU7wqmdZ_eTbzBYMF6rNdoNlaPZht_6LM1NQjSjEVf4ZnzGQf-LYAL4cQ7Ycv5mnQg2qeb3sqjg3M-2Y_kRh8d2cHJ2oagnT4tRzSJmQ7ZNx4lVNFxqOI7CY9w6tWHIWRa2MbCjtq0NzikKN3lnPPgL4EPmo6khqxZzGEjNZododTjhPMBKjUlRDp5maRoH0GA3XIGPXUUXrbkpHd0-YSSiFpEu3YzwynD"/>
+</div>
+<div>
+<h1 class="text-sm font-bold leading-none text-white">Matheus Morais</h1>
+<p class="text-xs text-slate-400">Professor</p>
+</div>
+</div>
+<button class="flex size-10 items-center justify-center rounded-full hover:bg-white/5 transition-colors text-slate-400">
+<span class="material-symbols-outlined">logout</span>
+</button>
+</div>
+</header>
+<main class="max-w-md mx-auto p-4 space-y-6">
+<!-- Timer Card -->
+<div class="bg-surface rounded-xl p-6 shadow-sm border border-white/5 flex flex-col items-center text-center">
+<p class="text-slate-400 text-sm font-medium mb-1">Segunda-feira, 22 de Maio</p>
+<h2 class="text-4xl font-bold tracking-tight text-white">14:30:05</h2>
+<div class="mt-4 flex items-center gap-2 text-xs px-3 py-1 bg-primary/10 text-primary rounded-full">
+<span class="size-2 rounded-full bg-primary animate-pulse"></span>
+                Sincronizado com o servidor
+            </div>
+</div>
+<!-- Punch Actions Grid -->
+<div class="grid grid-cols-2 gap-4">
+<button class="group flex flex-col items-center justify-center gap-3 p-6 bg-primary text-black rounded-xl shadow-lg shadow-primary/10 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-3xl font-bold">login</span>
+<span class="font-bold text-sm">Entrada</span>
+</button>
+<button class="group flex flex-col items-center justify-center gap-3 p-6 bg-surface border border-white/10 text-slate-200 rounded-xl active:scale-95 transition-all hover:border-primary/50">
+<span class="material-symbols-outlined text-3xl">restaurant</span>
+<span class="font-semibold text-sm">Saída Almoço</span>
+</button>
+<button class="group flex flex-col items-center justify-center gap-3 p-6 bg-surface border border-white/10 text-slate-200 rounded-xl active:scale-95 transition-all hover:border-primary/50">
+<span class="material-symbols-outlined text-3xl">keyboard_return</span>
+<span class="font-semibold text-sm">Retorno Almoço</span>
+</button>
+<button class="group flex flex-col items-center justify-center gap-3 p-6 bg-white/5 text-slate-600 rounded-xl cursor-not-allowed" disabled="">
+<span class="material-symbols-outlined text-3xl">logout</span>
+<span class="font-semibold text-sm">Saída</span>
+</button>
+</div>
+<!-- Daily Summary -->
+<div class="space-y-3">
+<h3 class="text-lg font-bold text-white flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">event_note</span>
+                Resumo do Dia
+            </h3>
+<div class="bg-surface rounded-xl border border-white/5 overflow-hidden">
+<div class="flex items-center justify-between p-4 border-b border-white/5">
+<span class="text-sm font-medium text-slate-400">Entrada</span>
+<span class="text-sm font-bold text-white">08:02</span>
+</div>
+<div class="flex items-center justify-between p-4 border-b border-white/5">
+<span class="text-sm font-medium text-slate-400">Saída Almoço</span>
+<span class="text-sm font-bold text-white">12:05</span>
+</div>
+<div class="flex items-center justify-between p-4 border-b border-white/5">
+<span class="text-sm font-medium text-slate-400">Retorno Almoço</span>
+<span class="text-sm font-bold text-white">13:08</span>
+</div>
+<div class="flex items-center justify-between p-4 bg-primary/5">
+<span class="text-sm font-medium text-primary">Total Acumulado</span>
+<span class="text-sm font-bold text-primary text-lg">05h 25m</span>
+</div>
+</div>
+</div>
+<!-- Secondary Action -->
+<button class="w-full flex items-center justify-center gap-2 py-4 px-6 bg-surface text-slate-200 border border-white/10 rounded-xl font-bold hover:bg-white/5 hover:border-primary/30 transition-colors">
+<span class="material-symbols-outlined text-primary">receipt_long</span>
+            Ver meu espelho de ponto
+        </button>
+</main>
+<!-- Bottom Navigation -->
+<nav class="fixed bottom-0 left-0 right-0 bg-surface border-t border-white/5 pb-8 pt-3 px-6">
+<div class="max-w-md mx-auto flex items-center justify-between">
+<a class="flex flex-col items-center gap-1 text-primary" href="#">
+<span class="material-symbols-outlined fill-1">home</span>
+<span class="text-[10px] font-bold uppercase tracking-wider">Início</span>
+</a>
+<a class="flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors" href="#">
+<span class="material-symbols-outlined">history</span>
+<span class="text-[10px] font-bold uppercase tracking-wider">Histórico</span>
+</a>
+<a class="flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="text-[10px] font-bold uppercase tracking-wider">Perfil</span>
+</a>
+<a class="flex flex-col items-center gap-1 text-slate-500 hover:text-slate-300 transition-colors" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-[10px] font-bold uppercase tracking-wider">Ajustes</span>
+</a>
+</div>
+</nav>
+<div class="h-28"></div>
+</body></html>

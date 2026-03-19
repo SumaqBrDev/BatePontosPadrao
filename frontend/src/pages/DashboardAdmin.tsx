@@ -1,0 +1,171 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import api from '../services/api';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, BarChart3, Settings, UserCog } from 'lucide-react';
+
+interface ResumoItem {
+  id: string;
+  nome: string;
+  email: string;
+  tipo: string;
+  totalDias: number;
+  completos: number;
+  incompletos: number;
+  problemas: number;
+}
+
+export default function DashboardAdmin() {
+  const { usuario, logout } = useAuth();
+  const navigate = useNavigate();
+  const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const carregar = useCallback(async () => {
+    try {
+      const { data } = await api.get('/admin/relatorio/geral');
+      setRelatorio(data.dados);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { carregar(); }, [carregar]);
+
+  const totalCompletos = relatorio.reduce((s, r) => s + r.completos, 0);
+  const totalProblemas = relatorio.reduce((s, r) => s + r.problemas, 0);
+
+  const mesAtual = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+  const anoAtual = new Date().getFullYear();
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0a] text-white">
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-[#a6d63d] text-black p-1.5 rounded-lg">
+              <BarChart3 size={18} />
+            </div>
+            <h1 className="font-black text-lg tracking-tight">AdminPortal</h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#a6d63d]/10 text-[#a6d63d] border border-[#a6d63d]/20 hidden sm:inline">
+              Administrador
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/admin/usuarios')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-[#a6d63d] transition-colors">
+              <UserCog size={18} />
+            </button>
+            <button onClick={() => navigate('/trocar-senha')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-[#a6d63d] transition-colors">
+              <Settings size={18} />
+            </button>
+            <button onClick={logout} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-red-400 transition-colors">
+              <LogOut size={18} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 pt-8 pb-12 space-y-8">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: 'Colaboradores',  value: relatorio.length, icone: <Users size={18} />,         sub: 'ativos' },
+            { label: 'Dias Completos', value: totalCompletos,    icone: <TrendingUp size={18} />,    sub: 'este mês' },
+            { label: 'Irregulares',    value: totalProblemas,    icone: <AlertTriangle size={18} />, sub: 'este mês' },
+            { label: 'Período',        value: mesAtual,           icone: <Clock size={18} />,         sub: String(anoAtual) },
+          ].map(c => (
+            <div key={c.label} className="bg-[#161616] p-5 rounded-2xl border border-white/5 hover:border-[#a6d63d]/20 transition-colors">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest">{c.label}</p>
+                <span className="text-[#a6d63d]">{c.icone}</span>
+              </div>
+              <p className="text-3xl font-black italic truncate">{c.value}</p>
+              <p className="text-[9px] text-slate-700 mt-1 uppercase tracking-wider">{c.sub}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div
+            onClick={() => navigate('/admin/usuarios')}
+            className="p-5 bg-[#a6d63d] text-black rounded-2xl flex items-center justify-between cursor-pointer hover:brightness-110 transition-all active:scale-[0.98] shadow-xl shadow-[#a6d63d]/10"
+          >
+            <div className="flex items-center gap-4">
+              <div className="bg-black/10 p-3 rounded-xl"><UserCog size={22} /></div>
+              <div>
+                <p className="font-black uppercase tracking-tight text-sm">Gerir Equipe</p>
+                <p className="text-[10px] font-bold opacity-70">Usuários, acessos e senhas</p>
+              </div>
+            </div>
+            <ChevronRight size={20} />
+          </div>
+        </div>
+
+        {/* Team Table */}
+        <div className="bg-[#161616] rounded-2xl border border-white/5 overflow-hidden">
+          <div className="px-6 py-5 border-b border-white/5 flex justify-between items-center">
+            <h2 className="font-black text-sm uppercase tracking-widest text-slate-400">Equipe — {mesAtual} {anoAtual}</h2>
+          </div>
+
+          {loading ? (
+            <div className="flex justify-center py-16">
+              <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-white/5 text-[9px] font-black uppercase tracking-widest text-slate-600">
+                    <th className="text-left p-4 pl-6">Colaborador</th>
+                    <th className="text-center p-4">Dias Reg.</th>
+                    <th className="text-center p-4">✅ Completos</th>
+                    <th className="text-center p-4">⚠ Parciais</th>
+                    <th className="text-center p-4">❌ Irregular</th>
+                    <th className="p-4 pr-6" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {relatorio.map(r => (
+                    <tr
+                      key={r.id}
+                      className="hover:bg-white/5 transition-colors cursor-pointer group"
+                      onClick={() => navigate(`/admin/relatorio?userId=${r.id}`)}
+                    >
+                      <td className="p-4 pl-6">
+                        <div className="flex items-center gap-3">
+                          <div className="size-8 rounded-full bg-[#a6d63d]/10 flex items-center justify-center text-[#a6d63d] text-xs font-black">
+                            {r.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold">{r.nome}</p>
+                            <p className="text-[10px] text-slate-500">{r.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-4 text-center text-sm font-bold">{r.totalDias}</td>
+                      <td className="p-4 text-center"><span className="text-sm font-black text-[#a6d63d]">{r.completos}</span></td>
+                      <td className="p-4 text-center"><span className="text-sm font-black text-amber-400">{r.incompletos}</span></td>
+                      <td className="p-4 text-center"><span className="text-sm font-black text-red-400">{r.problemas}</span></td>
+                      <td className="p-4 pr-6 text-slate-600 group-hover:text-[#a6d63d] transition-colors text-right">
+                        <ChevronRight size={16} />
+                      </td>
+                    </tr>
+                  ))}
+                  {relatorio.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="text-center py-16 text-slate-600 font-black">
+                        Nenhum registro encontrado para este mês.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

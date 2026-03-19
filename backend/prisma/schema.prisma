@@ -1,0 +1,113 @@
+// Prisma Schema — Bate Pontos Jumper
+// Este schema mapeia as tabelas existentes no PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TipoUsuario {
+  administrador
+  colaborador
+
+  @@map("tp_usuario")
+}
+
+enum StatusPonto {
+  verde
+  amarelo
+  vermelho
+  incompleto
+
+  @@map("tp_status_ponto")
+}
+
+model Configuracao {
+  id                  Int      @id @default(autoincrement())
+  cargaHorariaDiaria  Int      @default(480) @map("carga_horaria_diaria")
+  tempoAlmocoMaximo   Int      @default(60)  @map("tempo_almoco_maximo")
+  fusoHorario         String   @default("America/Sao_Paulo") @map("fuso_horario")
+  criadoEm            DateTime @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm        DateTime @updatedAt @map("atualizado_em") @db.Timestamptz
+
+  @@map("tb_configuracoes")
+}
+
+model Usuario {
+  id           String      @id @default(uuid()) @db.Uuid
+  nomeCompleto String      @map("nome_completo")
+  cpf          String      @unique @db.VarChar(11)
+  email        String      @unique
+  senhaHash    String      @map("senha_hash")
+  tipo         TipoUsuario @default(colaborador)
+  ativo        Boolean     @default(true)
+  trocarSenha  Boolean     @default(false) @map("trocar_senha")
+  criadoEm    DateTime    @default(now()) @map("criado_em") @db.Timestamptz
+  atualizadoEm DateTime   @updatedAt @map("atualizado_em") @db.Timestamptz
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz
+
+  // Relações
+  registros     RegistroPonto[]
+  sessoes       Sessao[]
+  edicoesFeitas HistoricoEdicao[] @relation("EditorRelation")
+
+  @@map("tb_usuarios")
+}
+
+model RegistroPonto {
+  id              String      @id @default(uuid()) @db.Uuid
+  usuarioId       String      @map("usuario_id") @db.Uuid
+  dataRegistro    DateTime    @map("data_registro") @db.Date
+  horaEntrada     String?     @map("hora_entrada") @db.VarChar(5)
+  saidaAlmoco     String?     @map("saida_almoco") @db.VarChar(5)
+  retornoAlmoco   String?     @map("retorno_almoco") @db.VarChar(5)
+  horaSaida       String?     @map("hora_saida") @db.VarChar(5)
+  totalTrabalhado String?     @map("total_trabalhado")
+  tempoAlmoco     String?     @map("tempo_almoco")
+  status          StatusPonto @default(incompleto)
+  editado         Boolean     @default(false)
+
+  // Relações
+  usuario    Usuario           @relation(fields: [usuarioId], references: [id])
+  historicos HistoricoEdicao[]
+
+  @@unique([usuarioId, dataRegistro], map: "unq_usuario_data")
+  @@map("tb_registros_ponto")
+}
+
+model HistoricoEdicao {
+  id               String      @id @default(uuid()) @db.Uuid
+  pontoId          String      @map("ponto_id") @db.Uuid
+  editorId         String      @map("editor_id") @db.Uuid
+  snapshotAnterior Json?       @map("snapshot_anterior")
+  snapshotNovo     Json?       @map("snapshot_novo")
+  justificativa    String
+  dataEdicao       DateTime    @default(now()) @map("data_edicao") @db.Timestamptz
+
+  // Relações
+  ponto  RegistroPonto @relation(fields: [pontoId], references: [id])
+  editor Usuario       @relation("EditorRelation", fields: [editorId], references: [id])
+
+  @@map("tb_historico_edicoes")
+}
+
+model Sessao {
+  id         String   @id @default(uuid()) @db.Uuid
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  token      String   @unique
+  tokenType  String   @default("refresh") @map("token_type")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  isActive   Boolean  @default(true) @map("is_active")
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz
+  expiraEm  DateTime @map("expira_em") @db.Timestamptz
+
+  // Relações
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@map("tb_sessoes")
+}
