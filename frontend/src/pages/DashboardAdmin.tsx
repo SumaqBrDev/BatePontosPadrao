@@ -16,7 +16,7 @@ interface ResumoItem {
 }
 
 export default function DashboardAdmin() {
-  const { usuario, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
   const [loading, setLoading] = useState(true);

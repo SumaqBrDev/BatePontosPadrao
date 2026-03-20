@@ -3,10 +3,13 @@ module.exports = {
     {
       name: 'bate-pontos-api',
       script: 'npm',
-      args: 'run start',
+      args: 'start',
       cwd: '/var/www/jumper_bate_pontos/backend',
-      instances: 'max', // Utilizar todos os núcleos disponíveis
+      instances: 'max',
       exec_mode: 'cluster',
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '1G',
       env: {
         NODE_ENV: 'production',
         PORT: 3001,
@@ -19,3 +22,4 @@ module.exports = {
     },
   ],
 };
+

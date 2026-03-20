@@ -118,24 +118,7 @@ export default function RelatorioDetalhadoPage() {
     }
   };
 
-  function calcExtra(totalStr: string | null, dtStr: string): string {
-    if (!totalStr) return '';
-    const dt = new Date(dtStr);
-    const dayOfWeek = dt.getUTCDay(); // 0=Sun, 1=Mon... 6=Sat
-    let baseMinutes = 0;
-    if (dayOfWeek >= 1 && dayOfWeek <= 5) baseMinutes = 8 * 60;
-    else if (dayOfWeek === 6) baseMinutes = 4 * 60;
-    else return ''; // Domingo
 
-    const [h, m] = totalStr.split(':').map(Number);
-    const totalMin = (h || 0) * 60 + (m || 0);
-    const extraMin = totalMin - baseMinutes;
-    if (extraMin <= 0) return '';
-    
-    const hEx = Math.floor(extraMin / 60);
-    const mEx = extraMin % 60;
-    return `${String(hEx).padStart(2, '0')}:${String(mEx).padStart(2, '0')}`;
-  }
 
   // Excel Export via backend — preserva 100% o design do template
   const exportarExcel = async () => {

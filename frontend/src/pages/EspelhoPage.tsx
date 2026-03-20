@@ -60,19 +60,7 @@ function isToday(dataRegistro: string): boolean {
   return hoje === reg;
 }
 
-function calcExtra(totalStr: string | null, dtStr: string): string {
-  if (!totalStr) return '';
-  const dt = new Date(dtStr);
-  const dow = dt.getUTCDay();
-  let base = 0;
-  if (dow >= 1 && dow <= 5) base = 8 * 60;
-  else if (dow === 6) base = 4 * 60;
-  else return '';
-  const [h, m] = totalStr.split(':').map(Number);
-  const extra = (h || 0) * 60 + (m || 0) - base;
-  if (extra <= 0) return '';
-  return `${String(Math.floor(extra / 60)).padStart(2, '0')}:${String(extra % 60).padStart(2, '0')}`;
-}
+
 
 export default function EspelhoPage() {
   const { usuario } = useAuth();
