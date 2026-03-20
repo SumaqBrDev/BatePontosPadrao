@@ -23,9 +23,12 @@ export default function LoginPage() {
     resolver: zodResolver(schema),
   });
 
+  const [isRateLimit, setIsRateLimit] = useState(false);
+
   const onSubmit = useCallback(async (data: FormData) => {
     try {
       setErro('');
+      setIsRateLimit(false);
       setLoading(true);
       await login(data.email, data.senha);
       // AuthContext already set user; navigate based on role
@@ -35,8 +38,13 @@ export default function LoginPage() {
         navigate(user.tipo === 'administrador' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensagem;
-      setErro(msg || 'Credenciales incorrectas o error en el servidor. Inténtalo de nuevo.');
+      const responseData = (err as { response?: { data?: { codigo?: string; mensagem?: string } } })?.response?.data;
+      if (responseData?.codigo === 'RATE_LIMIT') {
+        setIsRateLimit(true);
+        setErro('Muitas tentativas de login. Por segurança, a conta foi bloqueada temporariamente. Aguarde 15 minutos e tente novamente.');
+      } else {
+        setErro(responseData?.mensagem || 'Credenciais incorretas ou erro no servidor. Tente novamente.');
+      }
     } finally {
       setLoading(false);
     }
@@ -66,7 +74,12 @@ export default function LoginPage() {
           <h1 className="text-xl font-black text-white mb-6 uppercase tracking-tight">Entrar</h1>
 
           {erro && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">
+            <div className={`mb-4 p-3 rounded-xl text-xs font-bold border ${
+              isRateLimit
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                : 'bg-red-500/10 border-red-500/20 text-red-400'
+            }`}>
+              {isRateLimit && <span className="block mb-1 font-black uppercase tracking-wider text-[10px]">⏱ Acesso temporariamente bloqueado</span>}
               {erro}
             </div>
           )}

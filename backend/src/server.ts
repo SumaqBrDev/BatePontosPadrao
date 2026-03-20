@@ -17,10 +17,22 @@ const app = express();
 app.use(helmet());
 
 // ── CORS ─────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173').split(',');
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map(s => s.trim());
+
+// Patterns for dynamic origins that can't be listed statically (e.g. Cloudflare Tunnel)
+const allowedOriginPatterns = [
+  /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/,
+  /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/,
+];
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    // Allow requests with no origin (server-to-server, curl, etc.)
+    if (!origin) return callback(null, true);
+    // Check static list
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    // Check dynamic patterns (Cloudflare Tunnel subdomains)
+    if (allowedOriginPatterns.some(p => p.test(origin))) return callback(null, true);
     callback(new Error(`Origem ${origin} não permitida pelo CORS.`));
   },
   credentials: true,
@@ -34,18 +46,34 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
+// ── Proxy Trust (Cloudflare) ─────────────────────────────────────────
+// Trust the first proxy so that req.ip reflects X-Forwarded-For.
+app.set('trust proxy', 1);
+
+// Helper: resolve the real client IP, preferring Cloudflare's header.
+function getRealIp(req: import('express').Request): string {
+  return (
+    (req.headers['cf-connecting-ip'] as string) ||
+    (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ||
+    req.ip ||
+    'unknown'
+  );
+}
+
 // ── Rate Limiting ─────────────────────────────────────────────────────
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getRealIp,
   message: { sucesso: false, mensagem: 'Muitas requisições. Tente novamente em 15 minutos.' },
 });
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  keyGenerator: getRealIp,
   message: { sucesso: false, codigo: 'RATE_LIMIT', mensagem: 'Muitas tentativas de login. Aguarde 15 minutos.' },
 });
 
