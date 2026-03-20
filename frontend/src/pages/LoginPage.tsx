@@ -35,8 +35,8 @@ export default function LoginPage() {
         navigate(user.tipo === 'administrador' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
-      setErro(msg || 'Erro ao fazer login. Verifique suas credenciais.');
+      const msg = (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Credenciales incorrectas o error en el servidor. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
