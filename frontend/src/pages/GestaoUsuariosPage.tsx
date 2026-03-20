@@ -73,6 +73,10 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
                 {...register(id as keyof NovoUsuarioForm)}
                 type={type}
                 placeholder={placeholder}
+                onInput={(e) => {
+                  const val = e.currentTarget.value.replace(/\D/g, '').slice(0, 11);
+                  e.currentTarget.value = val;
+                }}
                 className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
               />
               {errors[id as keyof NovoUsuarioForm] && (
@@ -98,6 +102,94 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
             className="w-full py-4 bg-[#a6d63d] text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
           >
             {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><UserPlus size={16} /> Criar Usuário</>}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// --- Modal de Edição de Usuário ---
+function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; onClose: () => void; onSaved: () => void }) {
+  const [loading, setLoading] = useState(false);
+  const [erro, setErro] = useState('');
+
+  const { register, handleSubmit, formState: { errors } } = useForm<Partial<Usuario>>({
+    resolver: zodResolver(z.object({
+      nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
+      email: z.string().email('E-mail inválido.'),
+      tipo: z.enum(['administrador', 'colaborador']),
+    })),
+    defaultValues: {
+      nomeCompleto: usuario.nomeCompleto,
+      email: usuario.email,
+      tipo: usuario.tipo,
+    },
+  });
+
+  const onSubmit = async (data: Partial<Usuario>) => {
+    try {
+      setErro('');
+      setLoading(true);
+      await api.patch(`/admin/usuarios/${usuario.id}`, data);
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro al actualizar usuario.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md bg-[#161616] rounded-2xl border border-white/10 shadow-2xl">
+        <div className="flex items-center justify-between p-6 border-b border-white/5">
+          <h2 className="font-black text-base uppercase tracking-widest">Editar Colaborador</h2>
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors"><X size={20} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
+          {erro && <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>}
+
+          <div>
+            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Nome Completo</label>
+            <input
+              {...register('nomeCompleto')}
+              type="text"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+            />
+            {errors.nomeCompleto && <p className="mt-1 text-xs text-red-400">{errors.nomeCompleto.message}</p>}
+          </div>
+
+          <div>
+            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">E-mail</label>
+            <input
+              {...register('email')}
+              type="email"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+            />
+            {errors.email && <p className="mt-1 text-xs text-red-400">{errors.email.message}</p>}
+          </div>
+
+          <div>
+            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Perfil</label>
+            <select
+              {...register('tipo')}
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white focus:border-[#a6d63d]/50 outline-none transition-all"
+            >
+              <option value="colaborador">Colaborador</option>
+              <option value="administrador">Administrador</option>
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 bg-[#a6d63d] text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
+          >
+            {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><UserPlus size={16} /> Salvar Alterações</>}
           </button>
         </form>
       </div>
@@ -175,6 +267,7 @@ export default function GestaoUsuariosPage() {
   const [busca, setBusca] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [resetTarget, setResetTarget] = useState<Usuario | null>(null);
+  const [editTarget, setEditTarget] = useState<Usuario | null>(null);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -202,6 +295,7 @@ export default function GestaoUsuariosPage() {
     <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
       {showModal && <ModalNovoUsuario onClose={() => setShowModal(false)} onSaved={carregar} />}
       {resetTarget && <ModalResetSenha usuario={resetTarget} onClose={() => setResetTarget(null)} />}
+      {editTarget && <ModalEditarUsuario usuario={editTarget} onClose={() => setEditTarget(null)} onSaved={carregar} />}
 
       {/* Header */}
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
@@ -282,6 +376,12 @@ export default function GestaoUsuariosPage() {
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-[#a6d63d]/10 hover:text-[#a6d63d] border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
                   >
                     <KeyRound size={11} /> Senha
+                  </button>
+                  <button
+                    onClick={() => setEditTarget(u)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-[#a6d63d]/10 hover:text-[#a6d63d] border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                  >
+                    <UserPlus size={11} /> Editar
                   </button>
                   <button
                     onClick={() => toggleAtivo(u)}

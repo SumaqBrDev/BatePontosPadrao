@@ -90,40 +90,36 @@ async function gerarExcel(req: Request, res: Response, usuarioId: string) {
     row.commit();
   });
 
-  const rowColabLabel = ws.getRow(36);
-  rowColabLabel.getCell('B').value = 'Colaborador:';
-  rowColabLabel.getCell('B').font = { bold: true };
-  rowColabLabel.getCell('B').alignment = { horizontal: 'left' };
-  rowColabLabel.commit();
+  // Estilização do Rodapé
+  const footerStyle = { bold: true };
+  const alignmentLeft = { horizontal: 'left' as const, vertical: 'middle' as const };
 
-  const rowCpfLabel = ws.getRow(37);
-  rowCpfLabel.getCell('B').value = 'CPF:';
-  rowCpfLabel.getCell('B').font = { bold: true };
-  rowCpfLabel.getCell('B').alignment = { horizontal: 'left' };
-  rowCpfLabel.commit();
+  const r36 = ws.getRow(36);
+  r36.getCell('B').value = 'Colaborador:';
+  r36.getCell('B').font = footerStyle;
+  r36.getCell('B').alignment = alignmentLeft;
+  r36.getCell('C').value = usuario.nomeCompleto;
+  r36.getCell('C').alignment = alignmentLeft;
+  r36.commit();
 
-  // Preencher rodapé: linha 36 = Colaborador, linha 37 = CPF
-  const rowColab = ws.getRow(36);
-  rowColab.getCell('C').value = usuario.nomeCompleto;
-  rowColab.getCell('C').alignment = { horizontal: 'left' };
-  rowColab.commit();
-
-  const rowCpf = ws.getRow(37);
+  const r37 = ws.getRow(37);
+  r37.getCell('B').value = 'CPF:';
+  r37.getCell('B').font = footerStyle;
+  r37.getCell('B').alignment = alignmentLeft;
   const cpfFormatted = usuario.cpf
     ? usuario.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
-    : '';
-  rowCpf.getCell('C').value = cpfFormatted;
-  rowCpf.commit();
+    : '--';
+  r37.getCell('C').value = cpfFormatted;
+  r37.getCell('C').alignment = alignmentLeft;
+  r37.commit();
 
-  const rowRefLabel = ws.getRow(38);
-  rowRefLabel.getCell('B').value = 'Mês Referência:';
-  rowRefLabel.getCell('B').font = { bold: true };
-  rowRefLabel.getCell('B').alignment = { horizontal: 'left' };
-  rowRefLabel.commit();
-
-  const rowRefMes = ws.getRow(38);
-  rowRefMes.getCell('C').value = `${MESES_PT[m - 1]} ${a}`;
-  rowRefMes.commit();
+  const r38 = ws.getRow(38);
+  r38.getCell('B').value = 'Mês Referência:';
+  r38.getCell('B').font = footerStyle;
+  r38.getCell('B').alignment = alignmentLeft;
+  r38.getCell('C').value = `${MESES_PT[m - 1]} ${a}`;
+  r38.getCell('C').alignment = alignmentLeft;
+  r38.commit();
 
   // Nome do arquivo
   const nomeArquivo = `${usuario.nomeCompleto} - ${MESES_PT[m - 1]}${a}.xlsx`;
