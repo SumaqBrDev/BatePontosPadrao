@@ -22,6 +22,37 @@ const CAMPO_MAP: Record<TipoMarcacao, keyof Pick<
 // Sábado: só aceita entrada e saída
 const MARCACOES_SABADO: TipoMarcacao[] = ['hora_entrada', 'hora_saida'];
 
+/**
+ * Retorna string ISO com fuso -03:00 para o Prisma/Postgres
+ */
+function getAgoraSP() {
+  const agora = new Date();
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false
+  });
+  const p = fmt.formatToParts(agora).reduce((acc, part) => {
+    acc[part.type] = part.value;
+    return acc;
+  }, {} as any);
+  
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}-03:00`;
+}
+
+/**
+ * Converte string HH:mm para objeto Date com base na data do registro (fuso -03:00)
+ */
+function parseHoraParaDate(horaStr: string | null | undefined, dataBase: Date): Date | null {
+  if (!horaStr) return null;
+  const [hh, mm] = horaStr.split(':').map(Number);
+  const yyyy = dataBase.getUTCFullYear();
+  const m = String(dataBase.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dataBase.getUTCDate()).padStart(2, '0');
+  return new Date(`${yyyy}-${m}-${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-03:00`);
+}
+
 const editarPontoSchema = z.object({
   horaEntrada:    z.string().optional().nullable(),
   saidaAlmoco:    z.string().optional().nullable(),
@@ -51,10 +82,13 @@ export async function marcarPonto(req: Request, res: Response) {
   const dow = diaDaSemana(hoje);
 
   if (dow === 0) {
+    console.warn(`[Ponto] Tentativa de registro no domingo: usuarioId=${usuarioId}`);
     throw new ValidationError('Não é possível registrar ponto aos domingos.');
   }
 
   const ehSabado = dow === 6;
+  console.info(`[Ponto] Marcando ponto: usuarioId=${usuarioId}, hoje=${hoje}, dow=${dow}, ehSabado=${ehSabado}`);
+
   const sequenciaPermitida = ehSabado ? MARCACOES_SABADO : [...SEQUENCIA_MARCACOES];
 
   // Busca ou cria registro do dia — usa noon UTC para evitar off-by-one de timezone
@@ -74,14 +108,12 @@ export async function marcarPonto(req: Request, res: Response) {
   }
 
   if (!proximaTipo) {
+    console.warn(`[Ponto] Todas as marcações já registradas: usuarioId=${usuarioId}, data=${hoje}`);
     throw new ValidationError('Todas as marcações do dia já foram registradas.');
   }
 
-  // Captura hora atual do servidor (BRT) no formato HH:mm
-  const agora = new Date().toLocaleTimeString('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    hour: '2-digit', minute: '2-digit',
-  });
+  // Captura data e hora atual do servidor ajustada para SP (GMT-3)
+  const agora = getAgoraSP();
 
   const campo = CAMPO_MAP[proximaTipo];
 
@@ -213,13 +245,25 @@ export async function editarPonto(req: Request, res: Response) {
   // Salva snapshot para auditoria
   const snapshotAnterior = { ...ponto };
 
+  // Converte strings HH:mm para Date
+  const hEntrada = parseHoraParaDate(body.horaEntrada, ponto.dataRegistro);
+  const sAlmoco  = parseHoraParaDate(body.saidaAlmoco, ponto.dataRegistro);
+  const rAlmoco  = parseHoraParaDate(body.retornoAlmoco, ponto.dataRegistro);
+  const hSaida    = parseHoraParaDate(body.horaSaida, ponto.dataRegistro);
+
+  // Validação de Coerência
+  if (hEntrada && sAlmoco && hEntrada >= sAlmoco) throw new ValidationError('Entrada deve ser antes da saída para o almoço.');
+  if (sAlmoco && rAlmoco && sAlmoco >= rAlmoco) throw new ValidationError('Saída almoço deve ser antes do retorno.');
+  if (rAlmoco && hSaida && rAlmoco >= hSaida) throw new ValidationError('Retorno almoço deve ser antes da saída final.');
+  if (hEntrada && hSaida && hEntrada >= hSaida) throw new ValidationError('Entrada deve ser antes da saída final.');
+
   const pontoAtualizado = await prisma.registroPonto.update({
     where: { id },
     data: {
-      horaEntrada:    body.horaEntrada   ?? ponto.horaEntrada,
-      saidaAlmoco:    body.saidaAlmoco   ?? ponto.saidaAlmoco,
-      retornoAlmoco:  body.retornoAlmoco ?? ponto.retornoAlmoco,
-      horaSaida:      body.horaSaida     ?? ponto.horaSaida,
+      horaEntrada:    hEntrada ?? (body.horaEntrada === null ? null : ponto.horaEntrada),
+      saidaAlmoco:    sAlmoco  ?? (body.saidaAlmoco === null ? null : ponto.saidaAlmoco),
+      retornoAlmoco:  rAlmoco  ?? (body.retornoAlmoco === null ? null : ponto.retornoAlmoco),
+      horaSaida:      hSaida   ?? (body.horaSaida === null ? null : ponto.horaSaida),
       editado:        true,
     },
   });
@@ -229,8 +273,8 @@ export async function editarPonto(req: Request, res: Response) {
     data: {
       pontoId:         id,
       editorId,
-      snapshotAnterior: snapshotAnterior as unknown as Prisma.InputJsonValue,
-      snapshotNovo:    pontoAtualizado  as unknown as Prisma.InputJsonValue,
+      snapshotAnterior: JSON.parse(JSON.stringify(snapshotAnterior)) as Prisma.InputJsonValue,
+      snapshotNovo:    JSON.parse(JSON.stringify(pontoAtualizado)) as Prisma.InputJsonValue,
       justificativa:   body.justificativa,
     },
   });

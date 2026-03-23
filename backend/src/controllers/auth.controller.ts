@@ -33,7 +33,10 @@ export async function login(req: Request, res: Response) {
   const { email, senha } = loginSchema.parse(req.body);
 
   const usuario = await prisma.usuario.findFirst({
-    where: { email, deletedAt: null },
+    where: { 
+      email: { equals: email, mode: 'insensitive' },
+      deletedAt: null 
+    },
   });
 
   if (!usuario || !usuario.ativo) {

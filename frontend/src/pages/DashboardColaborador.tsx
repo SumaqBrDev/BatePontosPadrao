@@ -83,6 +83,15 @@ export default function DashboardColaborador() {
     }
   }, [buscarHoje]);
 
+  // Detecta se hoje é sábado em America/Sao_Paulo
+  const ehSabado = new Date().toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo', weekday: 'short'
+  }).toLowerCase().includes('sáb');
+
+  const botoesExibidos = ehSabado 
+    ? BOTOES.filter(b => b.tipo === 'hora_entrada' || b.tipo === 'hora_saida')
+    : BOTOES;
+
   const isMarcado = (tipo: TipoMarcacao): boolean => {
     if (!registro) return false;
     const mapa: Record<TipoMarcacao, string | null> = {
@@ -95,7 +104,7 @@ export default function DashboardColaborador() {
   };
 
   const proximoTipo = (): TipoMarcacao | null => {
-    for (const b of BOTOES) {
+    for (const b of botoesExibidos) {
       if (!isMarcado(b.tipo)) return b.tipo;
     }
     return null;
@@ -148,8 +157,8 @@ export default function DashboardColaborador() {
         </div>
 
         {/* Punch Buttons */}
-        <div className="grid grid-cols-2 gap-3">
-          {BOTOES.map(({ tipo, label, icone }) => {
+        <div className={`grid gap-3 ${ehSabado ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {botoesExibidos.map(({ tipo, label, icone }) => {
             const marcado = isMarcado(tipo);
             const eProximo = proximoTipo() === tipo;
             const isLoading_ = loading === tipo;
@@ -164,8 +173,8 @@ export default function DashboardColaborador() {
                     ? 'bg-[#a6d63d]/10 border border-[#a6d63d]/20 text-[#a6d63d] cursor-default'
                     : eProximo
                       ? 'bg-[#a6d63d] text-black shadow-xl shadow-[#a6d63d]/20 hover:brightness-110'
-                      : 'bg-white/5 text-slate-700 cursor-not-allowed'
-                  }`}
+                      : 'bg-white/5 text-slate-700 cursor-not-allowed hidden'
+                  } ${!eProximo && !marcado ? 'opacity-30' : ''}`}
               >
                 {isLoading_
                   ? <div className="w-7 h-7 border-2 border-current border-t-transparent rounded-full animate-spin" />

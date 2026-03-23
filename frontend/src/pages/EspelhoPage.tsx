@@ -26,7 +26,7 @@ interface EditForm {
 
 const STATUS_CONFIG = {
   verde:      { dot: 'bg-[#a6d63d]',  label: 'OK' },
-  amarelo:    { dot: 'bg-amber-400',  label: 'Incompleto' },
+  amarelo:    { dot: 'bg-amber-400',  label: 'Parcial' },
   vermelho:   { dot: 'bg-red-500',    label: 'Irregular' },
   incompleto: { dot: 'bg-slate-600',  label: 'Pendente' },
 };
@@ -59,8 +59,18 @@ function isToday(dataRegistro: string): boolean {
   const reg = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;
   return hoje === reg;
 }
+// Formata string para máscara HH:mm
+function maskTime(value: string): string {
+  const v = value.replace(/\D/g, '');
+  if (v.length <= 2) return v;
+  return `${v.slice(0, 2)}:${v.slice(2, 4)}`;
+}
 
-
+// Verifica coerência: t1 < t2
+function isBefore(t1: string, t2: string): boolean {
+  if (!t1 || !t2) return true;
+  return t1 < t2;
+}
 
 export default function EspelhoPage() {
   const { usuario } = useAuth();
@@ -138,12 +148,25 @@ export default function EspelhoPage() {
     }
     // Validar formato HH:MM
     const timeRegex = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-    const camposPreenchidos = [editForm.horaEntrada, editForm.saidaAlmoco, editForm.retornoAlmoco, editForm.horaSaida].filter(v => v !== '');
-    const invalidos = camposPreenchidos.filter(v => !timeRegex.test(v));
+    const camposPreenchidos = [
+      { v: editForm.horaEntrada,   label: 'Entrada' },
+      { v: editForm.saidaAlmoco,   label: 'Saída Almoço' },
+      { v: editForm.retornoAlmoco, label: 'Retorno Almoço' },
+      { v: editForm.horaSaida,     label: 'Saída' },
+    ].filter(f => f.v !== '');
+
+    const invalidos = camposPreenchidos.filter(f => !timeRegex.test(f.v));
     if (invalidos.length > 0) {
-      showToast(`Horários inválidos: ${invalidos.join(', ')}. Use o formato HH:MM.`, 'erro');
+      showToast(`Horários inválidos: ${invalidos.map(i => i.label).join(', ')}. Use o formato HH:MM.`, 'erro');
       return;
     }
+
+    // Validar Coerência
+    if (!isBefore(editForm.horaEntrada, editForm.saidaAlmoco))   { showToast('Entrada deve ser antes da saída almoço.', 'erro'); return; }
+    if (!isBefore(editForm.saidaAlmoco, editForm.retornoAlmoco)) { showToast('Saída almoço deve ser antes do retorno.', 'erro'); return; }
+    if (!isBefore(editForm.retornoAlmoco, editForm.horaSaida))   { showToast('Retorno almoço deve ser antes da saída final.', 'erro'); return; }
+    if (!isBefore(editForm.horaEntrada, editForm.horaSaida))     { showToast('Entrada deve ser antes da saída final.', 'erro'); return; }
+
     setEditLoading(true);
     try {
       await api.patch(`/ponto/editar/${id}`, {
@@ -408,7 +431,7 @@ export default function EspelhoPage() {
                               <input
                                 type="text"
                                 value={editForm[f.key]}
-                                onChange={e => setEditForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                                onChange={e => setEditForm(prev => ({ ...prev, [f.key]: maskTime(e.target.value) }))}
                                 placeholder="HH:MM"
                                 maxLength={5}
                                 className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm font-bold placeholder:text-slate-700 focus:border-[#a6d63d]/50 focus:ring-1 focus:ring-[#a6d63d]/20 outline-none transition-all text-center tracking-widest"

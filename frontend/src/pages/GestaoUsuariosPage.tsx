@@ -73,10 +73,12 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
                 {...register(id as keyof NovoUsuarioForm)}
                 type={type}
                 placeholder={placeholder}
-                onInput={(e) => {
-                  const val = e.currentTarget.value.replace(/\D/g, '').slice(0, 11);
-                  e.currentTarget.value = val;
-                }}
+                {...(id === 'cpf' ? {
+                  onInput: (e) => {
+                    const val = e.currentTarget.value.replace(/\D/g, '').slice(0, 11);
+                    e.currentTarget.value = val;
+                  }
+                } : {})}
                 className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
               />
               {errors[id as keyof NovoUsuarioForm] && (
@@ -109,17 +111,20 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
   );
 }
 
+const editarUsuarioSchema = z.object({
+  nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
+  email: z.string().email('E-mail inválido.'),
+  tipo: z.enum(['administrador', 'colaborador']),
+});
+type EditarUsuarioForm = z.infer<typeof editarUsuarioSchema>;
+
 // --- Modal de Edição de Usuário ---
 function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; onClose: () => void; onSaved: () => void }) {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
 
-  const { register, handleSubmit, formState: { errors } } = useForm<Partial<Usuario>>({
-    resolver: zodResolver(z.object({
-      nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
-      email: z.string().email('E-mail inválido.'),
-      tipo: z.enum(['administrador', 'colaborador']),
-    })),
+  const { register, handleSubmit, formState: { errors } } = useForm<EditarUsuarioForm>({
+    resolver: zodResolver(editarUsuarioSchema),
     defaultValues: {
       nomeCompleto: usuario.nomeCompleto,
       email: usuario.email,
@@ -127,7 +132,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
     },
   });
 
-  const onSubmit = async (data: Partial<Usuario>) => {
+  const onSubmit = async (data: EditarUsuarioForm) => {
     try {
       setErro('');
       setLoading(true);

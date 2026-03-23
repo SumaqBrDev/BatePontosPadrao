@@ -179,18 +179,27 @@ BEGIN
     END IF;
 
     -- Total Trabalhado
-    NEW.total_trabalhado := date_trunc('minute', ((NEW.hora_saida - NEW.hora_entrada)::INTERVAL - NEW.tempo_almoco));
-    v_total_min := floor(EXTRACT(EPOCH FROM NEW.total_trabalhado) / 60);
+    NEW.total_trabalhado := date_trunc('minute', ((NEW.hora_saida::time - NEW.hora_entrada::time) - NEW.tempo_almoco::INTERVAL));
+    v_total_min := floor(EXTRACT(EPOCH FROM NEW.total_trabalhado::INTERVAL) / 60);
 
-    -- STATUS (Verde se estiver dentro da carga com tolerância de 5 min)
-    IF v_total_min BETWEEN (v_carga_diaria - 5) AND (v_carga_diaria + 5) 
-       AND v_almoco_min <= (v_almoco_max + 2) THEN
-        NEW.status := 'verde';
-    ELSIF v_total_min < (v_carga_diaria - 5) THEN
-        NEW.status := 'amarelo';
+    -- STATUS (Verde se estiver dentro da carga com tolerância)
+    -- Para Sábado, tolerância maior para aceitar o dia como OK se houver entrada/saída (mínimo 230 min)
+    IF v_dow = 6 THEN
+        IF v_total_min >= 230 THEN
+            NEW.status := 'verde';
+        ELSE
+            NEW.status := 'amarelo';
+        END IF;
     ELSE
-        -- Total > carga (+ tolerância) OU almoço > limite (+ tolerância)
-        NEW.status := 'vermelho';
+        -- Seg-Sex: Tolerância de 5 min
+        IF v_total_min BETWEEN (v_carga_diaria - 5) AND (v_carga_diaria + 5) 
+           AND v_almoco_min <= (v_almoco_max + 2) THEN
+            NEW.status := 'verde';
+        ELSIF v_total_min < (v_carga_diaria - 5) THEN
+            NEW.status := 'amarelo';
+        ELSE
+            NEW.status := 'vermelho';
+        END IF;
     END IF;
 
     RETURN NEW;

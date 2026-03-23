@@ -11,8 +11,14 @@ const MESES_PT = [
   'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO',
 ];
 
-function fmtHora(t: string | null): string {
+function fmtHora(t: string | Date | null): string {
   if (!t) return '';
+  if (t instanceof Date) {
+    return t.toLocaleTimeString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit', minute: '2-digit',
+    });
+  }
   return String(t).slice(0, 5);
 }
 
