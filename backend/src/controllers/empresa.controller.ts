@@ -1,0 +1,162 @@
+import { Request, Response } from 'express';
+import prisma from '../utils/prisma';
+import { NotFoundError, ValidationError } from '../utils/errors';
+import { z } from 'zod';
+
+const atualizarConfigSchema = z.object({
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').optional(),
+  logoUrl: z.string().url('URL inválida.').optional().nullable(),
+  corPrimaria: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #RRGGBB.').optional().nullable(),
+  cargaHorariaDiaria: z.number().int().min(1, 'Carga horária deve ser positiva.').optional(),
+  tempoAlmocoMaximo: z.number().int().min(0, 'Tempo de almoço não pode ser negativo.').optional(),
+});
+
+/**
+ * GET /api/admin/empresa
+ * Retorna os dados da empresa do admin autenticado + configurações
+ */
+export async function obterMinhaEmpresa(req: Request, res: Response) {
+  const empresaId = req.usuario!.empresaId;
+
+  const empresa = await prisma.empresa.findUnique({
+    where: { id: empresaId },
+    include: {
+      configuracoes: true,
+    },
+  });
+
+  if (!empresa) throw new NotFoundError('Empresa');
+
+  // Se não tem config, cria uma com defaults
+  let config = empresa.configuracoes[0] ?? null;
+  if (!config) {
+    config = await prisma.configuracaoEmpresa.create({
+      data: { empresaId },
+    });
+  }
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      id: empresa.id,
+      nome: empresa.nome,
+      slug: empresa.slug,
+      logoUrl: empresa.logoUrl,
+      corPrimaria: empresa.corPrimaria,
+      ativo: empresa.ativo,
+      cargaHorariaDiaria: config.cargaHorariaDiaria,
+      tempoAlmocoMaximo: config.tempoAlmocoMaximo,
+      fusoHorario: config.fusoHorario,
+    },
+  });
+}
+
+/**
+ * PATCH /api/admin/empresa
+ * Atualiza dados da empresa e configurações do admin autenticado
+ */
+export async function atualizarMinhaEmpresa(req: Request, res: Response) {
+  const empresaId = req.usuario!.empresaId;
+  const body = atualizarConfigSchema.parse(req.body);
+
+  // Atualizar dados da empresa
+  const empresaData: Record<string, unknown> = {};
+  if (body.nome !== undefined) empresaData.nome = body.nome;
+  if (body.logoUrl !== undefined) empresaData.logoUrl = body.logoUrl;
+  if (body.corPrimaria !== undefined) empresaData.corPrimaria = body.corPrimaria;
+
+  if (Object.keys(empresaData).length > 0) {
+    await prisma.empresa.update({
+      where: { id: empresaId },
+      data: empresaData,
+    });
+  }
+
+  // Atualizar configurações da empresa
+  const configData: Record<string, unknown> = {};
+  if (body.cargaHorariaDiaria !== undefined) configData.cargaHorariaDiaria = body.cargaHorariaDiaria;
+  if (body.tempoAlmocoMaximo !== undefined) configData.tempoAlmocoMaximo = body.tempoAlmocoMaximo;
+
+  if (Object.keys(configData).length > 0) {
+    // Upsert: cria se não existir
+    const existing = await prisma.configuracaoEmpresa.findUnique({
+      where: { empresaId },
+    });
+
+    if (existing) {
+      await prisma.configuracaoEmpresa.update({
+        where: { empresaId },
+        data: configData,
+      });
+    } else {
+      await prisma.configuracaoEmpresa.create({
+        data: {
+          empresaId,
+          ...configData as { cargaHorariaDiaria?: number; tempoAlmocoMaximo?: number },
+        },
+      });
+    }
+  }
+
+  // Retornar dados atualizados
+  const empresa = await prisma.empresa.findUnique({
+    where: { id: empresaId },
+    include: { configuracoes: true },
+  });
+
+  const config = empresa?.configuracoes[0];
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      id: empresa!.id,
+      nome: empresa!.nome,
+      slug: empresa!.slug,
+      logoUrl: empresa!.logoUrl,
+      corPrimaria: empresa!.corPrimaria,
+      cargaHorariaDiaria: config?.cargaHorariaDiaria ?? 480,
+      tempoAlmocoMaximo: config?.tempoAlmocoMaximo ?? 60,
+      fusoHorario: config?.fusoHorario ?? 'America/Sao_Paulo',
+    },
+  });
+}
+
+/**
+ * GET /api/empresa/config
+ * Retorna configuração pública da empresa para branding no frontend
+ * Usa o slug ou empresa_id do header para identificar a empresa
+ */
+export async function obterConfigPublica(req: Request, res: Response) {
+  // Tenta usar empresa_id do usuário autenticado, ou slug da query
+  const empresaId = req.usuario?.empresaId;
+  const slug = req.query.slug as string | undefined;
+
+  let empresa;
+
+  if (empresaId) {
+    empresa = await prisma.empresa.findUnique({
+      where: { id: empresaId },
+    });
+  } else if (slug) {
+    empresa = await prisma.empresa.findUnique({
+      where: { slug },
+    });
+  } else {
+    // Fallback: usar a primeira empresa ativa
+    empresa = await prisma.empresa.findFirst({
+      where: { ativo: true },
+    });
+  }
+
+  if (!empresa) throw new NotFoundError('Empresa');
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      nome: empresa.nome,
+      slug: empresa.slug,
+      logoUrl: empresa.logoUrl,
+      corPrimaria: empresa.corPrimaria,
+    },
+  });
+}

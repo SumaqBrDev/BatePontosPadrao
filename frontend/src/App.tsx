@@ -10,6 +10,7 @@ import EspelhoPage          from './pages/EspelhoPage';
 import TrocaSenhaPage       from './pages/TrocaSenhaPage';
 import GestaoUsuariosPage   from './pages/GestaoUsuariosPage';
 import RelatorioDetalhadoPage from './pages/RelatorioDetalhadoPage';
+import EmpresaConfigPage from './pages/EmpresaConfigPage';
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="/admin"              element={<DashboardAdmin />} />
             <Route path="/admin/usuarios"     element={<GestaoUsuariosPage />} />
             <Route path="/admin/relatorio"    element={<RelatorioDetalhadoPage />} />
+            <Route path="/admin/empresa/config" element={<EmpresaConfigPage />} />
           </Route>
 
           {/* Redirecionamentos */}

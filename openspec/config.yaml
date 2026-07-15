@@ -1,0 +1,317 @@
+# SDD: Multi-Empresa Support - BatePontosPadrao
+# Generated: 2026-07-15
+# Status: EXPLORE → PROPOSE → SPEC → DESIGN → TASKS
+
+sdd_version: 1.0
+project: BatePontosPadrao
+phase: complete
+
+# =============================================================================
+# PHASE 1: EXPLORE - Codebase Analysis Summary
+# =============================================================================
+explore:
+  summary: >
+    Projeto React+TS+Tailwind (Vite) frontend com Node.js/Express+Prisma backend.
+    Migração multi-empresa já aplicada ao banco (tb_empresas, tb_configuracoes_empresa,
+    empresa_id em todas as entidades). Código backend e frontend ainda sem
+    filtragem por empresa_id. Auth não inclui empresa_id no JWT nem no login.
+  findings:
+    - DB schema completo com multi-empresa (empresa_id em 8 tabelas + 2 novas tabelas)
+    - Prisma schema já reflete toda a modelagem
+    - Backend controllers ignoram empresa_id completamente
+    - AuthPayload (JWT) não contém empresa_id
+    - Frontend AuthContext não armazena empresa_id
+    - Nenhum endpoint de configuração de empresa existe
+    - LoginPage hardcoded com logo/cor da Jumper Pomerode
+    - Empresa default "Jumper Pomerode" (slug: jumper-pomerode) já inserida
+
+# =============================================================================
+# PHASE 2: PROPOSAL - What we need to build
+# =============================================================================
+proposal:
+  title: "Multi-Empresa: Isolamento completo por empresa_id"
+  version: "1.0"
+  objectives:
+    - "Adicionar empresa_id ao fluxo de autenticação (JWT + resposta login)"
+    - "Filtrar todas as queries do backend por empresa_id do usuário autenticado"
+    - "Criar endpoints de gerenciamento de configurações da empresa (tema/logo/horários)"
+    - "Criar página admin para configurar tema, logo e carga horária da empresa"
+    - "Aplicar branding dinâmico (logo, cor primária) no frontend por empresa"
+    - "Implementar RLS policies no PostgreSQL para segurança em nível de row"
+  scope:
+    includes:
+      - Backend: auth middleware, auth controller, admin controller, ponto controller, empresa controller, routes
+      - Frontend: AuthContext, new EmpresaConfigPage, dynamic branding
+      - Database: RLS migration
+    excludes:
+      - Multi-tenant signup flow (auto-provisioning de novas empresas)
+      - Super admin panel global
+      - Migração de dados existentes (já concluída)
+  success_criteria:
+    - "Usuários de diferentes empresas veem apenas seus dados"
+    - "Admin pode configurar logo e cores da sua empresa"
+    - "Frontend exibe branding correto por empresa"
+    - "RLS atua como safety net no PostgreSQL"
+
+# =============================================================================
+# PHASE 3: SPEC - Detailed specifications
+# =============================================================================
+spec:
+  backend:
+    auth_middleware:
+      - "Adicionar empresa_id (UUID) ao AuthPayload"
+      - "Adicionar empresa_slug ao AuthPayload (opcional, para URL branding)"
+      - "Validar empresa ativa no middleware opcional exigirEmpresaAtiva"
+    auth_controller:
+      - login: Incluir empresa_id e empresa_slug na resposta (dados.usuario)
+      - login: Incluir empresa_id no payload do JWT
+      - refreshToken: Incluir empresa_id no novo access token
+    admin_controller:
+      - listarUsuarios: Filtrar por req.usuario!.empresa_id
+      - criarUsuario: Usar empresa_id do admin autenticado
+      - listarRelatorioGeral: Filtrar usuários por empresa_id
+      - obterRelatorioDetalhado: Filtrar por empresa_id
+      - preencherDiasFaltantes: Verificar empresa_id do usuário alvo
+    ponto_controller:
+      - marcarPonto: Filter registro by empresa_id via associação do usuário
+      - obterHoje: Já scoped por usuarioId (indireto via empresa)
+      - obterEspelho: Já scoped por usuarioId
+      - adicionarDia: Já scoped por usuarioId
+      - editarPonto: Verificar empresa_id do ponto editado
+    empresa_controller (new):
+      - GET /api/admin/empresa: Obter config da empresa do admin
+      - PATCH /api/admin/empresa: Atualizar config (logo, cor, carga horária)
+      - GET /api/empresa/config: Obter config pública (para branding)
+      - GET /api/admin/empresa/logo: Upload de logo (opcional v1)
+    routes:
+      - Criar empresa.routes.ts com rotas
+      - Registrar em server.ts: /api/empresa e /api/admin/empresa
+    empresa_filter_middleware (opcional):
+      - Middleware opcional que adiciona empresa_id às queries automaticamente
+    prisma_schema:
+      - Já completo - nenhuma alteração necessária
+
+  frontend:
+    auth_context:
+      - Adicionar empresa_id: string e empresaSlug?: string ao UsuarioLogado
+      - Armazenar empresa_id vindo do login response
+    api_service:
+      - Adicionar interceptor para incluir empresa_id header opcional
+    empresa_config_page (new):
+      - Rota: /admin/empresa/config
+      - Formulário: Logo URL, Cor Primária, Nome da Empresa
+      - Formulário: Carga Horária Diária, Tempo Almoço Máximo
+      - Preview em tempo real das cores
+    dynamic_branding:
+      - App.tsx ou AuthProvider carregar config da empresa via API
+      - Injetar CSS variables :root com cor_primaria e logo
+      - LoginPage usar cor dinâmica ao invés de hardcoded #a6d63d
+    protected_route:
+      - Sem alterações (já suporta tipos de usuário)
+    routes:
+      - Adicionar /admin/empresa/config no bloco admin
+
+  database:
+    rls:
+      - Habilitar RLS em tb_empresas, tb_usuarios, tb_registros_ponto
+      - Policy: usuarios podem SELECT apenas sua própria empresa
+      - Policy: INSERT/UPDATE/DELETE scoped por empresa_id
+      - Policy helper function: fn_empresa_id() para uso nas policies
+      - Nota: RLS no Neon/PostgreSQL via migration SQL
+
+# =============================================================================
+# PHASE 4: DESIGN - Architecture & Implementation Plan
+# =============================================================================
+design:
+  data_flow:
+    login:
+      - "POST /api/auth/login → AuthController retorna empresa_id → Frontend armazena"
+      - "JWT inclui empresa_id no payload"
+      - "Toda request autenticada extrai empresa_id do token"
+    backend_filtering:
+      - "Cada controller adiciona where: { empresaId: req.usuario!.empresa_id }"
+      - "Applies to: Usuario, RegistroPonto, Curso, Turma, Aula, Cargo, etc."
+      - "Operações de escrita usam empresa_id do token para criar registros"
+    branding:
+      - "Frontend carrega GET /api/admin/empresa na montagem do dashboard admin"
+      - "Aplica cor_primaria como CSS variable e logo no header"
+  file_changes:
+    backend:
+      - modified: src/middlewares/auth.ts (AuthPayload + empresa_id)
+      - modified: src/controllers/auth.controller.ts (login response + JWT)
+      - modified: src/controllers/admin.controller.ts (empresa_id filtering)
+      - modified: src/controllers/ponto.controller.ts (empresa_id filtering)
+      - new: src/controllers/empresa.controller.ts
+      - new: src/routes/empresa.routes.ts
+      - modified: src/server.ts (register new routes)
+    frontend:
+      - modified: src/contexts/AuthContext.tsx (add empresa_id)
+      - new: src/pages/EmpresaConfigPage.tsx
+      - new: src/pages/AdminEmpresaConfigPage.tsx
+      - modified: src/App.tsx (new route)
+      - modified: src/pages/DashboardAdmin.tsx (branding)
+      - modified: src/pages/LoginPage.tsx (dynamic branding)
+    database:
+      - new: backend/prisma/migrations/...rlz_empresa_rls/migration.sql
+  component_tree:
+    AuthProvider:
+      - "Armazena usuario.empresa_id"
+      - "Expose empresaConfig via context (opcional)"
+    EmpresaConfigPage:
+      - "Admin pode ver/editar config da empresa"
+      - "Logo upload (URL), cor primária (color picker)"
+      - "Carga horária e tempo de almoço"
+    DashboardAdmin:
+      - "Header dinâmico com logo e cor da empresa"
+  security:
+    - "JWT sempre inclui empresa_id (não confiável em client-side)"
+    - "Backend sempre usa empresa_id do token, nunca do body da request"
+    - "RLS policies atuam como defesa em profundidade"
+    - "super_admin pode ver todas as empresas (opcional v1)"
+
+# =============================================================================
+# PHASE 5: TASKS - Concrete implementation tasks
+# =============================================================================
+tasks:
+  - id: T1
+    title: "Backend - Auth: Adicionar empresa_id ao JWT e login response"
+    description: >
+      Modificar AuthPayload em auth.ts para incluir empresa_id e empresaSlug.
+      Modificar auth.controller.ts para buscar empresa_id do usuário e incluí-lo
+      no JWT e na resposta de login e refresh.
+    files:
+      - backend/src/middlewares/auth.ts
+      - backend/src/controllers/auth.controller.ts
+    effort: "30 min"
+    dependencies: []
+
+  - id: T2
+    title: "Backend - Admin Controller: empresa_id filtering"
+    description: >
+      Adicionar where: { empresaId: req.usuario!.empresa_id } em todas as queries
+      do admin.controller.ts: listarUsuarios, criarUsuario, listarRelatorioGeral,
+      obterRelatorioDetalhado, preencherDiasFaltantes.
+    files:
+      - backend/src/controllers/admin.controller.ts
+    effort: "30 min"
+    dependencies: [T1]
+
+  - id: T3
+    title: "Backend - Ponto Controller: empresa_id verification"
+    description: >
+      Adicionar verificação de empresa_id em editarPonto (verificar empresa do
+      ponto via usuário). Demais queries já são scoped por usuarioId, que por
+      sua vez está scoped por empresa.
+    files:
+      - backend/src/controllers/ponto.controller.ts
+    effort: "15 min"
+    dependencies: [T1]
+
+  - id: T4
+    title: "Backend - Empresa Controller + Routes (novo)"
+    description: >
+      Criar empresa.controller.ts com endpoints:
+      - GET /api/admin/empresa (config da empresa do admin)
+      - PATCH /api/admin/empresa (atualizar config)
+      - GET /api/empresa/config (config pública)
+      Criar empresa.routes.ts e registrar em server.ts.
+    files:
+      - backend/src/controllers/empresa.controller.ts
+      - backend/src/routes/empresa.routes.ts
+      - backend/src/server.ts
+    effort: "45 min"
+    dependencies: [T1]
+
+  - id: T5
+    title: "Backend - Excel Controller: empresa scope"
+    description: >
+      Adicionar verificação de que o usuário alvo do export pertence à mesma
+      empresa do admin solicitante.
+    files:
+      - backend/src/controllers/excel.controller.ts
+    effort: "10 min"
+    dependencies: [T1]
+
+  - id: T6
+    title: "Frontend - AuthContext: empresa_id support"
+    description: >
+      Adicionar empresa_id: string e empresaSlug?: string ao UsuarioLogado.
+      Login response já inclui empresa_id → armazenar no context e localStorage.
+    files:
+      - frontend/src/contexts/AuthContext.tsx
+    effort: "15 min"
+    dependencies: [T1]
+
+  - id: T7
+    title: "Frontend - Admin Empresa Config Page (nova)"
+    description: >
+      Criar página /admin/empresa/config com formulário para:
+      - Nome da empresa, Logo URL, Cor Primária (color picker)
+      - Carga Horária Diária, Tempo Máximo Almoço
+      - Pré-visualização ao vivo
+    files:
+      - frontend/src/pages/EmpresaConfigPage.tsx
+      - frontend/src/App.tsx (rota)
+    effort: "60 min"
+    dependencies: [T4, T6]
+
+  - id: T8
+    title: "Frontend - Dynamic Branding (cor primária + logo)"
+    description: >
+      Carregar config da empresa no AuthProvider ou DashboardAdmin.
+      Aplicar CSS variables para cor primária. LoginPage usar branding dinâmico
+      ao invés de hardcoded #a6d63d.
+    files:
+      - frontend/src/contexts/AuthContext.tsx
+      - frontend/src/pages/LoginPage.tsx
+      - frontend/src/pages/DashboardAdmin.tsx
+      - frontend/src/global.css
+    effort: "45 min"
+    dependencies: [T6]
+
+  - id: T9
+    title: "Database - RLS Migration"
+    description: >
+      Criar migration SQL para habilitar RLS nas tabelas principais:
+      tb_empresas, tb_usuarios, tb_registros_ponto, tb_sessoes.
+      Criar helper function fn_usuario_empresa().
+      Policies: SELECT/INSERT/UPDATE/DELETE scoped por empresa_id.
+      Aplicar via Supabase migration.
+    files:
+      - backend/prisma/migrations/...rls_empresa_policies/migration.sql
+    effort: "30 min"
+    dependencies: []
+
+  - id: T10
+    title: "Backend - Super Admin bypass (opcional)"
+    description: >
+      Garantir que usuários super_admin possam ver todas as empresas.
+      Adicionar condição: se tipo === 'super_admin', não filtrar por empresa_id.
+    files:
+      - backend/src/middlewares/auth.ts
+      - backend/src/controllers/admin.controller.ts
+    effort: "15 min"
+    dependencies: [T1, T2]
+
+  - id: T11
+    title: "Frontend - Admin Dashboard: branding integration"
+    description: >
+      Modificar DashboardAdmin para exibir logo e cor da empresa no header.
+      Carregar config via GET /api/admin/empresa no mount do dashboard.
+    files:
+      - frontend/src/pages/DashboardAdmin.tsx
+    effort: "20 min"
+    dependencies: [T4, T6, T8]
+
+  - id: T12
+    title: "Full Integration Test & Verify"
+    description: >
+      Verificar que:
+      - Login de empresa A não vê dados da empresa B
+      - Admin pode configurar tema/logo
+      - RLS policies funcionam (testar via SQL direto)
+      - Frontend exibe branding correto
+      - Nenhum endpoint expõe dados cross-empresa
+    files: []
+    effort: "30 min"
+    dependencies: [T1..T11]

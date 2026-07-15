@@ -29,6 +29,8 @@ const atualizarUsuarioSchema = zod_1.z.object({
 });
 async function listarRelatorioGeral(req, res) {
     const { mes, ano } = req.query;
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
     const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
     const m = mes ? parseInt(mes) - 1 : now.getMonth();
     const a = ano ? parseInt(ano) : now.getFullYear();
@@ -37,7 +39,11 @@ async function listarRelatorioGeral(req, res) {
     const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
     const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
     const usuarios = await prisma_1.default.usuario.findMany({
-        where: { deletedAt: null, ativo: true },
+        where: {
+            deletedAt: null,
+            ativo: true,
+            ...(isSuperAdmin ? {} : { empresaId }),
+        },
         select: {
             id: true,
             nomeCompleto: true,
@@ -63,8 +69,13 @@ async function listarRelatorioGeral(req, res) {
     return res.json({ sucesso: true, dados: relatorio, periodo: `${String(m + 1).padStart(2, '0')}/${a}` });
 }
 async function listarUsuarios(req, res) {
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
     const usuarios = await prisma_1.default.usuario.findMany({
-        where: { deletedAt: null },
+        where: {
+            deletedAt: null,
+            ...(isSuperAdmin ? {} : { empresaId }),
+        },
         select: {
             id: true, nomeCompleto: true, cpf: true,
             email: true, tipo: true, ativo: true,
@@ -85,6 +96,7 @@ async function criarUsuario(req, res) {
             tipo: body.tipo,
             senhaHash: hash,
             trocarSenha: true, // Usuário troca na 1ª vez
+            empresaId: req.usuario.empresaId,
         },
         select: {
             id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true,
@@ -95,7 +107,9 @@ async function criarUsuario(req, res) {
 async function atualizarUsuario(req, res) {
     const { id } = req.params;
     const body = atualizarUsuarioSchema.parse(req.body);
-    const existe = await prisma_1.default.usuario.findUnique({ where: { id, deletedAt: null } });
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
+    const existe = await prisma_1.default.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
     if (!existe)
         throw new errors_1.NotFoundError('Usuário');
     const atualizado = await prisma_1.default.usuario.update({
@@ -107,7 +121,9 @@ async function atualizarUsuario(req, res) {
 }
 async function desativarUsuario(req, res) {
     const { id } = req.params;
-    const existe = await prisma_1.default.usuario.findUnique({ where: { id, deletedAt: null } });
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
+    const existe = await prisma_1.default.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
     if (!existe)
         throw new errors_1.NotFoundError('Usuário');
     // Soft delete
@@ -121,8 +137,14 @@ async function obterRelatorioDetalhado(req, res) {
     const { userId, mes, ano } = req.query;
     if (!userId)
         throw new errors_1.ValidationError('userId é obrigatório.');
-    const usuario = await prisma_1.default.usuario.findUnique({
-        where: { id: userId, deletedAt: null },
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
+    const usuario = await prisma_1.default.usuario.findFirst({
+        where: {
+            id: userId,
+            deletedAt: null,
+            ...(isSuperAdmin ? {} : { empresaId }),
+        },
         select: { id: true, nomeCompleto: true, email: true, tipo: true },
     });
     if (!usuario)
@@ -156,7 +178,15 @@ async function preencherDiasFaltantes(req, res) {
     const ehFuturo = ano > anoAtual || (ano === anoAtual && mes >= mesAtual);
     if (ehFuturo)
         throw new errors_1.ValidationError('Não é possível preencher dias de um mês atual ou futuro.');
-    const usuario = await prisma_1.default.usuario.findUnique({ where: { id: userId, deletedAt: null } });
+    const empresaId = req.usuario.empresaId;
+    const isSuperAdmin = req.usuario.tipo === 'super_admin';
+    const usuario = await prisma_1.default.usuario.findFirst({
+        where: {
+            id: userId,
+            deletedAt: null,
+            ...(isSuperAdmin ? {} : { empresaId }),
+        }
+    });
     if (!usuario)
         throw new errors_1.NotFoundError('Usuário');
     // Buscar dias já registrados no mês

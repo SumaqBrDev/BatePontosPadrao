@@ -23,7 +23,7 @@ function autenticar(req, _res, next) {
     }
 }
 function exigirAdmin(req, _res, next) {
-    if (!req.usuario || req.usuario.tipo !== 'administrador') {
+    if (!req.usuario || (req.usuario.tipo !== 'administrador' && req.usuario.tipo !== 'super_admin')) {
         throw new errors_1.ForbiddenError('Esta ação exige permissão de Administrador.');
     }
     next();

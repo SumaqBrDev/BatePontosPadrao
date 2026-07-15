@@ -9,6 +9,7 @@ import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth.routes';
 import pontoRoutes from './routes/ponto.routes';
 import adminRoutes from './routes/admin.routes';
+import empresaRoutes from './routes/empresa.routes';
 import { errorHandler } from './middlewares/errorHandler';
 
 const app = express();
@@ -81,9 +82,10 @@ app.use('/api', limiter);
 app.use('/api/auth/login', loginLimiter);
 
 // ── Routes ─────────────────────────────────────────────────────────────
-app.use('/api/auth',  authRoutes);
-app.use('/api/ponto', pontoRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/auth',    authRoutes);
+app.use('/api/ponto',   pontoRoutes);
+app.use('/api/admin',   adminRoutes);
+app.use('/api/empresa', empresaRoutes);
 
 // ── Health Check ───────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {

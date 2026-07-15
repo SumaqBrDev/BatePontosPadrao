@@ -37,6 +37,11 @@ export async function login(req: Request, res: Response) {
       email: { equals: email, mode: 'insensitive' },
       deletedAt: null 
     },
+    include: {
+      empresa: {
+        select: { id: true, slug: true },
+      },
+    },
   });
 
   if (!usuario || !usuario.ativo) {
@@ -52,6 +57,8 @@ export async function login(req: Request, res: Response) {
     sub: usuario.id,
     tipo: usuario.tipo,
     nome: usuario.nomeCompleto,
+    empresaId: usuario.empresaId,
+    empresaSlug: usuario.empresa.slug,
   };
 
   const { accessToken, refreshToken } = gerarTokens(payload);
@@ -82,6 +89,8 @@ export async function login(req: Request, res: Response) {
         email: usuario.email,
         tipo: usuario.tipo,
         trocarSenha: usuario.trocarSenha,
+        empresaId: usuario.empresaId,
+        empresaSlug: usuario.empresa.slug,
       },
     },
   });
@@ -120,6 +129,11 @@ export async function refreshToken(req: Request, res: Response) {
 
   const usuario = await prisma.usuario.findUnique({
     where: { id: decoded.sub, deletedAt: null },
+    include: {
+      empresa: {
+        select: { id: true, slug: true },
+      },
+    },
   });
 
   if (!usuario || !usuario.ativo) throw new UnauthorizedError('Usuário inativo.');
@@ -128,6 +142,8 @@ export async function refreshToken(req: Request, res: Response) {
     sub: usuario.id,
     tipo: usuario.tipo,
     nome: usuario.nomeCompleto,
+    empresaId: usuario.empresaId,
+    empresaSlug: usuario.empresa.slug,
   };
 
   const { accessToken } = gerarTokens(payload);

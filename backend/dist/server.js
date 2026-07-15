@@ -13,6 +13,7 @@ const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
 const ponto_routes_1 = __importDefault(require("./routes/ponto.routes"));
 const admin_routes_1 = __importDefault(require("./routes/admin.routes"));
+const empresa_routes_1 = __importDefault(require("./routes/empresa.routes"));
 const errorHandler_1 = require("./middlewares/errorHandler");
 const app = (0, express_1.default)();
 // ── Security Headers ────────────────────────────────────────────────
@@ -76,6 +77,7 @@ app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth', auth_routes_1.default);
 app.use('/api/ponto', ponto_routes_1.default);
 app.use('/api/admin', admin_routes_1.default);
+app.use('/api/empresa', empresa_routes_1.default);
 // ── Health Check ───────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString(), env: process.env.NODE_ENV });

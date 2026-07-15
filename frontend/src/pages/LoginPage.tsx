@@ -1,9 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '../contexts/AuthContext';
+import type { EmpresaBranding } from '../contexts/AuthContext';
+import api from '../services/api';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 const schema = z.object({
@@ -18,6 +20,28 @@ export default function LoginPage() {
   const [showSenha, setShowSenha] = useState(false);
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(false);
+  const [branding, setBranding] = useState<EmpresaBranding | null>(null);
+
+  // Carrega branding público na montagem
+  useEffect(() => {
+    api.get('/empresa/config')
+      .then(({ data }) => {
+        const b: EmpresaBranding = {
+          nome: data.dados.nome,
+          slug: data.dados.slug,
+          logoUrl: data.dados.logoUrl,
+          corPrimaria: data.dados.corPrimaria || '#a6d63d',
+        };
+        setBranding(b);
+        document.documentElement.style.setProperty('--color-primary', b.corPrimaria);
+      })
+      .catch(() => {
+        // Fallback
+        setBranding({ nome: 'Empresa', slug: 'default', logoUrl: null, corPrimaria: '#a6d63d' });
+      });
+  }, []);
+
+  const primaria = branding?.corPrimaria || '#a6d63d';
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -56,17 +80,26 @@ export default function LoginPage() {
         {/* Logo Area */}
         <div className="flex flex-col items-center mb-10">
           <div className="w-48 mb-6 rounded-2xl overflow-hidden shadow-2xl">
-            <img
-              src="/logo.jpg"
-              alt="Jumper! Profissões e Idiomas"
-              className="w-full h-auto object-cover"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                e.currentTarget.parentElement!.innerHTML = '<div class="p-6 bg-[#161616] border border-white/5 rounded-2xl flex items-center justify-center"><h2 class="text-[#a6d63d] font-black text-2xl tracking-tighter">JUMPER!</h2></div>';
-              }}
-            />
+            {branding?.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={branding.nome}
+                className="w-full h-auto object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className="p-6 bg-[#161616] border border-white/5 rounded-2xl flex items-center justify-center">
+                <h2 className="font-black text-2xl tracking-tighter" style={{ color: primaria }}>
+                  {branding?.nome?.split(' ').map(n => n[0]).slice(0, 4).join('') || 'BP'}
+                </h2>
+              </div>
+            )}
           </div>
-          <p className="text-[#a6d63d] text-[10px] font-black uppercase tracking-[0.3em]">Bate Pontos · Sistema de Ponto</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaria }}>
+            {branding?.nome || 'Bate Pontos'} · Sistema de Ponto
+          </p>
         </div>
 
         {/* Card */}
@@ -92,7 +125,10 @@ export default function LoginPage() {
                 type="email"
                 placeholder="seu@email.com.br"
                 autoComplete="email"
-                className="w-full px-4 py-3.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-white text-sm placeholder:text-slate-600 focus:border-[#a6d63d]/50 focus:ring-1 focus:ring-[#a6d63d]/30 outline-none transition-all"
+                className="w-full px-4 py-3.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-white text-sm placeholder:text-slate-600 outline-none transition-all"
+                style={{ borderColor: `${primaria}40`, '--tw-ring-color': `${primaria}50` } as React.CSSProperties}
+                onFocus={(e) => { e.target.style.borderColor = `${primaria}80`; }}
+                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
               />
               {errors.email && <p className="mt-1 text-xs text-red-400">{errors.email.message}</p>}
             </div>
@@ -105,7 +141,10 @@ export default function LoginPage() {
                   type={showSenha ? 'text' : 'password'}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full px-4 py-3.5 pr-12 bg-[#0a0a0a] border border-white/10 rounded-xl text-white text-sm placeholder:text-slate-600 focus:border-[#a6d63d]/50 focus:ring-1 focus:ring-[#a6d63d]/30 outline-none transition-all"
+                  className="w-full px-4 py-3.5 pr-12 bg-[#0a0a0a] border border-white/10 rounded-xl text-white text-sm placeholder:text-slate-600 outline-none transition-all"
+                  style={{ borderColor: `${primaria}40` }}
+                  onFocus={(e) => { e.target.style.borderColor = `${primaria}80`; }}
+                  onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
                 />
                 <button
                   type="button"
@@ -121,7 +160,10 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 bg-[#a6d63d] hover:brightness-110 text-black font-black uppercase tracking-widest text-sm rounded-xl shadow-lg shadow-[#a6d63d]/10 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl shadow-lg transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2"
+              style={{ backgroundColor: primaria, boxShadow: `0 10px 15px -3px ${primaria}20` }}
+              onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.1)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.filter = 'brightness(1)'; }}
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -133,7 +175,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-slate-600 text-[10px] font-black uppercase tracking-[0.2em] mt-8">
-          © 2024 Jumper! Profissões e Idiomas
+          © 2024 {branding?.nome || 'Empresa'}
         </p>
       </div>
     </div>

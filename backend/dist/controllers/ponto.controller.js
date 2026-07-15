@@ -200,11 +200,20 @@ async function editarPonto(req, res) {
     const { id } = req.params;
     const body = editarPontoSchema.parse(req.body);
     const editorId = req.usuario.sub;
-    const ponto = await prisma_1.default.registroPonto.findUnique({ where: { id } });
+    const empresaId = req.usuario.empresaId;
+    const ehSuperAdmin = req.usuario.tipo === 'super_admin';
+    const ponto = await prisma_1.default.registroPonto.findUnique({
+        where: { id },
+        include: { usuario: { select: { empresaId: true } } },
+    });
     if (!ponto)
         throw new errors_1.NotFoundError('Registro de ponto');
+    // Verificar se o ponto pertence à mesma empresa (exceto super_admin)
+    if (!ehSuperAdmin && ponto.usuario.empresaId !== empresaId) {
+        throw new errors_1.ForbiddenError('Este registro não pertence à sua empresa.');
+    }
     // Apenas administradores ou dono do ponto podem editar
-    const ehAdmin = req.usuario.tipo === 'administrador';
+    const ehAdmin = req.usuario.tipo === 'administrador' || ehSuperAdmin;
     const ehDono = ponto.usuarioId === editorId;
     if (!ehAdmin && !ehDono) {
         throw new errors_1.ForbiddenError('Você não tem permissão para editar este registro.');

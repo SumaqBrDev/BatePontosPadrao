@@ -1,26 +1,25 @@
 [build]
-  command = "cd frontend && npm run build"
-  publish = "frontend/dist"
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
 
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
-[redirects]
-  # Backend API
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
   status = 200
 
-  # Frontend SPA fallback
-  from = "/*"
+[[redirects]]
+  from = "/login*"
   to = "/index.html"
   status = 200
-  conditions = {Role = ["admin", "colaborador", "super_admin"]}
 
-  # Public routes (login)
-  from = "/login*"
-  to = "/login.html"
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
   status = 200
 
 [[headers]]

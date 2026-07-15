@@ -1,9 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #a6d63d;
+  --color-primary: var(--color-primary, #a6d63d);
   --color-background-dark: #0a0a0a;
   --color-surface-dark: #161616;
+}
+
+:root {
+  --color-primary: #a6d63d;
+  --color-primary-rgb: 166, 214, 61;
 }
 
 * {
@@ -21,4 +26,4 @@ body {
 /* Scrollbar personalizada */
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: var(--color-surface-dark); }
-::-webkit-scrollbar-thumb { background: #a6d63d40; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-primary) 25%, transparent); border-radius: 4px; }

@@ -40,6 +40,11 @@ async function login(req, res) {
             email: { equals: email, mode: 'insensitive' },
             deletedAt: null
         },
+        include: {
+            empresa: {
+                select: { id: true, slug: true },
+            },
+        },
     });
     if (!usuario || !usuario.ativo) {
         throw new errors_1.UnauthorizedError('E-mail ou senha inválidos.');
@@ -52,6 +57,8 @@ async function login(req, res) {
         sub: usuario.id,
         tipo: usuario.tipo,
         nome: usuario.nomeCompleto,
+        empresaId: usuario.empresaId,
+        empresaSlug: usuario.empresa.slug,
     };
     const { accessToken, refreshToken } = gerarTokens(payload);
     // Persiste refresh token
@@ -78,6 +85,8 @@ async function login(req, res) {
                 email: usuario.email,
                 tipo: usuario.tipo,
                 trocarSenha: usuario.trocarSenha,
+                empresaId: usuario.empresaId,
+                empresaSlug: usuario.empresa.slug,
             },
         },
     });
@@ -110,6 +119,11 @@ async function refreshToken(req, res) {
         throw new errors_1.UnauthorizedError('Sessão não encontrada ou expirada.');
     const usuario = await prisma_1.default.usuario.findUnique({
         where: { id: decoded.sub, deletedAt: null },
+        include: {
+            empresa: {
+                select: { id: true, slug: true },
+            },
+        },
     });
     if (!usuario || !usuario.ativo)
         throw new errors_1.UnauthorizedError('Usuário inativo.');
@@ -117,6 +131,8 @@ async function refreshToken(req, res) {
         sub: usuario.id,
         tipo: usuario.tipo,
         nome: usuario.nomeCompleto,
+        empresaId: usuario.empresaId,
+        empresaSlug: usuario.empresa.slug,
     };
     const { accessToken } = gerarTokens(payload);
     return res.json({ sucesso: true, dados: { accessToken } });

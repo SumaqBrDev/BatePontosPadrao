@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, BarChart3, Settings, UserCog } from 'lucide-react';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, BarChart3, Settings, UserCog, Palette } from 'lucide-react';
 
 interface ResumoItem {
   id: string;
@@ -15,16 +15,32 @@ interface ResumoItem {
   problemas: number;
 }
 
+interface EmpresaInfo {
+  nome: string;
+  slug: string;
+  logoUrl: string | null;
+  corPrimaria: string | null;
+}
+
 export default function DashboardAdmin() {
-  const { logout } = useAuth();
+  const { logout, usuario, empresaBranding } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [empresaInfo, setEmpresaInfo] = useState<EmpresaInfo | null>(null);
+
+  const primaria = empresaInfo?.corPrimaria || empresaBranding?.corPrimaria || '#a6d63d';
 
   const carregar = useCallback(async () => {
     try {
-      const { data } = await api.get('/admin/relatorio/geral');
-      setRelatorio(data.dados);
+      const [relRes, empRes] = await Promise.all([
+        api.get('/admin/relatorio/geral'),
+        api.get('/admin/empresa').catch(() => null),
+      ]);
+      setRelatorio(relRes.data.dados);
+      if (empRes?.data?.dados) {
+        setEmpresaInfo(empRes.data.dados);
+      }
     } finally {
       setLoading(false);
     }
@@ -44,19 +60,42 @@ export default function DashboardAdmin() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="bg-[#a6d63d] text-black p-1.5 rounded-lg">
-              <BarChart3 size={18} />
+            {empresaInfo?.logoUrl ? (
+              <img
+                src={empresaInfo.logoUrl}
+                alt={empresaInfo.nome}
+                className="h-8 rounded-lg object-contain"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg text-black font-black text-sm" style={{ backgroundColor: primaria }}>
+                  {empresaInfo?.nome?.charAt(0) || 'A'}
+                </div>
+              </div>
+            )}
+            <div>
+              <h1 className="font-black text-lg tracking-tight">
+                {empresaInfo?.nome || 'AdminPortal'}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border text-[10px] hidden sm:inline"
+                style={{ backgroundColor: primaria + '20', color: primaria, borderColor: primaria + '40' }}>
+                Administrador
+              </span>
             </div>
-            <h1 className="font-black text-lg tracking-tight">AdminPortal</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#a6d63d]/10 text-[#a6d63d] border border-[#a6d63d]/20 hidden sm:inline">
-              Administrador
-            </span>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/admin/usuarios')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-[#a6d63d] transition-colors">
+            <button
+              onClick={() => navigate('/admin/empresa/config')}
+              className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors"
+              style={{ color: primaria }}
+            >
+              <Palette size={18} />
+            </button>
+            <button onClick={() => navigate('/admin/usuarios')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition-colors">
               <UserCog size={18} />
             </button>
-            <button onClick={() => navigate('/trocar-senha')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-[#a6d63d] transition-colors">
+            <button onClick={() => navigate('/trocar-senha')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition-colors">
               <Settings size={18} />
             </button>
             <button onClick={logout} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-red-400 transition-colors">
@@ -75,10 +114,14 @@ export default function DashboardAdmin() {
             { label: 'Irregulares',    value: totalProblemas,    icone: <AlertTriangle size={18} />, sub: 'este mês' },
             { label: 'Período',        value: mesAtual,           icone: <Clock size={18} />,         sub: String(anoAtual) },
           ].map(c => (
-            <div key={c.label} className="bg-[#161616] p-5 rounded-2xl border border-white/5 hover:border-[#a6d63d]/20 transition-colors">
+            <div key={c.label} className="bg-[#161616] p-5 rounded-2xl border border-white/5 transition-colors"
+              style={{ '--hover-border': primaria + '40' } as React.CSSProperties}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = primaria + '40'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.05)'; }}
+            >
               <div className="flex items-center justify-between mb-3">
                 <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest">{c.label}</p>
-                <span className="text-[#a6d63d]">{c.icone}</span>
+                <span style={{ color: primaria }}>{c.icone}</span>
               </div>
               <p className="text-3xl font-black italic truncate">{c.value}</p>
               <p className="text-[9px] text-slate-700 mt-1 uppercase tracking-wider">{c.sub}</p>
@@ -90,16 +133,32 @@ export default function DashboardAdmin() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div
             onClick={() => navigate('/admin/usuarios')}
-            className="p-5 bg-[#a6d63d] text-black rounded-2xl flex items-center justify-between cursor-pointer hover:brightness-110 transition-all active:scale-[0.98] shadow-xl shadow-[#a6d63d]/10"
+            className="p-5 rounded-2xl flex items-center justify-between cursor-pointer hover:brightness-110 transition-all active:scale-[0.98]"
+            style={{ backgroundColor: primaria, boxShadow: `0 10px 15px -3px ${primaria}20` }}
           >
             <div className="flex items-center gap-4">
               <div className="bg-black/10 p-3 rounded-xl"><UserCog size={22} /></div>
               <div>
-                <p className="font-black uppercase tracking-tight text-sm">Gerir Equipe</p>
-                <p className="text-[10px] font-bold opacity-70">Usuários, acessos e senhas</p>
+                <p className="font-black uppercase tracking-tight text-sm text-black">Gerir Equipe</p>
+                <p className="text-[10px] font-bold opacity-70 text-black">Usuários, acessos e senhas</p>
               </div>
             </div>
-            <ChevronRight size={20} />
+            <ChevronRight size={20} className="text-black" />
+          </div>
+          <div
+            onClick={() => navigate('/admin/empresa/config')}
+            className="p-5 bg-[#161616] rounded-2xl border border-white/5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-all active:scale-[0.98]"
+          >
+            <div className="flex items-center gap-4">
+              <div className="p-3 rounded-xl" style={{ backgroundColor: primaria + '20' }}>
+                <Palette size={22} style={{ color: primaria }} />
+              </div>
+              <div>
+                <p className="font-black uppercase tracking-tight text-sm text-white">Config. Empresa</p>
+                <p className="text-[10px] font-bold text-slate-500">Logo, cores e horários</p>
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-slate-500" />
           </div>
         </div>
 
@@ -111,7 +170,8 @@ export default function DashboardAdmin() {
 
           {loading ? (
             <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 rounded-full animate-spin"
+                style={{ borderColor: primaria, borderTopColor: 'transparent' }} />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -135,7 +195,8 @@ export default function DashboardAdmin() {
                     >
                       <td className="p-4 pl-6">
                         <div className="flex items-center gap-3">
-                          <div className="size-8 rounded-full bg-[#a6d63d]/10 flex items-center justify-center text-[#a6d63d] text-xs font-black">
+                          <div className="size-8 rounded-full flex items-center justify-center text-xs font-black"
+                            style={{ backgroundColor: primaria + '20', color: primaria }}>
                             {r.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
                           </div>
                           <div>
@@ -145,10 +206,10 @@ export default function DashboardAdmin() {
                         </div>
                       </td>
                       <td className="p-4 text-center text-sm font-bold">{r.totalDias}</td>
-                      <td className="p-4 text-center"><span className="text-sm font-black text-[#a6d63d]">{r.completos}</span></td>
+                      <td className="p-4 text-center"><span className="text-sm font-black" style={{ color: primaria }}>{r.completos}</span></td>
                       <td className="p-4 text-center"><span className="text-sm font-black text-amber-400">{r.incompletos}</span></td>
                       <td className="p-4 text-center"><span className="text-sm font-black text-red-400">{r.problemas}</span></td>
-                      <td className="p-4 pr-6 text-slate-600 group-hover:text-[#a6d63d] transition-colors text-right">
+                      <td className="p-4 pr-6 text-slate-600 group-hover:text-white transition-colors text-right">
                         <ChevronRight size={16} />
                       </td>
                     </tr>

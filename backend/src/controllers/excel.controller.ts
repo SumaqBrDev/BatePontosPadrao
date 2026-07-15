@@ -44,7 +44,17 @@ export async function exportarExcelColaborador(req: Request, res: Response) {
 export async function exportarExcelAdmin(req: Request, res: Response) {
   const { userId } = req.query as { userId?: string };
   if (!userId) throw new ValidationError('userId é obrigatório.');
-  const existe = await prisma.usuario.findUnique({ where: { id: userId, deletedAt: null } });
+
+  const empresaId = req.usuario!.empresaId;
+  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+
+  const existe = await prisma.usuario.findFirst({ 
+    where: { 
+      id: userId, 
+      deletedAt: null,
+      ...(isSuperAdmin ? {} : { empresaId }),
+    } 
+  });
   if (!existe) throw new NotFoundError('Usuário');
   await gerarExcel(req, res, userId);
 }
