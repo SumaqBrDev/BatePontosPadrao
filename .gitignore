@@ -32,3 +32,17 @@ yarn-error.log*
 
 # OS meta
 Thumbs.db
+
+# Local Netlify folder
+.netlify
+
+# Build outputs
+frontend/dist
+backend/dist
+netlify/functions/*.js
+
+# Prisma
+backend/prisma/migrations/
+
+# IDE
+.vscode/settings.json

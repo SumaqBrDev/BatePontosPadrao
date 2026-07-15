@@ -1,13 +1,14 @@
 {
-  "name": "jp-pomerode-bp",
+  "name": "bate-pontos-padrao",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "netlify:build": "npm run build"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
