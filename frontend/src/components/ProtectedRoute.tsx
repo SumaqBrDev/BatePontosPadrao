@@ -2,7 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
-  allowedRoles?: ('administrador' | 'colaborador')[];
+  allowedRoles?: ('super_admin' | 'administrador' | 'colaborador')[];
 }
 
 export default function ProtectedRoute({ allowedRoles }: Props) {
@@ -19,7 +19,7 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
   if (allowedRoles && usuario && !allowedRoles.includes(usuario.tipo)) {
-    return <Navigate to={usuario.tipo === 'administrador' ? '/admin' : '/dashboard'} replace />;
+    return <Navigate to={usuario.tipo === 'super_admin' ? '/super-admin' : usuario.tipo === 'administrador' ? '/admin' : '/dashboard'} replace />;
   }
 
   return <Outlet />;

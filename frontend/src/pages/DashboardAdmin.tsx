@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, BarChart3, Settings, UserCog, Palette } from 'lucide-react';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette } from 'lucide-react';
 
 interface ResumoItem {
   id: string;
@@ -23,7 +23,7 @@ interface EmpresaInfo {
 }
 
 export default function DashboardAdmin() {
-  const { logout, usuario, empresaBranding } = useAuth();
+  const { logout, empresaBranding } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
   const [loading, setLoading] = useState(true);

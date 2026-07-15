@@ -27,8 +27,8 @@ export default function App() {
             <Route path="/trocar-senha" element={<TrocaSenhaPage />} />
           </Route>
 
-          {/* Rotas exclusivas do Administrador */}
-          <Route element={<ProtectedRoute allowedRoles={['administrador']} />}>
+          {/* Rotas exclusivas do Administrador (inclui super_admin) */}
+          <Route element={<ProtectedRoute allowedRoles={['administrador', 'super_admin']} />}>
             <Route path="/admin"              element={<DashboardAdmin />} />
             <Route path="/admin/usuarios"     element={<GestaoUsuariosPage />} />
             <Route path="/admin/relatorio"    element={<RelatorioDetalhadoPage />} />

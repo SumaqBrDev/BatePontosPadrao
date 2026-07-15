@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { ArrowLeft, Save, Palette, Globe, Clock, Coffee } from 'lucide-react';
+import { ArrowLeft, Save, Palette, Globe, Clock } from 'lucide-react';
 
 interface EmpresaConfig {
   id: string;
