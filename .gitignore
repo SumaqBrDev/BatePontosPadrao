@@ -44,5 +44,10 @@ netlify/functions/*.js
 # Prisma
 backend/prisma/migrations/
 
+# Temp scripts
+backend/check_*.js
+backend/migrate_*.js
+backend/create_*.js
+
 # IDE
 .vscode/settings.json
