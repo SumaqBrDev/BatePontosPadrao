@@ -102,13 +102,17 @@ export default function EmpresaConfigPage() {
       setErro('');
       setSuccess(false);
       setSaving(true);
-      await api.patch('/admin/empresa', {
-        nome: nome.trim(),
+      const payload: Record<string, unknown> = {
         logoUrl: logoUrl.trim() || null,
         corPrimaria,
         cargaHorariaDiaria: cargaHoraria,
         tempoAlmocoMaximo: tempoAlmoco,
-      });
+      };
+      // Apenas super_admin pode enviar nome
+      if (usuario?.tipo === 'super_admin') {
+        payload.nome = nome.trim();
+      }
+      await api.patch('/admin/empresa', payload);
       setSuccess(true);
       await loadEmpresaBranding();
       setTimeout(() => setSuccess(false), 3000);
@@ -230,11 +234,15 @@ export default function EmpresaConfigPage() {
                 <input
                   value={nome}
                   onChange={e => setNome(e.target.value)}
+                  disabled={usuario?.tipo !== 'super_admin'}
                   placeholder="Nome da empresa"
                   className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
                   onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
                   onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
                 />
+                {usuario?.tipo !== 'super_admin' && (
+                  <p className="mt-1 text-[9px] text-slate-600">Apenas super administradores podem alterar o nome da empresa.</p>
+                )}
               </div>
 
               {/* Logo Upload + URL */}

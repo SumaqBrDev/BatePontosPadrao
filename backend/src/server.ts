@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.routes';
 import pontoRoutes from './routes/ponto.routes';
 import adminRoutes from './routes/admin.routes';
 import empresaRoutes from './routes/empresa.routes';
+import superAdminRoutes from './routes/superadmin.routes';
 import { errorHandler } from './middlewares/errorHandler';
 
 const app = express();
@@ -87,6 +88,7 @@ app.use('/api/auth',    authRoutes);
 app.use('/api/ponto',   pontoRoutes);
 app.use('/api/admin',   adminRoutes);
 app.use('/api', empresaRoutes);
+app.use('/api/super', superAdminRoutes);
 
 // ── Health Check ───────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {

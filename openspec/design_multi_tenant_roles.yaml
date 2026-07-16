@@ -1,0 +1,2093 @@
+# =============================================================================
+# SDD DESIGN: Multi-tenant Role Separation & Theming
+# Project: BatePontosPadrao
+# Version: 1.0
+# Status: DESIGN
+# Based on: PROPOSE document (openspec/propose_multi_tenant_roles.yaml)
+# =============================================================================
+
+sdd_version: 1.0
+project: BatePontosPadrao
+phase: design
+previous_phase: propose
+
+design:
+  id: DESIGN-MULTI-TENANT-ROLES-V1
+  title: "Diseño Detallado — Separación de Roles Multi-tenant y Tematización"
+  version: "1.0"
+  date: "2026-07-16"
+
+# =============================================================================
+# SECTION 1: DIAGRAMA DE ARQUITECTURA DE COMPONENTES
+# =============================================================================
+component_architecture:
+
+  # ── 1.1 Estructura del Backend ───────────────────────────────────────
+  backend_structure:
+    server_entry:
+      path: "backend/src/server.ts"
+      description: "Punto de entrada Express. Registra todos los routers."
+      current_routes:
+        - "/api/auth        → authRoutes"
+        - "/api/ponto       → pontoRoutes"
+        - "/api/admin       → adminRoutes"
+        - "/api             → empresaRoutes (público: /empresa/config)"
+      new_route:
+        - "/api/super       → superAdminRoutes (después de adminRoutes)"
+      middleware_chain:
+        - "helmet() → cors() → json({ limit: '5mb' }) → morgan → rateLimit → routers"
+
+    controllers_layer:
+      existing:
+        - name: "auth.controller.ts"
+          methods: ["login", "logout", "refreshToken", "trocarSenha", "resetarSenha"]
+          changes: "Login de super_admin → empresaId = null, empresaSlug = null"
+        - name: "admin.controller.ts"
+          methods: ["listarRelatorioGeral", "listarUsuarios", "criarUsuario", "atualizarUsuario", "desativarUsuario", "obterRelatorioDetalhado", "preencherDiasFaltantes"]
+          changes: "Ninguno (ya filtra por empresa_id, bypass para super_admin)"
+        - name: "empresa.controller.ts"
+          methods: ["obterMinhaEmpresa", "atualizarMinhaEmpresa", "obterConfigPublica"]
+          changes: >
+            atualizarMinhaEmpresa: Rechazar 'nome' si el usuario no es super_admin.
+            Remover 'nome' y 'slug' del schema Zod para admins de empresa.
+        - name: "ponto.controller.ts"
+          methods: ["marcarPonto", "obterHoje", "obterEspelho", "adicionarDia", "editarPonto"]
+          changes: "Ninguno (ya scoped por usuarioId → empresa indirectamente)"
+
+      new:
+        - name: "superadmin.controller.ts"
+          methods:
+            - "listarEmpresas"       # GET /api/super/empresas
+            - "criarEmpresa"         # POST /api/super/empresas
+            - "obterEmpresa"         # GET /api/super/empresas/:id
+            - "atualizarEmpresa"     # PATCH /api/super/empresas/:id
+            - "desativarEmpresa"     # DELETE /api/super/empresas/:id
+            - "listarAdmins"         # GET /api/super/empresas/:id/admins
+            - "criarAdmin"           # POST /api/super/empresas/:id/admins
+            - "atualizarAdmin"       # PATCH /api/super/empresas/:id/admins/:userId
+            - "desativarAdmin"       # DELETE /api/super/empresas/:id/admins/:userId
+          pattern: >
+            Sigue el mismo patrón que admin.controller.ts: funciones async exportadas,
+            Zod para validación, respuestas { sucesso, dados/mensagem }.
+            Usa prisma directamente (sin service layer).
+
+    middlewares_layer:
+      existing:
+        - name: "auth.ts"
+          exports: ["autenticar", "exigirAdmin", "AuthPayload"]
+          changes:
+            - "AuthPayload.empresaId: string | undefined (aceptar null para super_admin)"
+            - "Agregar función exigirSuperAdmin()"
+        - name: "errorHandler.ts"
+          exports: ["errorHandler"]
+          changes: "Ninguno"
+
+      new_exports:
+        - name: "exigirSuperAdmin"
+          signature: "export function exigirSuperAdmin(req: Request, _res: Response, next: NextFunction)"
+          behavior: |
+            if (!req.usuario || req.usuario.tipo !== 'super_admin') {
+              throw new ForbiddenError('Esta ação exige permissão de Super Administrador.');
+            }
+            next();
+          location: "backend/src/middlewares/auth.ts (al final, después de exigirAdmin)"
+
+    routes_layer:
+      existing:
+        - name: "auth.routes.ts"
+          prefix: "/api/auth"
+          auth_required: false (login), true (logout, refresh, trocarSenha)
+        - name: "ponto.routes.ts"
+          prefix: "/api/ponto"
+          middleware: "autenticar"
+        - name: "admin.routes.ts"
+          prefix: "/api/admin"
+          middleware: "autenticar + exigirAdmin"
+        - name: "empresa.routes.ts"
+          prefix: "/api (empresa/config pública), /api/admin/empresa (auth+admin)"
+
+      new:
+        - name: "superadmin.routes.ts"
+          prefix: "/api/super"
+          middleware: "autenticar + exigirSuperAdmin"
+          routes:
+            - "GET    /empresas                    → listarEmpresas"
+            - "POST   /empresas                    → criarEmpresa"
+            - "GET    /empresas/:id                 → obterEmpresa"
+            - "PATCH  /empresas/:id                 → atualizarEmpresa"
+            - "DELETE /empresas/:id                 → desativarEmpresa"
+            - "GET    /empresas/:id/admins          → listarAdmins"
+            - "POST   /empresas/:id/admins          → criarAdmin"
+            - "PATCH  /empresas/:id/admins/:userId  → atualizarAdmin"
+            - "DELETE /empresas/:id/admins/:userId  → desativarAdmin"
+
+    data_flow_diagram:
+      request_flow: |
+        CLIENTE → server.ts
+                   ├─ (público)  /api/empresa/config         → empresa.controller.obterConfigPublica
+                   ├─ (auth)     /api/auth/login              → auth.controller.login → JWT
+                   ├─ (auth)     /api/ponto/* (autenticar)     → ponto.controller.*
+                   ├─ (admin)    /api/admin/* (autenticar+exigirAdmin) → admin.controller.*
+                   ├─ (admin)    /api/admin/empresa (auth+admin) → empresa.controller.*
+                   └─ (super)    /api/super/* (auth+exigirSuperAdmin) → superadmin.controller.*
+
+      auth_chain: |
+        Request → autenticar(req, res, next)
+                   ├─ Bearer token? NO → 401 UnauthorizedError
+                   ├─ Token inválido?  → 401 UnauthorizedError
+                   └─ Token válido → req.usuario = AuthPayload → next()
+
+        Request c/ req.usuario → exigirAdmin(req, res, next)
+                   ├─ tipo !== 'administrador' && tipo !== 'super_admin' → 403 ForbiddenError
+                   └─ tipo válido → next()
+
+        Request c/ req.usuario → exigirSuperAdmin(req, res, next)
+                   ├─ tipo !== 'super_admin' → 403 ForbiddenError
+                   └─ tipo === 'super_admin' → next()
+
+      data_layer: |
+        Controller → prisma.xxx.findMany/findUnique/create/update
+                      └─ RLS (PostgreSQL safety net)
+                         ├─ fn_usuario_empresa_id() → empresa_id de la sesión
+                         └─ fn_usuario_eh_super_admin() → bypass si es super_admin
+
+  # ── 1.2 Estructura del Frontend ────────────────────────────────────
+  frontend_structure:
+    component_tree:
+      App (BrowserRouter + AuthProvider)
+      ├── LoginPage (público)
+      │   └── useEffect → resetPalette() + forzar tema BatePontosApp
+      │
+      ├── ProtectedRoute (colaborador, administrador)
+      │   ├── DashboardColaborador
+      │   │   └── Header → logo empresa + nombre (via empresaBranding)
+      │   ├── EspelhoPage
+      │   └── TrocaSenhaPage
+      │
+      ├── ProtectedRoute (administrador, super_admin)
+      │   ├── DashboardAdmin
+      │   │   └── Header → logo empresa + nombre (via empresaBranding)
+      │   ├── GestaoUsuariosPage
+      │   ├── RelatorioDetalhadoPage
+      │   └── EmpresaConfigPage
+      │       └── Formulario: logo, cor, carga horaria (nombre READ-ONLY)
+      │
+      ├── ProtectedRoute (super_admin)
+      │   ├── SuperAdminDashboard
+      │   │   └── Lista de empresas + cards resumen (tema neutro BatePontosApp)
+      │   ├── SuperAdminEmpresaForm (modal o página)
+      │   │   └── Crear empresa + admin inicial + tema
+      │   └── SuperAdminEmpresaDetail
+      │       └── Datos empresa + gestión de admins
+      │
+      └── Navigate → /login (fallback)
+
+    context_hierarchy:
+      AuthProvider (AuthContext)
+      ├── usuario: UsuarioLogado | null
+      │   ├── empresaId: string | null    // null para super_admin
+      │   └── empresaSlug: string | null  // null para super_admin
+      ├── empresaBranding: EmpresaBranding | null
+      │   ├── nome, slug, logoUrl, corPrimaria
+      │   └── null para super_admin
+      ├── login(email, senha) → Promise<void>
+      ├── logout() → Promise<void>
+      ├── loadEmpresaBranding() → Promise<void>
+      ├── isLoading: boolean
+      └── isAuthenticated: boolean
+          → Proveedor de estado central para toda la app
+
+    hooks:
+      existing:
+        - "useAuth() → { usuario, isLoading, isAuthenticated, empresaBranding, login, logout }"
+        - "useForm() + zodResolver (react-hook-form) — en formularios"
+        - "useNavigate() + useCallback + useState + useEffect"
+
+      new:
+        - "(ninguno — los hooks existentes cubren los casos de uso)"
+        - "useAuth().usuario.empresaId → null para super_admin"
+        - "useAuth().empresaBranding → null para super_admin"
+
+  # ── 1.3 Flujo de Datos entre Capas ────────────────────────────────
+  data_flow:
+
+    flujo_login:
+      steps:
+        - "1. LoginPage: envía POST /api/auth/login con { email, senha }"
+        - "2. auth.controller.login: valida credenciales → busca usuario + empresa"
+        - "3. auth.controller.login: si tipo === 'super_admin' → empresaId = null, empresaSlug = null"
+        - "4. auth.controller.login: genera JWT con empresaId (null para super_admin)"
+        - "5. AuthContext.login: almacena usuario + tokens en localStorage"
+        - "6. AuthContext.setUsuario(usuario) actualiza contexto"
+        - "7. AuthContext.useEffect: si usuario.tipo !== 'super_admin' → loadEmpresaBranding()"
+        - "8. AuthContext.useEffect: si usuario.tipo === 'super_admin' → setEmpresaBranding(null) + resetPalette()"
+        - "9. ProtectedRoute verifica allowedRoles → naviga a /admin o /super o /dashboard"
+
+    flujo_empresa_branding:
+      steps:
+        - "1. AuthContext.loadEmpresaBranding() → GET /api/admin/empresa"
+        - "2. empresa.controller.obterMinhaEmpresa: busca empresa por empresaId del JWT"
+        - "3. Response: { nome, slug, logoUrl, corPrimaria, cargaHorariaDiaria, ... }"
+        - "4. AuthContext: setEmpresaBranding(data.dados)"
+        - "5. AuthContext: applyPalette(corPrimaria) → CSS variables actualizadas"
+        - "6. Root: `--logo-url` definida si hay logo"
+        - "7. Componentes (DashboardAdmin, EmpresaConfigPage) usan empresaBranding"
+
+    flujo_super_admin_crear_empresa:
+      steps:
+        - "1. SuperAdminEmpresaForm: POST /api/super/empresas con { nome, slug, admin, logoUrl, corPrimaria, ... }"
+        - "2. superadmin.controller.criarEmpresa: valida slug único, email único"
+        - "3. superadmin.controller.criarEmpresa: cria tb_empresas"
+        - "4. superadmin.controller.criarEmpresa: cria tb_configuracoes_empresa"
+        - "5. superadmin.controller.criarEmpresa: cria usuario admin (hash bcrypt, tipo='administrador', empresaId=empresa.id)"
+        - "6. superadmin.controller.criarEmpresa: cria tb_sessoes inicial (opcional)"
+        - "7. Response 201: { id, nome, slug, admin: { id, nome, email } }"
+
+# =============================================================================
+# SECTION 2: DISEÑO DEL ESQUEMA DE BASE DE DATOS
+# =============================================================================
+database_schema:
+
+  # ── 2.1 Schema Prisma — Modelos Afectados ──────────────────────────
+  prisma_changes:
+    model_usuario:
+      file: "backend/prisma/schema.prisma"
+      current: |
+        model Usuario {
+          id            String   @id @default(uuid()) @db.Uuid
+          empresaId     String   @map("empresa_id") @db.Uuid
+          // ...
+        }
+      new: |
+        model Usuario {
+          id            String    @id @default(uuid()) @db.Uuid
+          empresaId     String?   @map("empresa_id") @db.Uuid    // ← NULLABLE para super_admin
+          // ...
+        }
+      migration_required: true
+      migration_name: "make_empresa_id_nullable_for_super_admin"
+      sql: |
+        -- Hacer empresa_id nullable para super_admin
+        ALTER TABLE tb_usuarios ALTER COLUMN empresa_id DROP NOT NULL;
+
+        -- Actualizar super_admin existente a NULL
+        UPDATE tb_usuarios
+        SET empresa_id = NULL
+        WHERE tipo = 'super_admin'::tp_usuario;
+
+      note: >
+        La FK fk_usuarios_empresa NO se elimina. PostgreSQL permite NULL en FKs.
+        Los admins y colaboradores siguen teniendo empresa_id NOT NULL a nivel de
+        aplicación (validación Zod + middleware). El cambio es solo en el schema
+        de Prisma para reflejar la DB.
+
+    no_changes:
+      - "tb_empresas — sin cambios (logo_url, cor_primaria ya existen)"
+      - "tb_configuracoes_empresa — sin cambios"
+      - "tb_registros_ponto — sin cambios (scoped por usuario_id → empresa indirectamente)"
+      - "tb_sessoes — sin cambios"
+      - "Enums: TipoUsuario (ya incluye 'super_admin'), StatusPonto — sin cambios"
+      - "Otros modelos escolares — sin cambios (heredan empresa_id de sus tablas padre)"
+
+  # ── 2.2 Scripts de Migración ──────────────────────────────────────
+  migrations:
+
+    - id: MIG-01
+      name: "make_empresa_id_nullable"
+      description: >
+        Torna empresa_id nullable en tb_usuarios para que super_admin
+        no tenga vínculo con ninguna empresa. Actualiza el super_admin
+        existente (si lo hay) a empresa_id = NULL.
+      type: "prisma_migration (manual SQL)"
+      file: "backend/prisma/migrations/20250716000001_make_empresa_id_nullable/migration.sql"
+      up: |
+        -- ============================================
+        -- MIG-01: make_empresa_id_nullable
+        -- ============================================
+
+        -- 1. Quitar NOT NULL de empresa_id
+        --    En PostgreSQL: ALTER COLUMN ... DROP NOT NULL
+        ALTER TABLE tb_usuarios ALTER COLUMN empresa_id DROP NOT NULL;
+
+        -- 2. Migrar super_admin(es) existente(s) a empresa_id = NULL
+        UPDATE tb_usuarios
+        SET empresa_id = NULL
+        WHERE tipo = 'super_admin'::tp_usuario
+          AND empresa_id IS NOT NULL;
+
+        -- 3. Registrar la migración en Prisma
+        INSERT INTO _prisma_migrations (id, checksum, finished_at, migration_name, logs, started_at, applied_steps_count)
+        SELECT
+          '20250716000001-seed',
+          md5('manual'),
+          NOW(),
+          '20250716000001_make_empresa_id_nullable',
+          'ALTER tb_usuarios.empresa_id DROP NOT NULL + migrar super_admin a NULL',
+          NOW(),
+          1
+        WHERE NOT EXISTS (
+          SELECT 1 FROM _prisma_migrations WHERE migration_name = '20250716000001_make_empresa_id_nullable'
+        );
+      down: |
+        -- Rollback: solo si hay exactamente 1 super_admin con NULL
+        UPDATE tb_usuarios
+        SET empresa_id = (SELECT id FROM tb_empresas WHERE slug = 'bate-pontos-admin' LIMIT 1)
+        WHERE tipo = 'super_admin'::tp_usuario AND empresa_id IS NULL;
+
+        -- Restaurar NOT NULL solo si todos los registros tienen empresa_id
+        -- Verificar primero:
+        -- SELECT COUNT(*) FROM tb_usuarios WHERE empresa_id IS NULL;
+        -- Si COUNT = 0, entonces:
+        -- ALTER TABLE tb_usuarios ALTER COLUMN empresa_id SET NOT NULL;
+      rollback_risk: >
+        Si hay más usuarios con empresa_id NULL (no solo super_admin),
+        SET NOT NULL fallará. Verificar antes de ejecutar.
+
+    - id: MIG-02
+      name: "update_rls_functions_for_null_empresa_id"
+      description: >
+        Actualiza fn_usuario_empresa_id() para manejar correctamente
+        NULL (cuando la session variable no está seteada). También se
+        asegura que fn_usuario_eh_super_admin() ya está funcionando.
+      type: "prisma_migration (manual SQL)"
+      file: "backend/prisma/migrations/20250716000002_update_rls_functions/migration.sql"
+      up: |
+        -- ============================================
+        -- MIG-02: update_rls_functions_for_null_empresa_id
+        -- ============================================
+
+        -- Verificar que las funciones ya existen y son correctas.
+        -- fn_usuario_empresa_id() ya retorna NULL si no hay session variable.
+        -- fn_usuario_eh_super_admin() ya retorna false por defecto.
+
+        -- No se requieren cambios, pero registramos la migración
+        -- para mantener consistencia con el plan de deploy.
+
+        INSERT INTO _prisma_migrations (id, checksum, finished_at, migration_name, logs, started_at, applied_steps_count)
+        SELECT
+          '20250716000002-seed',
+          md5('manual'),
+          NOW(),
+          '20250716000002_update_rls_functions',
+          'Verificación: funciones RLS compatibles con empresa_id NULL',
+          NOW(),
+          1
+        WHERE NOT EXISTS (
+          SELECT 1 FROM _prisma_migrations WHERE migration_name = '20250716000002_update_rls_functions'
+        );
+
+  # ── 2.3 Detalles de RLS ───────────────────────────────────────────
+  rls_details:
+    status: "YA EXISTE (implementado en 20250716000000_rls_empresa_policies)"
+    note: >
+      Las RLS policies ya están aplicadas. La función fn_usuario_empresa_id()
+      retorna NULL si la variable de sesión 'app.empresa_id' no está seteada.
+      La función fn_usuario_eh_super_admin() retorna false por defecto.
+      Las policies con "OR fn_usuario_eh_super_admin()" ya permiten acceso
+      total a super_admin.
+
+    super_admin_empresa_id_null_behavior: |
+      Cuando super_admin se autentica, el middleware NO setea 'app.empresa_id'
+      en la sesión de PostgreSQL (omisión intencional). fn_usuario_empresa_id()
+      retorna NULL. Las policies RLS con "empresa_id = fn_usuario_empresa_id()"
+      fallan para NULL (NULL != cualquier UUID), PERO las policies también tienen
+      "OR fn_usuario_eh_super_admin()" que retorna true → libera el acceso.
+
+      Esto significa:
+      - Las policies funcionan correctamente con empresa_id = NULL
+      - Super admin ve todo (via bypass de super_admin, no por empresa_id)
+      - Admin/colaborador ven solo su empresa (via empresa_id coincidente)
+      - No se requieren cambios en las RLS policies existentes
+
+    cross_empresa_security: |
+      A nivel de aplicación:\n      - El middleware auth.ts extrae empresaId del JWT\n      - Los controllers usan req.usuario!.empresaId para filtrar queries\n      - Para super_admin, req.usuario!.empresaId es undefined/null
+      - Los controllers tienen isSuperAdmin checks que bypassan el filtro
+
+      A nivel de base de datos (defensa en profundidad):
+      - RLS policies verifican fn_usuario_empresa_id() y fn_usuario_eh_super_admin()
+      - Si un request logra bypassear el middleware, RLS bloquea
+      - Las functions RLS son SECURITY DEFINER (no pueden ser bypasseadas por el usuario)
+
+# =============================================================================
+# SECTION 3: ESPECIFICACIÓN DE CONTRATOS API
+# =============================================================================
+api_contracts:
+
+  # ── 3.1 Tipos Compartidos ──────────────────────────────────────────
+  shared_types:
+    ErrorResponse: |
+      {
+        sucesso: false,
+        codigo: string,      // 'VALIDATION_ERROR' | 'NOT_FOUND' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'CONFLICT' | 'INTERNAL_ERROR' | 'RATE_LIMIT'
+        mensagem: string,
+        detalhes?: unknown   // Solo para errores de validación (Zod)
+      }
+
+    AuthHeaders: |
+      Authorization: Bearer <access_token>
+      // Nota: No se usa empresa_id en headers (viene del JWT)
+
+    AuthPayload (JWT): |
+      {
+        sub: string,           // UUID del usuario
+        tipo: 'super_admin' | 'administrador' | 'colaborador',
+        nome: string,          // nomeCompleto del usuario
+        empresaId: string | null,  // UUID de empresa o null para super_admin
+        empresaSlug?: string | null, // slug de empresa o null para super_admin
+        iat?: number,
+        exp?: number
+      }
+
+  # ── 3.2 Endpoints de Autenticación ────────────────────────────────
+  auth_endpoints:
+
+    POST_login:
+      method: POST
+      path: "/api/auth/login"
+      auth: none (público)
+      body: |
+        {
+          email: string (email válido),
+          senha: string (min 6 caracteres)
+        }
+      response_200: |
+        {
+          sucesso: true,
+          dados: {
+            accessToken: string,    // JWT (exp: 15min)
+            refreshToken: string,   // JWT (exp: 7d)
+            usuario: {
+              id: string,
+              nome: string,
+              email: string,
+              tipo: 'super_admin' | 'administrador' | 'colaborador',
+              trocarSenha: boolean,
+              empresaId: string | null,    // null para super_admin
+              empresaSlug: string | null   // null para super_admin
+            }
+          }
+        }
+      error_cases:
+        - 401: "E-mail ou senha inválidos."
+        - 422: "Dados inválidos. Verifique os campos enviados."
+        - 429: "Muitas tentativas de login. Aguarde 15 minutos. (RATE_LIMIT)"
+
+    POST_logout:
+      method: POST
+      path: "/api/auth/logout"
+      auth: autenticar
+      body: |
+        { refreshToken: string }
+      response_200: |
+        { sucesso: true, mensagem: "Sessão encerrada com sucesso." }
+
+    POST_refresh:
+      method: POST
+      path: "/api/auth/refresh"
+      auth: none (usa refresh token en body)
+      body: |
+        { refreshToken: string }
+      response_200: |
+        { sucesso: true, dados: { accessToken: string } }
+      note: >
+        El refresh token debe incluir empresaId en el payload del nuevo
+        access token (null para super_admin). Misma lógica que login.
+
+    POST_trocarSenha:
+      method: POST
+      path: "/api/auth/trocar-senha"
+      auth: autenticar
+      body: |
+        {
+          senhaAtual: string,
+          novaSenha: string (min 8, 1 mayúscula, 1 número)
+        }
+      response_200: |
+        { sucesso: true, mensagem: "Senha alterada com sucesso." }
+
+    POST_resetarSenha:
+      method: POST
+      path: "/api/auth/admin/resetar-senha/:userId"
+      auth: autenticar + exigirAdmin
+      body: |
+        { novaSenha: string (min 8) }
+      response_200: |
+        { sucesso: true, mensagem: "Senha redefinida. Usuário deverá trocar no próximo acesso." }
+
+  # ── 3.3 Endpoints de Empresa (Admin de Empresa) ───────────────────
+  empresa_admin_endpoints:
+
+    GET_obterMinhaEmpresa:
+      method: GET
+      path: "/api/admin/empresa"
+      auth: autenticar + exigirAdmin
+      description: "Retorna dados de la empresa del admin autenticado + configuraciones"
+      response_200: |
+        {
+          sucesso: true,
+          dados: {
+            id: string (UUID),
+            nome: string,
+            slug: string,
+            logoUrl: string | null,
+            corPrimaria: string | null,
+            ativo: boolean,
+            cargaHorariaDiaria: number (minutos, default 480),
+            tempoAlmocoMaximo: number (minutos, default 60),
+            fusoHorario: string (default "America/Sao_Paulo")
+          }
+        }
+      note: >
+        Para super_admin: este endpoint también funciona (exigirAdmin permite super_admin).
+        Retorna la empresa vinculada al token. Como super_admin tiene empresaId = null,
+        este endpoint fallará con NotFoundError('Empresa'). El super_admin debe usar
+        /api/super/empresas/:id en su lugar.
+
+    PATCH_atualizarMinhaEmpresa:
+      method: PATCH
+      path: "/api/admin/empresa"
+      auth: autenticar + exigirAdmin
+      description: >
+        Actualiza configuración de la empresa.
+        RESTRICCIÓN: admin de empresa NO puede editar 'nome' o 'slug'.
+        Solo super_admin puede editar nombre.
+      body_allowed (admin empresa): |
+        {
+          logoUrl: string | null (opcional, max 5MB),
+          corPrimaria: string | null (opcional, regex: ^#[0-9a-fA-F]{6}$),
+          cargaHorariaDiaria: number (opcional, min 1),
+          tempoAlmocoMaximo: number (opcional, min 0)
+        }
+      body_full (super_admin): |
+        {
+          nome: string (opcional, min 2),
+          logoUrl: string | null (opcional),
+          corPrimaria: string | null (opcional),
+          cargaHorariaDiaria: number (opcional),
+          tempoAlmocoMaximo: number (opcional)
+        }
+      validation_logic: |
+        // En empresa.controller.ts, atualizarMinhaEmpresa:
+        const body = atualizarConfigSchema.parse(req.body);  // Schema sin 'nome'
+
+        // Validación adicional: si super_admin quiere editar nombre
+        if (req.usuario.tipo === 'super_admin') {
+          // Usar schema extendido que incluye 'nome'
+          const superAdminBody = atualizarConfigSuperAdminSchema.parse(req.body);
+          if (superAdminBody.nome !== undefined) empresaData.nome = superAdminBody.nome;
+        } else if (body.nome !== undefined) {
+          // Admin de empresa intenta editar nombre → FORBIDDEN
+          throw new ForbiddenError('Apenas super_admin pode alterar o nome da empresa.');
+        }
+      error_cases:
+        - 403: "Apenas super_admin pode alterar o nome da empresa."
+        - 422: "Datos inválidos (Zod validation)"
+
+  # ── 3.4 Endpoints de Configuración Pública ────────────────────────
+  public_endpoints:
+
+    GET_obterConfigPublica:
+      method: GET
+      path: "/api/empresa/config"
+      auth: none (público — autenticación opcional)
+      query_params:
+        - name: slug
+          type: string
+          required: false
+          description: "Slug de la empresa para obtener branding público"
+      behavior: |
+        // Si hay usuario autenticado con empresaId, usar ese.
+        // Si hay slug en query, buscar por slug.
+        // Sino, fallback a primera empresa activa.
+
+        // NOTA IMPORTANTE: El frontend de LoginPage YA NO consume este endpoint.
+        // Se mantiene para compatibilidad con integraciones externas.
+      response_200: |
+        {
+          sucesso: true,
+          dados: {
+            nome: string,
+            slug: string,
+            logoUrl: string | null,
+            corPrimaria: string | null
+          }
+        }
+
+  # ── 3.5 Endpoints de Super Admin ──────────────────────────────────
+  super_admin_endpoints:
+
+    GET_listarEmpresas:
+      method: GET
+      path: "/api/super/empresas"
+      auth: autenticar + exigirSuperAdmin
+      query_params:
+        - name: ativo
+          type: boolean
+          required: false
+          description: "Filtrar por empresas activas/inactivas"
+      response_200: |
+        {
+          sucesso: true,
+          dados: [
+            {
+              id: string (UUID),
+              nome: string,
+              slug: string,
+              logoUrl: string | null,
+              corPrimaria: string | null,
+              ativo: boolean,
+              criadoEm: string (ISO datetime),
+              totalUsuarios: number,
+              totalAdmins: number
+            }
+          ]
+        }
+      implementation: |
+        // superadmin.controller.ts
+        export async function listarEmpresas(req: Request, res: Response) {
+          const { ativo } = req.query;
+
+          const where: Prisma.EmpresaWhereInput = {};
+          if (ativo !== undefined) where.ativo = ativo === 'true';
+
+          const empresas = await prisma.empresa.findMany({
+            where,
+            include: {
+              _count: {
+                select: {
+                  usuarios: {
+                    where: { deletedAt: null },
+                  },
+                },
+              },
+            },
+            orderBy: { criadoEm: 'desc' },
+          });
+
+          // Calcular totalAdmins: contar usuarios con tipo 'administrador'
+          const dados = await Promise.all(empresas.map(async (emp) => {
+            const totalAdmins = await prisma.usuario.count({
+              where: { empresaId: emp.id, tipo: 'administrador', deletedAt: null },
+            });
+            return {
+              id: emp.id,
+              nome: emp.nome,
+              slug: emp.slug,
+              logoUrl: emp.logoUrl,
+              corPrimaria: emp.corPrimaria,
+              ativo: emp.ativo,
+              criadoEm: emp.criadoEm,
+              totalUsuarios: emp._count.usuarios,
+              totalAdmins,
+            };
+          }));
+
+          return res.json({ sucesso: true, dados });
+        }
+
+    POST_criarEmpresa:
+      method: POST
+      path: "/api/super/empresas"
+      auth: autenticar + exigirSuperAdmin
+      body: |
+        {
+          nome: string (obligatorio, min 2),
+          slug: string (obligatorio, min 2, regex: ^[a-z0-9-]+$),
+          admin: {
+            nome: string (obligatorio, min 3),
+            email: string (obligatorio, email válido),
+            cpf: string (obligatorio, 11 dígitos),
+            senha: string (obligatorio, min 8)
+          },
+          logoUrl: string | null (opcional),
+          corPrimaria: string | null (opcional, formato #RRGGBB),
+          cargaHorariaDiaria: number (opcional, default 480),
+          tempoAlmocoMaximo: number (opcional, default 60)
+        }
+      response_201: |
+        {
+          sucesso: true,
+          dados: {
+            id: string (UUID),
+            nome: string,
+            slug: string,
+            logoUrl: string | null,
+            corPrimaria: string | null,
+            ativo: true,
+            admin: { id: string, nome: string, email: string }
+          }
+        }
+      validation: |
+        Schema Zod: criarEmpresaSchema = z.object({
+          nome: z.string().min(2),
+          slug: z.string().min(2).regex(/^[a-z0-9-]+$/),
+          admin: z.object({
+            nome: z.string().min(3),
+            email: z.string().email(),
+            cpf: z.string().length(11).regex(/^\d+$/),
+            senha: z.string().min(8),
+          }),
+          logoUrl: z.string().max(5000000).optional().nullable(),
+          corPrimaria: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().nullable(),
+          cargaHorariaDiaria: z.number().int().min(1).optional(),
+          tempoAlmocoMaximo: z.number().int().min(0).optional(),
+        });
+      implementation: |
+        // superadmin.controller.ts
+        export async function criarEmpresa(req: Request, res: Response) {
+          const body = criarEmpresaSchema.parse(req.body);
+
+          // Verificar slug único
+          const slugExistente = await prisma.empresa.findUnique({ where: { slug: body.slug } });
+          if (slugExistente) throw new ConflictError('Slug já está em uso.');
+
+          // Verificar email admin único
+          const emailExistente = await prisma.usuario.findFirst({
+            where: { email: { equals: body.admin.email, mode: 'insensitive' }, deletedAt: null },
+          });
+          if (emailExistente) throw new ConflictError('E-mail do administrador já está em uso.');
+
+          // Crear empresa + config + admin en transacción
+          const resultado = await prisma.$transaction(async (tx) => {
+            const empresa = await tx.empresa.create({
+              data: {
+                nome: body.nome,
+                slug: body.slug,
+                logoUrl: body.logoUrl ?? null,
+                corPrimaria: body.corPrimaria ?? null,
+              },
+            });
+
+            await tx.configuracaoEmpresa.create({
+              data: {
+                empresaId: empresa.id,
+                cargaHorariaDiaria: body.cargaHorariaDiaria ?? 480,
+                tempoAlmocoMaximo: body.tempoAlmocoMaximo ?? 60,
+              },
+            });
+
+            const admin = await tx.usuario.create({
+              data: {
+                nomeCompleto: body.admin.nome,
+                email: body.admin.email,
+                cpf: body.admin.cpf,
+                senhaHash: await bcrypt.hash(body.admin.senha, 12),
+                tipo: 'administrador',
+                trocarSenha: true,
+                empresaId: empresa.id,
+              },
+            });
+
+            return { empresa, admin };
+          });
+
+          return res.status(201).json({
+            sucesso: true,
+            dados: {
+              id: resultado.empresa.id,
+              nome: resultado.empresa.nome,
+              slug: resultado.empresa.slug,
+              logoUrl: resultado.empresa.logoUrl,
+              corPrimaria: resultado.empresa.corPrimaria,
+              ativo: resultado.empresa.ativo,
+              admin: { id: resultado.admin.id, nome: resultado.admin.nomeCompleto, email: resultado.admin.email },
+            },
+          });
+        }
+      errors:
+        - 409: "Slug já está em uso."
+        - 409: "E-mail do administrador já está em uso."
+        - 422: "Datos inválidos."
+
+    GET_obterEmpresa:
+      method: GET
+      path: "/api/super/empresas/:id"
+      auth: autenticar + exigirSuperAdmin
+      response_200: |
+        {
+          sucesso: true,
+          dados: {
+            id: string,
+            nome: string,
+            slug: string,
+            logoUrl: string | null,
+            corPrimaria: string | null,
+            ativo: boolean,
+            criadoEm: string (ISO datetime),
+            configuracoes: {
+              cargaHorariaDiaria: number,
+              tempoAlmocoMaximo: number,
+              fusoHorario: string
+            },
+            admins: [
+              { id: string, nome: string, email: string, ativo: boolean }
+            ]
+          }
+        }
+
+    PATCH_atualizarEmpresa:
+      method: PATCH
+      path: "/api/super/empresas/:id"
+      auth: autenticar + exigirSuperAdmin
+      description: "Actualiza datos maestros de la empresa (nombre, slug, ativo)"
+      body: |
+        {
+          nome: string (opcional, min 2),
+          slug: string (opcional, min 2, regex: ^[a-z0-9-]+$),
+          ativo: boolean (opcional)
+        }
+      response_200: |
+        { sucesso: true, dados: { id, nome, slug, ativo } }
+      note: >
+        Logo, color y configuraciones de horario se editan vía
+        PATCH /api/admin/empresa (el admin de la empresa o super_admin
+        pueden hacerlo desde ese endpoint).
+
+    DELETE_desativarEmpresa:
+      method: DELETE
+      path: "/api/super/empresas/:id"
+      auth: autenticar + exigirSuperAdmin
+      description: "Soft delete: marca empresa como inactiva (ativo = false)"
+      response_200: |
+        { sucesso: true, mensagem: "Empresa desativada com sucesso." }
+      note: >
+        No elimina datos. Los usuarios de la empresa no podrán loguearse.
+        Para reactivar: PATCH /api/super/empresas/:id con { ativo: true }.
+
+    GET_listarAdmins:
+      method: GET
+      path: "/api/super/empresas/:id/admins"
+      auth: autenticar + exigirSuperAdmin
+      response_200: |
+        {
+          sucesso: true,
+          dados: [
+            { id: string, nome: string, email: string, cpf: string, ativo: boolean, criadoEm: string }
+          ]
+        }
+      implementation: |
+        // Buscar usuarios con tipo 'administrador' y empresaId = :id
+        const admins = await prisma.usuario.findMany({
+          where: {
+            empresaId: req.params.id,
+            tipo: 'administrador',
+            deletedAt: null,
+          },
+          select: { id: true, nomeCompleto: true, email: true, cpf: true, ativo: true, criadoEm: true },
+        });
+
+    POST_criarAdmin:
+      method: POST
+      path: "/api/super/empresas/:id/admins"
+      auth: autenticar + exigirSuperAdmin
+      body: |
+        {
+          nome: string (obligatorio, min 3),
+          email: string (obligatorio, email válido),
+          cpf: string (obligatorio, 11 dígitos),
+          senha: string (obligatorio, min 8)
+        }
+      response_201: |
+        {
+          sucesso: true,
+          dados: { id: string, nome: string, email: string, tipo: "administrador" }
+        }
+      validation: |
+        // Verificar que la empresa existe y está activa
+        const empresa = await prisma.empresa.findUnique({ where: { id: req.params.id } });
+        if (!empresa) throw new NotFoundError('Empresa');
+
+        // Verificar email único globalmente
+        const emailExistente = await prisma.usuario.findFirst({
+          where: { email: { equals: body.email, mode: 'insensitive' }, deletedAt: null },
+        });
+        if (emailExistente) throw new ConflictError('E-mail já está em uso.');
+
+        // Crear usuario admin vinculado a la empresa
+        const hash = await bcrypt.hash(body.senha, 12);
+        const admin = await prisma.usuario.create({
+          data: {
+            nomeCompleto: body.nome,
+            email: body.email,
+            cpf: body.cpf,
+            senhaHash: hash,
+            tipo: 'administrador',
+            trocarSenha: true,
+            empresaId: req.params.id,
+          },
+          select: { id: true, nomeCompleto: true, email: true, tipo: true },
+        });
+
+    PATCH_atualizarAdmin:
+      method: PATCH
+      path: "/api/super/empresas/:id/admins/:userId"
+      auth: autenticar + exigirSuperAdmin
+      body: |
+        {
+          nome: string (opcional, min 3),
+          email: string (opcional, email válido),
+          ativo: boolean (opcional)
+        }
+      response_200: |
+        { sucesso: true, dados: { id, nome: string, email: string, ativo: boolean } }
+
+    DELETE_desativarAdmin:
+      method: DELETE
+      path: "/api/super/empresas/:id/admins/:userId"
+      auth: autenticar + exigirSuperAdmin
+      description: "Soft delete: marca deletedAt = now + ativo = false"
+      response_200: |
+        { sucesso: true, mensagem: "Administrador desativado com sucesso." }
+
+  # ── 3.6 Formato de Errores Estandarizado ──────────────────────────
+  error_formats:
+    validation_error_422: |
+      {
+        sucesso: false,
+        codigo: "VALIDATION_ERROR",
+        mensagem: "Dados inválidos. Verifique os campos enviados.",
+        detalhes: {
+          nome: ["Nome deve ter ao menos 2 caracteres."],
+          slug: ["Formato de slug inválido."]
+        }
+      }
+
+    conflict_409: |
+      {
+        sucesso: false,
+        codigo: "CONFLICT",
+        mensagem: "Slug já está em uso."
+      }
+
+    not_found_404: |
+      {
+        sucesso: false,
+        codigo: "NOT_FOUND",
+        mensagem: "Empresa não encontrado."
+      }
+
+    forbidden_403: |
+      {
+        sucesso: false,
+        codigo: "FORBIDDEN",
+        mensagem: "Esta ação exige permissão de Super Administrador."
+      }
+
+    unauthorized_401: |
+      {
+        sucesso: false,
+        codigo: "UNAUTHORIZED",
+        mensagem: "Token de acesso não fornecido."
+      }
+
+# =============================================================================
+# SECTION 4: ARQUITECTURA DE ESTADO DEL FRONTEND
+# =============================================================================
+frontend_state:
+
+  # ── 4.1 AuthContext — Máquina de Estados ───────────────────────────
+  auth_state_machine:
+    file: "frontend/src/contexts/AuthContext.tsx"
+
+    estados:
+      - name: "INICIAL"
+        description: "App montada, verificando localStorage"
+        usuario: null
+        isLoading: true
+        isAuthenticated: false
+        empresaBranding: null
+        transiciones:
+          - "localStorage vacío → NO_AUTH"
+          - "localStorage con datos → RESTORING"
+
+      - name: "NO_AUTH"
+        description: "Usuario no autenticado"
+        usuario: null
+        isLoading: false
+        isAuthenticated: false
+        empresaBranding: null
+        transiciones:
+          - "login() exitoso → AUTH_ADMIN | AUTH_COLABORADOR | AUTH_SUPER_ADMIN"
+
+      - name: "RESTORING"
+        description: "Restaurando sesión de localStorage"
+        usuario: UsuarioLogado (de localStorage)
+        isLoading: true
+        isAuthenticated: true
+        empresaBranding: null
+        transiciones:
+          - "Restauración completa → AUTH_* según tipo"
+
+      - name: "AUTH_ADMIN"
+        description: "Admin de empresa autenticado"
+        usuario: UsuarioLogado (empresaId: string)
+        isLoading: false
+        isAuthenticated: true
+        empresaBranding: EmpresaBranding (cargado)
+        transiciones:
+          - "logout() → NO_AUTH"
+          - "login() otro usuario → AUTH_*"
+
+      - name: "AUTH_COLABORADOR"
+        description: "Colaborador autenticado"
+        usuario: UsuarioLogado (empresaId: string)
+        isLoading: false
+        isAuthenticated: true
+        empresaBranding: EmpresaBranding (cargado)
+        transiciones:
+          - "logout() → NO_AUTH"
+
+      - name: "AUTH_SUPER_ADMIN"
+        description: "Super admin autenticado (sin empresa)"
+        usuario: UsuarioLogado (empresaId: null)
+        isLoading: false
+        isAuthenticated: true
+        empresaBranding: null (resetPalette aplicado)
+        transiciones:
+          - "logout() → NO_AUTH"
+
+    eventos:
+      - evento: "LOGIN_EXITOSO"
+        acción: |
+          setUsuario(data.usuario);  // empresaId puede ser null
+          if (data.usuario.tipo !== 'super_admin') {
+            // useEffect dispara loadEmpresaBranding()
+          } else {
+            setEmpresaBranding(null);
+            resetPalette();
+          }
+      - evento: "LOGOUT"
+        acción: |
+          localStorage.clear();
+          setUsuario(null);
+          setEmpresaBranding(null);
+          resetPalette();
+      - evento: "EMPRESA_BRANDING_CARGADO"
+        acción: |
+          setEmpresaBranding(branding);
+          applyPalette(branding.corPrimaria);
+          if (branding.logoUrl) {
+            root.style.setProperty('--logo-url', `url(${branding.logoUrl})`);
+          }
+      - evento: "ERROR_BRANDING"
+        acción: |
+          setEmpresaBranding(fallback);
+          applyPalette('#a6d63d');
+
+  # ── 4.2 ProtectedRoute — Matriz de Comportamiento ─────────────────
+  protected_route_matrix:
+    file: "frontend/src/components/ProtectedRoute.tsx"
+
+    escenarios:
+      - escenario: "Cargando (isLoading = true)"
+        render: "Spinner de carga centrado"
+        código: |
+          <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+
+      - escenario: "No autenticado"
+        render: "<Navigate to='/login' replace />"
+
+      - escenario: "Autenticado, sin restricción de roles"
+        render: "<Outlet />"
+
+      - escenario: "Autenticado, rol NO permitido"
+        render: |
+          if (usuario.tipo === 'super_admin') {
+            <Navigate to='/super' replace />
+          } else if (usuario.tipo === 'administrador') {
+            <Navigate to='/admin' replace />
+          } else {
+            <Navigate to='/dashboard' replace />
+          }
+
+      - escenario: "Autenticado, rol permitido"
+        render: "<Outlet />"
+
+    matriz:
+      allowedRoles \ usuario.tipo:
+        headers: ["super_admin", "administrador", "colaborador"]
+        rows:
+          - allowedRoles: "['super_admin']"
+            values: ["<Outlet /> ✓", "<Navigate to='/super'/>", "<Navigate to='/admin'/>"]  # Nota: navigate según cada caso
+          - allowedRoles: "['administrador', 'super_admin']"
+            values: ["<Outlet /> ✓", "<Outlet /> ✓", "<Navigate to='/dashboard'/>"]
+          - allowedRoles: "['colaborador', 'administrador']"
+            values: ["<Navigate to='/super'/>", "<Outlet /> ✓", "<Outlet /> ✓"]
+          - allowedRoles: "['colaborador']"
+            values: ["<Navigate to='/super'/>", "<Navigate to='/admin'/>", "<Outlet /> ✓"]
+          - allowedRoles: undefined (sin restricción)
+            values: ["<Outlet /> ✓", "<Outlet /> ✓", "<Outlet /> ✓"]
+
+    nota: |
+      Cuando super_admin no está en allowedRoles, se redirige a '/super'.
+      Cuando administrador no está en allowedRoles, se redirige a '/admin'.
+      Cuando colaborador no está en allowedRoles, se redirige a '/dashboard'.
+      El redireccionamiento actual en el código existente es genérico:
+        return <Navigate to={usuario.tipo === 'super_admin' || usuario.tipo === 'administrador' ? '/admin' : '/dashboard'} replace />;
+      Esto debe actualizarse para super_admin → '/super'.
+
+  # ── 4.3 CSS Variable State Management ─────────────────────────────
+  css_state_management:
+    file: "frontend/src/utils/palette.ts"
+
+    funciones_existentes:
+      - "hexToRgb(hex: string): string"     → "166, 214, 61"
+      - "getLuminance(hex: string): number" → 0..1
+      - "shouldUseLightText(hex: string): boolean"
+      - "generatePalette(hex: string): ColorPalette"
+      - "applyPalette(hex: string): void"   → Setea CSS variables en :root
+      - "resetPalette(): void"              → Remueve CSS variables inline
+
+    ciclo_de_vida:
+      - "App carga → global.css define defaults en :root (Layer 1)"
+      - "LoginPage monta → resetPalette() + forzar defaults (Layer 2)"
+      - "Admin/Colaborador autenticado → loadEmpresaBranding → applyPalette() (Layer 3)"
+      - "Logout → resetPalette() (vuelve a Layer 1)"
+      - "Super admin autenticado → resetPalette() (Layer 1, sin empresa)"
+
+    variables_gestionadas:
+      - "--color-primary"           # Hex (#a6d63d)
+      - "--color-primary-rgb"       # RGB triple (166, 214, 61)
+      - "--color-primary-bg"        # Fondo con opacidad
+      - "--color-primary-hover"     # Hover
+      - "--color-primary-ring"      # Focus ring
+      - "--color-primary-text"      # Texto (blanco o negro según luminosidad)
+      - "--color-primary-border"    # Bordes
+      - "--logo-url"                # URL de la logo (opcional)
+
+    tailwind_integration:
+      file: "frontend/src/global.css"
+      definición: |
+        @theme {
+          --color-primary: var(--color-primary, #a6d63d);
+          --color-primary-rgb: var(--color-primary-rgb, 166, 214, 61);
+          --color-primary-bg: var(--color-primary-bg, rgba(166, 214, 61, 0.15));
+          --color-primary-hover: var(--color-primary-hover, rgba(166, 214, 61, 0.85));
+          --color-primary-ring: var(--color-primary-ring, rgba(166, 214, 61, 0.5));
+          --color-primary-text: var(--color-primary-text, #000000);
+          --color-primary-border: var(--color-primary-border, rgba(166, 214, 61, 0.3));
+          --color-background-dark: #0a0a0a;
+          --color-surface-dark: #161616;
+        }
+
+      uso_tailwind: |
+        bg-primary-bg         → background-color: var(--color-primary-bg)
+        text-primary          → color: var(--color-primary)
+        border-primary-border → border-color: var(--color-primary-border)
+        bg-primary            → background-color: var(--color-primary)
+
+# =============================================================================
+# SECTION 5: DISEÑO DE SEGURIDAD
+# =============================================================================
+security_design:
+
+  # ── 5.1 Estructura del JWT ─────────────────────────────────────────
+  jwt_structure:
+
+    access_token:
+      header: |
+        { "alg": "HS256", "typ": "JWT" }
+      payload_super_admin: |
+        {
+          "sub": "uuid-del-super-admin",
+          "tipo": "super_admin",
+          "nome": "Super Administrador",
+          "empresaId": null,
+          "empresaSlug": null,
+          "iat": 1690000000,
+          "exp": 1690000900
+        }
+      payload_admin_empresa: |
+        {
+          "sub": "uuid-del-admin",
+          "tipo": "administrador",
+          "nome": "Admin da Empresa X",
+          "empresaId": "uuid-de-la-empresa",
+          "empresaSlug": "empresa-x",
+          "iat": 1690000000,
+          "exp": 1690000900
+        }
+      payload_colaborador: |
+        {
+          "sub": "uuid-del-colaborador",
+          "tipo": "colaborador",
+          "nome": "João Silva",
+          "empresaId": "uuid-de-la-empresa",
+          "empresaSlug": "empresa-x",
+          "iat": 1690000000,
+          "exp": 1690000900
+        }
+
+    refresh_token:
+      payload: |
+        { "sub": "uuid-del-usuario" }
+      note: "Refresh token NO contiene empresaId — es solo para refrescar el access token."
+
+  # ── 5.2 Cadena de Middleware ───────────────────────────────────────
+  middleware_chain:
+
+    autenticar:
+      path: "✅ Requerido en toda ruta autenticada"
+      descripción: |
+        1. Extrae Bearer token del header Authorization
+        2. Verifica JWT con JWT_ACCESS_SECRET
+        3. Decodifica AuthPayload { sub, tipo, nome, empresaId, empresaSlug }
+        4. Asigna req.usuario = payload
+        5. Si token inválido/expirado → 401 UNAUTHORIZED
+      manejo_empresaId_null: |
+        JWT.verify() retorna el payload completo. Si empresaId es null,
+        se asigna null a req.usuario!.empresaId. No hay validación especial.
+      código: |
+        export function autenticar(req: Request, _res: Response, next: NextFunction) {
+          const authorization = req.headers.authorization;
+          if (!authorization || !authorization.startsWith('Bearer ')) {
+            throw new UnauthorizedError('Token de acesso não fornecido.');
+          }
+          const token = authorization.split(' ')[1];
+          try {
+            const payload = jwt.verify(token, process.env.JWT_ACCESS_SECRET as string) as AuthPayload;
+            req.usuario = payload;
+            next();
+          } catch {
+            throw new UnauthorizedError('Token inválido ou expirado.');
+          }
+        }
+
+    exigirAdmin:
+      path: "✅ Requerido en rutas /api/admin/*"
+      descripción: |
+        Verifica que req.usuario.tipo sea 'administrador' o 'super_admin'.
+        PERMITE super_admin — los endpoints de admin existentes ya tienen
+        bypass de empresa_id para super_admin.
+      código: |
+        export function exigirAdmin(req: Request, _res: Response, next: NextFunction) {
+          if (!req.usuario || (req.usuario.tipo !== 'administrador' && req.usuario.tipo !== 'super_admin')) {
+            throw new ForbiddenError('Esta ação exige permissão de Administrador.');
+          }
+          next();
+        }
+
+    exigirSuperAdmin:
+      path: "✅ NUEVO — Requerido en rutas /api/super/*"
+      descripción: |
+        Verifica que req.usuario.tipo sea EXACTAMENTE 'super_admin'.
+        Bloquea a administradores y colaboradores.
+      ubicación: "backend/src/middlewares/auth.ts (después de exigirAdmin)"
+      código: |
+        export function exigirSuperAdmin(req: Request, _res: Response, next: NextFunction) {
+          if (!req.usuario || req.usuario.tipo !== 'super_admin') {
+            throw new ForbiddenError('Esta ação exige permissão de Super Administrador.');
+          }
+          next();
+        }
+
+  # ── 5.3 RLS Policy Mapping ────────────────────────────────────────
+  rls_mapping:
+
+    principio: >
+      Las RLS policies son defensa en profundidad. La lógica de negocio
+      se maneja en los controllers. RLS es el safety net a nivel DB.
+
+    mapping:
+      - operación: "Super admin lista todas las empresas"
+        controller: "superadmin.controller.listarEmpresas"
+        rls_policy: "rls_empresas_select → fn_usuario_eh_super_admin() = true → acceso total"
+        app_session: "app.super_admin = true (seteado por el middleware)"  # Nota: no se setea actualmente
+
+      - operación: "Admin empresa edita su config"
+        controller: "empresa.controller.atualizarMinhaEmpresa"
+        rls_policy: "rls_empresas_update → empresa_id = fn_usuario_empresa_id() → coincide → permite"
+        app_session: "app.empresa_id = uuid-de-la-empresa (seteado por middleware al autenticar)"  # Nota: no se setea actualmente
+
+      - operación: "Super admin crea empresa"
+        controller: "superadmin.controller.criarEmpresa"
+        rls_policy: "rls_empresas_insert → fn_usuario_eh_super_admin() = true → permite"
+        app_session: "app.super_admin = true"
+
+      - operación: "Colaborador ve sus registros de ponto"
+        controller: "ponto.controller.obterHoje"
+        rls_policy: "rls_registros_ponto_select → usuario.fk → empresa del usuario = fn_usuario_empresa_id() → permite"
+        app_session: "app.empresa_id = uuid-de-la-empresa"
+
+    nota_importante: |
+      ACTUALMENTE el middleware NO setea las variables de sesión de PostgreSQL
+      ('app.empresa_id', 'app.super_admin'). Las RLS functions usan
+      current_setting(... , true) que retorna NULL si la variable no existe.
+      Esto funciona porque:
+      - fn_usuario_empresa_id() retorna NULL → policies fallan (NULL != UUID)
+      - fn_usuario_eh_super_admin() retorna false → no hay bypass
+      - Las RLS solo funcionan si se setean las variables de sesión
+
+      PARA QUE RLS FUNCIONE, el middleware auth.ts DEBE setear:
+        await prisma.$executeRaw`SELECT set_config('app.empresa_id', ${req.usuario!.empresaId || ''}, true)`;
+        await prisma.$executeRaw`SELECT set_config('app.super_admin', ${String(req.usuario!.tipo === 'super_admin')}, true)`;
+
+      Esto debe hacerse en autenticar() después de decodificar el token, o en
+      un middleware post-auth separado. Sin esto, RLS solo funciona para
+      consultas raw-sql, no para Prisma queries (Prisma usa conexiones pooled
+      donde las session variables no persisten entre queries).
+
+      RECOMENDACIÓN: No depender de RLS para Prisma queries. Mantener RLS
+      como defensa para consultas SQL directas. Para Prisma, el filtering
+      por empresa_id en controllers es suficiente y más confiable.
+
+  # ── 5.4 AuthPayload Interface (actualizada) ────────────────────────
+  auth_payload_interface:
+    file: "backend/src/middlewares/auth.ts"
+    código: |
+      export interface AuthPayload {
+        sub: string;           // usuario_id (UUID)
+        tipo: 'super_admin' | 'administrador' | 'colaborador';
+        nome: string;
+        empresaId: string | null;     // ← null para super_admin
+        empresaSlug?: string | null;  // ← null para super_admin
+        iat?: number;
+        exp?: number;
+      }
+
+# =============================================================================
+# SECTION 6: ARQUITECTURA DE TEMATIZACIÓN
+# =============================================================================
+theming_architecture:
+
+  # ── 6.1 Capas de Variables CSS ─────────────────────────────────────
+  css_variable_layers:
+
+    layer_1_default:
+      nombre: "Predeterminado (global.css)"
+      activación: "Siempre — CSS base"
+      descripción: >
+        Definido en :root en global.css. Es el fallback global.
+        Usa el verde #a6d63d de BatePontosApp.
+      fuente: "frontend/src/global.css"
+      código: |
+        :root {
+          --color-primary: #a6d63d;
+          --color-primary-rgb: 166, 214, 61;
+          --color-primary-bg: rgba(166, 214, 61, 0.15);
+          --color-primary-hover: rgba(166, 214, 61, 0.85);
+          --color-primary-ring: rgba(166, 214, 61, 0.5);
+          --color-primary-text: #000000;
+          --color-primary-border: rgba(166, 214, 61, 0.3);
+        }
+
+    layer_2_login:
+      nombre: "Forzado (LoginPage)"
+      activación: "Al montar LoginPage"
+      descripción: >
+        LoginPage llama resetPalette() y luego fuerza explícitamente
+        los valores del tema BatePontosApp. Esto asegura que ningún
+        tema de empresa anterior persista en la página de login.
+      fuente: "frontend/src/pages/LoginPage.tsx"
+      código: |
+        useEffect(() => {
+          resetPalette();  // Remueve cualquier variable previa
+
+          const ROOT = document.documentElement;
+          ROOT.style.setProperty('--color-primary', '#a6d63d');
+          ROOT.style.setProperty('--color-primary-rgb', '166, 214, 61');
+          ROOT.style.setProperty('--color-primary-bg', 'rgba(166, 214, 61, 0.15)');
+          ROOT.style.setProperty('--color-primary-hover', 'rgba(166, 214, 61, 0.85)');
+          ROOT.style.setProperty('--color-primary-ring', 'rgba(166, 214, 61, 0.5)');
+          ROOT.style.setProperty('--color-primary-text', '#000000');
+          ROOT.style.setProperty('--color-primary-border', 'rgba(166, 214, 61, 0.3)');
+          ROOT.style.removeProperty('--logo-url');
+        }, []);
+
+    layer_3_company:
+      nombre: "Empresa (pós-auth)"
+      activación: "Al cargar empresaBranding en AuthContext"
+      descripción: >
+        applyPalette(corPrimaria) reemplaza las variables CSS con los
+        colores de la empresa del usuario autenticado. Solo se activa
+        para administradores y colaboradores (no super_admin).
+      fuente: "frontend/src/utils/palette.ts + AuthContext.tsx"
+      código: |
+        // AuthContext.tsx
+        useEffect(() => {
+          if (usuario && usuario.tipo !== 'super_admin') {
+            loadEmpresaBranding();
+          } else if (usuario?.tipo === 'super_admin') {
+            setEmpresaBranding(null);
+            resetPalette();
+          }
+        }, [usuario, loadEmpresaBranding]);
+
+  # ── 6.2 resetPalette() — Detalles de Implementación ────────────────
+  resetPalette_implementation:
+    file: "frontend/src/utils/palette.ts"
+    código_actual: |
+      export function resetPalette(): void {
+        const root = document.documentElement;
+        root.style.removeProperty('--color-primary');
+        root.style.removeProperty('--color-primary-rgb');
+        root.style.removeProperty('--color-primary-bg');
+        root.style.removeProperty('--color-primary-hover');
+        root.style.removeProperty('--color-primary-ring');
+        root.style.removeProperty('--color-primary-text');
+        root.style.removeProperty('--color-primary-border');
+      }
+    comportamiento: |
+      Remueve las propiedades de estilo inline de :root.
+      Después de resetPalette(), las variables CSS vuelven a los
+      valores definidos en global.css (Layer 1 — #a6d63d).
+      NO afecta a otras variables como --color-background-dark o
+      --color-surface-dark que son fijas.
+    cuándo_se_llama:
+      - "LoginPage monta (useEffect)"
+      - "Super admin se autentica (AuthContext useEffect)"
+      - "Logout (AuthContext.logout)"
+      - "Cualquier navegación manual a /login mientras logueado"
+
+  # ── 6.3 applyPalette() — Contrato ──────────────────────────────────
+  applyPalette_contract:
+    file: "frontend/src/utils/palette.ts"
+    código_actual: |
+      export function applyPalette(hex: string): void {
+        const palette = generatePalette(hex);
+        const root = document.documentElement;
+
+        root.style.setProperty('--color-primary', palette.primary);
+        root.style.setProperty('--color-primary-rgb', palette.primaryRgb);
+        root.style.setProperty('--color-primary-bg', palette.primaryBg);
+        root.style.setProperty('--color-primary-hover', palette.primaryHover);
+        root.style.setProperty('--color-primary-ring', palette.primaryRing);
+        root.style.setProperty('--color-primary-text', palette.primaryText);
+        root.style.setProperty('--color-primary-border', palette.primaryBorder);
+      }
+    parámetros:
+      - name: "hex"
+        type: "string"
+        formato: "#RRGGBB"
+        ejemplo: "#a6d63d"
+        validación: "Si no es un hex válido, use fallback #a6d63d (hexToRgb)"
+    efectos_secundarios:
+      - "Actualiza 7 CSS custom properties en :root"
+      - "Calcula color de texto (blanco o negro) basado en luminosidad"
+      - "NO actualiza --logo-url (se maneja separadamente en AuthContext)"
+    cuándo_se_llama:
+      - "AuthContext.loadEmpresaBranding() después de obtener branding"
+      - "Solo para admin/colaborador (no super_admin)"
+      - "En el useEffect de LoginPage actual (se reemplazará por reset + forzado)"
+
+  # ── 6.4 Integración con Tailwind ──────────────────────────────────
+  tailwind_theming:
+    archivo: "frontend/src/global.css"
+    mechanism: "@theme + var() fallback"
+
+    como_funciona: |
+      Tailwind v4 usa @theme para definir tokens. Cada token usa
+      la función var() con fallback al valor por defecto (#a6d63d).
+
+      Cuando applyPalette() setea inline styles en :root, Tailwind
+      los lee automáticamente porque los tokens usan var().
+
+      Si resetPalette() remueve los inline styles, Tailwind vuelve
+      al fallback definido en @theme (que es el mismo que en :root
+      de global.css).
+
+      Esto significa que los componentes que usan bg-primary, text-primary,
+      etc. se actualizan automáticamente sin necesidad de re-render.
+
+    ejemplo_uso_en_componentes: |
+      // DashboardAdmin.tsx — header dinámico
+      style={{ backgroundColor: 'var(--color-primary)' }}
+
+      // EmpresaConfigPage.tsx — preview en vivo
+      style={{ '--hover-border': primaria + '40' } as React.CSSProperties}
+
+      // Clases Tailwind (funcionan por CSS variables)
+      className="bg-primary-bg text-primary border-primary-border"
+
+# =============================================================================
+# SECTION 7: PUNTOS DE INTEGRACIÓN
+# =============================================================================
+integration_points:
+
+  # ── 7.1 Super Admin + Endpoints Admin Existentes ──────────────────
+  super_admin_integration:
+    - escenario: "Super admin accede a /api/admin/*"
+      comportamiento: |
+        Los endpoints /api/admin/* usan exigirAdmin, que permite super_admin.
+        Los controllers de admin ya tienen bypass para super_admin:
+          const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+          ...(isSuperAdmin ? {} : { empresaId }),
+        Como super_admin tiene empresaId = null, los queries existentes que usan
+        req.usuario!.empresaId fallarán. Los controllers existentes ya tienen
+        la comprobación isSuperAdmin que salta el filtro.
+      seguridad: |
+        super_admin puede ver/editar usuarios de TODAS las empresas via /api/admin/*.
+        Esto es intencional: super_admin tiene acceso global. Los endpoints
+        específicos /api/super/* son para gestión de empresas y admins.
+      nota: |
+        El endpoint /api/admin/empresa (obterMinhaEmpresa) NO funciona para
+        super_admin porque empresaId es null → prisma.empresa.findUnique
+        con id = null falla. El super_admin debe usar /api/super/empresas/:id.
+
+    - escenario: "Super admin edita nombre de empresa via /api/admin/empresa"
+      comportamiento: |
+        Si super_admin accede a PATCH /api/admin/empresa con { nome },
+        el controller debe permitirlo (validación: if tipo === 'super_admin').
+        Se mantiene el endpoint único para editar config de empresa, con
+        validación condicional según el rol.
+      código: |
+        // empresa.controller.ts - atualizarMinhaEmpresa
+        const body = atualizarConfigSchema.parse(req.body);
+        const empresaData: Record<string, unknown> = {};
+
+        // Super admin puede editar nombre
+        if (req.usuario!.tipo === 'super_admin') {
+          if (req.body.nome !== undefined) {
+            empresaData.nome = req.body.nome;
+          }
+        } else if (req.body.nome !== undefined) {
+          throw new ForbiddenError('Apenas super_admin pode alterar o nome da empresa.');
+        }
+
+  # ── 7.2 Company Admin + Super Admin Bypass ────────────────────────
+  company_admin_bypass:
+    - escenario: "Admin de empresa intenta editar nombre via API directa"
+      comportamiento: |
+        Si un admin de empresa envía PATCH /api/admin/empresa con { nome },
+        el Zod schema (atualizarConfigSchema) ya no incluye 'nome' como campo
+        válido. Si admin intenta incluirlo, Zod lanza ValidationError (422)
+        porque el campo no está en el schema (strict mode? no, pero Zod por defecto
+        ignora campos extra. Sin embargo, para el caso de 'nome', el schema
+        tiene .strip() por defecto, lo que significa que campos no definidos
+        son ignorados silenciosamente).
+
+        Para mayor seguridad, se puede agregar .strict() al schema de admin:
+          const atualizarConfigSchema = z.object({...}).strict();
+        Esto haría que campos extra (como 'nome') lancen error de validación.
+
+        Alternativa: usar schemas separados:
+          - adminSchema (sin nome, sin strict) — ignora nome
+          - superAdminSchema (con nome) — permite editar
+      recomendación: |
+        Usar schemas separados para mayor claridad:
+          const atualizarConfigAdminSchema = z.object({
+            logoUrl: z.string().optional().nullable(),
+            corPrimaria: z.string().optional().nullable(),
+            cargaHorariaDiaria: z.number().optional(),
+            tempoAlmocoMaximo: z.number().optional(),
+          });
+
+          const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
+            nome: z.string().min(2).optional(),
+            slug: z.string().min(2).optional(),
+          });
+
+    - escenario: "Super_admin puede editar logo, cor, carga horaria via /api/admin/empresa"
+      comportamiento: |
+        Mismo endpoint, mismo schema base. El super_admin puede editar
+        todo lo que edita un admin (logo, cor, carga horaria) MÁS nombre y slug.
+        No necesita usar /api/super/empresas/:id para cambios cosméticos.
+
+  # ── 7.3 Manejo de Logo (Base64 → DB) ──────────────────────────────
+  logo_handling:
+    scenario: "Admin sube logo de empresa (base64 o URL)"
+
+    casos:
+      - caso: "Logo como URL"
+        flujo: |
+          1. Admin ingresa URL en EmpresaConfigPage
+          2. Frontend envía PATCH /api/admin/empresa con { logoUrl: "https://..." }
+          3. Backend guarda URL directamente en tb_empresas.logo_url
+          4. Frontend usa la URL directamente en <img src={logoUrl} />
+        validación_backend: |
+          logoUrl: z.string().max(5000000).optional().nullable()
+          // Solo valida tamaño máximo (5MB). No valida formato de URL.
+
+      - caso: "Logo como Base64 Data URL"
+        flujo: |
+          1. Admin arrastra/selecciona imagen en EmpresaConfigPage
+          2. FileReader.readAsDataURL() convierte a base64 data URL
+          3. Frontend envía PATCH con { logoUrl: "data:image/png;base64,..." }
+          4. Backend guarda base64 en tb_empresas.logo_url (TEXT)
+          5. Frontend usa <img src={logoUrl} /> directamente (data URL funciona en <img>)
+        límites:
+          - "Tamaño máximo: 2MB en frontend (ACCEPTED_IMAGE_TYPES + MAX_LOGO_SIZE_BYTES)"
+          - "Tamaño máximo: 5MB en backend (Zod validation)"
+          - "Express body-parser: 5mb (configurado en server.ts)"
+          - "Columna logo_url en DB: TEXT (sin límite fijo más allá de PostgreSQL)"
+        advertencias:
+          - "Base64 incrementa el tamaño ~33% respecto al binario"
+          - "Para producción v2: migrar a S3/Cloudinary + almacenar solo URL"
+          - "Para MVP v1: base64 en DB es aceptable (pocas empresas, logos pequeños)"
+        validación_frontend: |
+          // EmpresaConfigPage.tsx
+          const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+          const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+
+          const processFile = (file: File) => {
+            if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+              setErro('Formato de imagem não suportado.');
+              return;
+            }
+            if (file.size > MAX_LOGO_SIZE_BYTES) {
+              setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo: 2MB.`);
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => setLogoUrl(e.target?.result as string);
+            reader.readAsDataURL(file);
+          };
+
+      - caso: "Remover logo"
+        flujo: |
+          1. Admin hace clic en "Remover logo"
+          2. Frontend setea logoUrl = ''
+          3. PATCH /api/admin/empresa con { logoUrl: null }
+          4. Backend actualiza logo_url = NULL
+          5. Frontend ya no muestra logo (--logo-url removida)
+
+# =============================================================================
+# SECTION 8: PLAN DE IMPLEMENTACIÓN (TAREAS)
+# =============================================================================
+implementation_tasks:
+
+  backend_middleware:
+    - id: "T-BE-01"
+      title: "Auth middleware: empresaId nullable + exigirSuperAdmin"
+      files: ["backend/src/middlewares/auth.ts"]
+      changes:
+        - "AuthPayload.empresaId: string | null"
+        - "AuthPayload.empresaSlug?: string | null"
+        - "Agregar export function exigirSuperAdmin()"
+      effort: "10 min"
+
+    - id: "T-BE-02"
+      title: "Auth controller: login de super_admin con empresaId = null"
+      files: ["backend/src/controllers/auth.controller.ts"]
+      changes:
+        - "Login: si tipo === 'super_admin', empresaId = null, empresaSlug = null"
+        - "Refresh token: misma lógica"
+      effort: "10 min"
+
+    - id: "T-BE-03"
+      title: "Empresa controller: restringir edición de nombre"
+      files: ["backend/src/controllers/empresa.controller.ts"]
+      changes:
+        - "Schema separado para admin (sin nome/slug) y super_admin (con nome/slug)"
+        - "Validación: si admin intenta editar nome → ForbiddenError"
+      effort: "15 min"
+
+    - id: "T-BE-04"
+      title: "Crear superadmin controller + routes"
+      files:
+        - "backend/src/controllers/superadmin.controller.ts"
+        - "backend/src/routes/superadmin.routes.ts"
+        - "backend/src/server.ts"
+      changes:
+        - "CRUD empresas completo"
+        - "Gestión de admins por empresa"
+        - "Registrar /api/super con exigirSuperAdmin"
+      effort: "90 min"
+      dependencies: ["T-BE-01"]
+
+    - id: "T-BE-05"
+      title: "Migration: empresa_id nullable en tb_usuarios"
+      files: ["backend/prisma/migrations/20250716000001_make_empresa_id_nullable/migration.sql"]
+      changes:
+        - "ALTER COLUMN empresa_id DROP NOT NULL"
+        - "UPDATE super_admin SET empresa_id = NULL"
+      effort: "10 min"
+
+  frontend:
+    - id: "T-FE-01"
+      title: "AuthContext: empresaId nullable + branding condicional"
+      files: ["frontend/src/contexts/AuthContext.tsx"]
+      changes:
+        - "UsuarioLogado.empresaId: string | null"
+        - "useEffect: no cargar branding para super_admin"
+        - "useEffect: resetPalette() para super_admin"
+      effort: "15 min"
+
+    - id: "T-FE-02"
+      title: "LoginPage: resetPalette + tema neutro"
+      files: ["frontend/src/pages/LoginPage.tsx"]
+      changes:
+        - "Remover useEffect que cargaba /api/empresa/config"
+        - "Agregar resetPalette() + forzar tema BatePontosApp"
+        - "Remover logo dinámico, nombre variable, branding condicional"
+        - "Footer fijo: © 2024 BatePontosApp"
+      effort: "30 min"
+
+    - id: "T-FE-03"
+      title: "EmpresaConfigPage: campos de solo lectura"
+      files: ["frontend/src/pages/EmpresaConfigPage.tsx"]
+      changes:
+        - "Campo 'nome' se vuelve READ-ONLY para admin"
+        - "Si usuario es super_admin, campo editablede"
+        - "Slug se muestra como info, no editable"
+      effort: "15 min"
+
+    - id: "T-FE-04"
+      title: "ProtectedRoute: redirigir super_admin a /super"
+      files: ["frontend/src/components/ProtectedRoute.tsx"]
+      changes:
+        - "Cuando super_admin no está en allowedRoles, redirigir a '/super'"
+      effort: "5 min"
+
+    - id: "T-FE-05"
+      title: "Crear SuperAdminDashboard + EmpresaForm + EmpresaDetail"
+      files:
+        - "frontend/src/pages/SuperAdminDashboard.tsx"
+        - "frontend/src/pages/SuperAdminEmpresaForm.tsx"
+        - "frontend/src/pages/SuperAdminEmpresaDetail.tsx"
+      changes:
+        - "Dashboard con lista de empresas"
+        - "Formulario de creación"
+        - "Detalle + gestión de admins"
+      effort: "120 min"
+      dependencies: ["T-FE-01", "T-BE-04"]
+
+    - id: "T-FE-06"
+      title: "App.tsx: rutas de super_admin"
+      files: ["frontend/src/App.tsx"]
+      changes:
+        - "Importar páginas de super_admin"
+        - "Agregar rutas /super/* con allowedRoles=['super_admin']"
+      effort: "10 min"
+      dependencies: ["T-FE-05"]
+
+    - id: "T-FE-07"
+      title: "DashboardAdmin/Colaborador: verificar logo branding"
+      files: ["frontend/src/pages/DashboardAdmin.tsx"]
+      changes:
+        - "Verificar que el header ya muestra logo + nombre vía empresaBranding"
+        - "DashboardAdmin ya usa empresaBranding — confirmar funcionamiento"
+        - "DashboardColaborador no muestra logo — evaluar si agregar"
+      effort: "15 min"
+      dependencies: ["T-FE-01"]
+
+# =============================================================================
+# SECTION 9: RUTAS DEL FRONTEND (ACTUALIZADAS)
+# =============================================================================
+frontend_routes:
+  file: "frontend/src/App.tsx"
+  new_structure: |
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          {/* Ruta pública */}
+          <Route path="/login" element={<LoginPage />} />
+
+          {/* Rotas para colaborador + admin (protegidas) */}
+          <Route element={<ProtectedRoute allowedRoles={['colaborador', 'administrador']} />}>
+            <Route path="/dashboard"     element={<DashboardColaborador />} />
+            <Route path="/espelho"       element={<EspelhoPage />} />
+            <Route path="/trocar-senha"   element={<TrocaSenhaPage />} />
+          </Route>
+
+          {/* Rotas para admin + super_admin (protegidas) */}
+          <Route element={<ProtectedRoute allowedRoles={['administrador', 'super_admin']} />}>
+            <Route path="/admin"                  element={<DashboardAdmin />} />
+            <Route path="/admin/usuarios"         element={<GestaoUsuariosPage />} />
+            <Route path="/admin/relatorio"        element={<RelatorioDetalhadoPage />} />
+            <Route path="/admin/empresa/config"   element={<EmpresaConfigPage />} />
+          </Route>
+
+          {/* Rotas exclusivas de super_admin */}
+          <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+            <Route path="/super"                   element={<SuperAdminDashboard />} />
+            <Route path="/super/empresas/nova"     element={<SuperAdminEmpresaForm />} />
+            <Route path="/super/empresas/:id"      element={<SuperAdminEmpresaDetail />} />
+          </Route>
+
+          {/* Redirecionamentos */}
+          <Route path="/"  element={<Navigate to="/login" replace />} />
+          <Route path="*"  element={<Navigate to="/login" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+
+# =============================================================================
+# SECTION 10: DIAGRAMA DE SECUENCIA — CREAR EMPRESA
+# =============================================================================
+sequence_diagram:
+  title: "Creación de nueva empresa por super_admin"
+  participants:
+    - "SuperAdmin (Frontend)"
+    - "SuperAdminEmpresaForm (Page)"
+    - "ProtectedRoute (super_admin)"
+    - "AuthContext"
+    - "api.ts (Axios)"
+    - "superadmin.routes.ts"
+    - "superadmin.controller.ts"
+    - "Prisma ORM"
+    - "PostgreSQL"
+    - "auth.controller.ts"
+
+  steps:
+    - "1. SuperAdmin navega a /super/empresas/nova"
+    - "2. ProtectedRoute verifica: isAuthenticated && usuario.tipo === 'super_admin' → Outlet ✓"
+    - "3. SuperAdminEmpresaForm muestra formulario vacío"
+    - "4. SuperAdmin completa: nome, slug, admin {nome, email, cpf, senha}, logoUrl, corPrimaria"
+    - "5. SuperAdmin hace clic en 'Crear Empresa'"
+    - "6. Frontend valida campos (Zod schema en formulario)"
+    - "7. api.ts: POST /api/super/empresas con body"
+    - "8. axios interceptor inyecta Bearer token del super_admin"
+    - "9. server.ts: enruta a superadmin.routes.ts"
+    - "10. autenticar(): verifica JWT → req.usuario = { tipo: 'super_admin', empresaId: null }"
+    - "11. exigirSuperAdmin(): req.usuario.tipo === 'super_admin' → next()"
+    - "12. superadmin.controller.criarEmpresa():"
+    - "    12a. Valida body con Zod schema"
+    - "    12b. Verifica slug único (prisma.empresa.findUnique)"
+    - "    12c. Verifica email admin único (prisma.usuario.findFirst)"
+    - "    12d. Inicia transacción:"
+    - "        12di. prisma.empresa.create({ nome, slug, logoUrl, corPrimaria })"
+    - "        12dii. prisma.configuracaoEmpresa.create({ empresaId, cargaHorariaDiaria, tempoAlmocoMaximo })"
+    - "        12diii. bcrypt.hash(senha, 12) → prisma.usuario.create({ ..., tipo: 'administrador', empresaId })"
+    - "    12e. Retorna { empresa, admin }"
+    - "13. Response: 201 { sucesso: true, dados: { id, nome, slug, admin: { id, nome, email } } }"
+    - "14. Frontend muestra mensaje de éxito y redirige a /super/empresas/:id"
+
+# =============================================================================
+# SECTION 11: DIAGRAMA DE SECUENCIA — LOGIN CON BRANDING
+# =============================================================================
+sequence_diagram_login:
+  title: "Login de admin de empresa con aislamiento de tema"
+  participants:
+    - "Usuario"
+    - "LoginPage"
+    - "AuthContext"
+    - "api.ts"
+    - "auth.controller.ts"
+    - "prisma"
+    - "ProtectedRoute"
+    - "DashboardAdmin"
+    - "AuthContext (branding)"
+
+  steps:
+    - "1. Usuario navega a /login"
+    - "2. LoginPage monta → useEffect:"
+    - "    2a. resetPalette() → remueve CSS variables previas"
+    - "    2b. Fuerza tema BatePontosApp (verde #a6d63d)"
+    - "3. LoginPage renderiza: logo 'BP', título 'BatePontosApp', footer fijo"
+    - "4. Usuario ingresa email + senha y hace clic en 'Entrar'"
+    - "5. api.ts: POST /api/auth/login con { email, senha }"
+    - "6. auth.controller.login:"
+    - "    6a. Busca usuario por email (case insensitive)"
+    - "    6b. Verifica senha con bcrypt.compare"
+    - "    6c. Incluye empresa: { id, slug } en la query"
+    - "    6d. Genera AuthPayload: { sub, tipo, nome, empresaId, empresaSlug }"
+    - "    6e. Si tipo === 'super_admin' → empresaId = null, empresaSlug = null"
+    - "    6f. Genera JWT access token + refresh token"
+    - "    6g. Crea sessao en tb_sessoes"
+    - "7. Response: { accessToken, refreshToken, usuario: { ..., empresaId, empresaSlug } }"
+    - "8. AuthContext.login():"
+    - "    8a. localStorage.setItem('accessToken', ...)"
+    - "    8b. localStorage.setItem('usuario', JSON.stringify(usuario))"
+    - "    8c. setUsuario(usuario)"
+    - "9. AuthContext.useEffect (por setUsuario):"
+    - "    9a. usuario.tipo = 'administrador' → loadEmpresaBranding()"
+    - "10. loadEmpresaBranding():"
+    - "    10a. GET /api/admin/empresa (con Bearer token)"
+    - "    10b. empresa.controller.obterMinhaEmpresa → empresaId del JWT"
+    - "    10c. Response: { nome, slug, logoUrl, corPrimaria, ... }"
+    - "    10d. setEmpresaBranding(data.dados)"
+    - "    10e. applyPalette(corPrimaria) → CSS variables actualizadas"
+    - "    10f. Si logoUrl: root.style.setProperty('--logo-url', ...)"
+    - "11. ProtectedRoute (useEffect por setUsuario):"
+    - "    11a. isAuthenticated = true, usuario.tipo = 'administrador'"
+    - "    11b. allowedRoles incluye 'administrador' → Outlet"
+    - "12. DashboardAdmin monta:"
+    - "    12a. Header: logo (--logo-url) + nome (empresaBranding.nome)"
+    - "    12b. Cards, tabla con colores de la empresa (bg-primary, text-primary)"
+    - "13. Usuario ve el dashboard con el branding de su empresa"
+
+# =============================================================================
+# SECTION 12: VERIFICACIÓN Y PRUEBAS
+# =============================================================================
+verification:
+
+  unit_tests:
+    - "AuthPayload.empresaId acepta null"
+    - "exigirSuperAdmin bloquea admin y colaborador"
+    - "exigirSuperAdmin permite super_admin"
+    - "exigirAdmin permite administrador y super_admin"
+    - "Schema Zod: admin no puede enviar 'nome' en PATCH empresa"
+    - "Schema Zod: super_admin SÍ puede enviar 'nome' en PATCH empresa"
+    - "resetPalette() remueve todas las CSS variables"
+    - "applyPalette() setea todas las CSS variables"
+    - "generatePalette() calcula colores correctamente"
+
+  integration_tests:
+    - "POST /api/auth/login con super_admin → empresaId = null"
+    - "POST /api/auth/login con admin → empresaId = UUID"
+    - "GET /api/super/empresas con token admin → 403"
+    - "GET /api/super/empresas con token super_admin → 200"
+    - "POST /api/super/empresas con slug duplicado → 409"
+    - "POST /api/super/empresas con email admin duplicado → 409"
+    - "PATCH /api/admin/empresa con { nome } por admin → 403"
+    - "PATCH /api/admin/empresa con { nome } por super_admin → 200"
+    - "POST /api/super/empresas/:id/admins → admin creado con empresaId correcto"
+
+  e2e_tests:
+    - "LoginPage no carga /api/empresa/config"
+    - "LoginPage muestra solo branding BatePontosApp"
+    - "Admin login → dashboard con logo y color de empresa"
+    - "Super admin login → dashboard neutro (sin logo)"
+    - "Logout → tema vuelve a neutro"
+    - "Admin no puede editar nombre en EmpresaConfigPage"
+    - "Super_admin puede editar todo en EmpresaConfigPage"
+    - "Super admin puede crear empresa + admin desde /super/empresas/nova"
+
+# =============================================================================
+# SECTION 13: ANEXOS
+# =============================================================================
+appendices:
+
+  A_auth_payload_comparison:
+    table:
+      - rol: "super_admin"
+        empresaId: "null"
+        empresaSlug: "null"
+        rutas_accesibles: "/api/auth/*, /api/super/*, /api/admin/*, /api/ponto/*"
+        notas: "Sin empresa vinculada. Acceso global."
+
+      - rol: "administrador"
+        empresaId: "UUID"
+        empresaSlug: "slug"
+        rutas_accesibles: "/api/auth/*, /api/admin/*, /api/ponto/*"
+        notas: "Scoped a su empresa. No accede a /api/super/*."
+
+      - rol: "colaborador"
+        empresaId: "UUID"
+        empresaSlug: "slug"
+        rutas_accesibles: "/api/auth/*, /api/ponto/*"
+        notas: "Scoped a su empresa. Solo endpoints de ponto."
+
+  B_middleware_chain_table:
+    table:
+      - ruta: "/api/super/*"
+        autenticar: "✅"
+        exigirAdmin: "❌"
+        exigirSuperAdmin: "✅"
+        efecto: "Solo super_admin"
+
+      - ruta: "/api/admin/*"
+        autenticar: "✅"
+        exigirAdmin: "✅"
+        exigirSuperAdmin: "❌"
+        efecto: "Admin o super_admin"
+
+      - ruta: "/api/ponto/*"
+        autenticar: "✅"
+        exigirAdmin: "❌"
+        exigirSuperAdmin: "❌"
+        efecto: "Cualquier usuario autenticado"
+
+      - ruta: "/api/empresa/config"
+        autenticar: "❌ (opcional)"
+        exigirAdmin: "❌"
+        exigirSuperAdmin: "❌"
+        efecto: "Público"
+
+  C_file_change_matrix:
+    table:
+      - archivo: "backend/src/middlewares/auth.ts"
+        tipo: "MODIFICADO"
+        cambios: "AuthPayload nullable, exigirSuperAdmin"
+        impacto: "Alto — afecta todo el auth flow"
+
+      - archivo: "backend/src/controllers/auth.controller.ts"
+        tipo: "MODIFICADO"
+        cambios: "empresaId null para super_admin"
+        impacto: "Medio — solo login/refresh"
+
+      - archivo: "backend/src/controllers/empresa.controller.ts"
+        tipo: "MODIFICADO"
+        cambios: "Restricción de nome para admin"
+        impacto: "Bajo — validación adicional"
+
+      - archivo: "backend/src/controllers/superadmin.controller.ts"
+        tipo: "NUEVO"
+        cambios: "CRUD empresas + gestión admins"
+        impacto: "Alto — código nuevo"
+
+      - archivo: "backend/src/routes/superadmin.routes.ts"
+        tipo: "NUEVO"
+        cambios: "9 endpoints /api/super/*"
+        impacto: "Medio — nuevo router"
+
+      - archivo: "backend/src/server.ts"
+        tipo: "MODIFICADO"
+        cambios: "Registrar superAdminRoutes"
+        impacto: "Bajo — +3 líneas"
+
+      - archivo: "backend/prisma/schema.prisma"
+        tipo: "MODIFICADO"
+        cambios: "empresaId nullable en Usuario"
+        impacto: "Medio — requiere migration"
+
+      - archivo: "frontend/src/contexts/AuthContext.tsx"
+        tipo: "MODIFICADO"
+        cambios: "empresaId nullable, branding condicional"
+        impacto: "Alto — afecta toda la app"
+
+      - archivo: "frontend/src/pages/LoginPage.tsx"
+        tipo: "MODIFICADO"
+        cambios: "resetPalette + tema neutro + branding fijo"
+        impacto: "Alto — cambio visual directo para todos"
+
+      - archivo: "frontend/src/pages/EmpresaConfigPage.tsx"
+        tipo: "MODIFICADO"
+        cambios: "Nombre READ-ONLY para admin"
+        impacto: "Bajo — UI change"
+
+      - archivo: "frontend/src/components/ProtectedRoute.tsx"
+        tipo: "MODIFICADO"
+        cambios: "Redirección a /super"
+        impacto: "Bajo"
+
+      - archivo: "frontend/src/pages/SuperAdminDashboard.tsx"
+        tipo: "NUEVO"
+        cambios: "Lista de empresas con acciones"
+        impacto: "Medio — página nueva"
+
+      - archivo: "frontend/src/pages/SuperAdminEmpresaForm.tsx"
+        tipo: "NUEVO"
+        cambios: "Formulario crear empresa"
+        impacto: "Medio — página nueva"
+
+      - archivo: "frontend/src/pages/SuperAdminEmpresaDetail.tsx"
+        tipo: "NUEVO"
+        cambios: "Detalle empresa + gestión admins"
+        impacto: "Medio — página nueva"
+
+      - archivo: "frontend/src/App.tsx"
+        tipo: "MODIFICADO"
+        cambios: "Rutas /super/*"
+        impacto: "Bajo"
+
+  D_zod_schemas_summary:
+    table:
+      - schema: "atualizarConfigAdminSchema"
+        uso: "PATCH /api/admin/empresa (admin empresa)"
+        campos: "logoUrl?, corPrimaria?, cargaHorariaDiaria?, tempoAlmocoMaximo?"
+        strict: false (stripped by default)
+
+      - schema: "atualizarConfigSuperAdminSchema"
+        uso: "PATCH /api/admin/empresa (super_admin)"
+        campos: "nome?, logoUrl?, corPrimaria?, cargaHorariaDiaria?, tempoAlmocoMaximo?"
+        strict: false
+        extends: "atualizarConfigAdminSchema"
+
+      - schema: "criarEmpresaSchema"
+        uso: "POST /api/super/empresas"
+        campos: "nome, slug, admin { nome, email, cpf, senha }, logoUrl?, corPrimaria?, cargaHorariaDiaria?, tempoAlmocoMaximo?"
+        strict: true
+
+      - schema: "atualizarEmpresaSchema"
+        uso: "PATCH /api/super/empresas/:id"
+        campos: "nome?, slug?, ativo?"
+        strict: true
+
+      - schema: "criarAdminSchema"
+        uso: "POST /api/super/empresas/:id/admins"
+        campos: "nome, email, cpf, senha"
+        strict: true

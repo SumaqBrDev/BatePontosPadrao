@@ -1,0 +1,1431 @@
+# =============================================================================
+# SDD PROPOSE: Multi-tenant Role Separation & Theming
+# Project: BatePontosPadrao
+# Version: 1.0
+# Status: PROPOSE
+# Based on: SDD Explore Analysis (openspec/config.yaml)
+# =============================================================================
+
+sdd_version: 1.0
+project: BatePontosPadrao
+phase: propose
+previous_phase: explore
+
+proposal:
+  id: PROPOSE-MULTI-TENANT-ROLES-V1
+  title: "Multi-tenant Role Separation & Theming — Gaps Resolution"
+  version: "1.0"
+  date: "2026-07-16"
+
+  # ── Executive Summary ─────────────────────────────────────────────────
+  summary: >
+    A exploração do código identificou que o BatePontosPadrao já possui
+    estrutura multi-empresa no banco (tb_empresas, empresa_id em todas as
+    entidades) e RLS policies aplicadas. O backend já inclui empresa_id no
+    JWT e nos filtros dos controllers. O frontend já carrega configuração
+    da empresa (logo, cor) via /api/empresa/config. No entanto, existem
+    7 gaps críticos entre a implementação atual e os requisitos de
+    separação de papéis multi-tenant e regras de theming.
+
+    Esta proposta endereça: (1) Super Admin como papel sem vínculo de
+    empresa_id, com endpoints CRUD de empresas e gestão de admins;
+    (2) Isolamento completo do tema da página de login (sempre neutro);
+    (3) Restrição de edição de dados imutáveis da empresa pelo admin;
+    (4) Exibição de logo/nome da empresa apenas pós-autenticação.
+
+  # ── Scope ──────────────────────────────────────────────────────────────
+  scope:
+    includes:
+      - Super Admin: endpoints CRUD de empresas, gestão de admin por empresa
+      - Super Admin: separação total de empresa_id (null no JWT)
+      - LoginPage: reset de paleta, branding neutro BatePontosApp
+      - LoginPage: sem logo ou nome de empresa visível
+      - Company Admin: restrição de edição de nome/slug da empresa
+      - Company Admin: tema/logo editáveis, visíveis apenas pós-auth
+      - Frontend: exibição de logo + nome apenas em rotas protegidas
+      - Backend: validações adicionais de super_admin no middleware
+      - Database: tb_super_admins (opcional — ver análise abaixo)
+    excludes:
+      - Multi-tenant auto-provisioning (signup flow)
+      - Migração de dados históricos entre empresas
+      - Relatórios cross-empresa para super_admin (v2)
+      - Upload de logo para storage externo (S3/Cloudinary) — v2
+      - Editor de CSS avançado para tema (v2)
+
+  # ── Current State Analysis ─────────────────────────────────────────────
+  current_state:
+    auth:
+      - AuthPayload já inclui empresaId (UUID) e empresaSlug
+      - super_admin tipo já existe no enum TipoUsuario
+      - super_admin atualmente vinculado a uma empresa_id (default: jumper-pomerode)
+      - Login response já retorna empresaId e empresaSlug
+      - exigirAdmin() permite super_admin e administrador
+      - NÃO existe middleware exclusivo para super_admin (exigirSuperAdmin)
+
+    backend:
+      - empresa.controller.ts já implementa GET/PATCH /api/admin/empresa
+      - empresa.controller.ts permite editar nome (violação: admin não deve editar nome/slug)
+      - admin.controller.ts já filtra por empresa_id com bypass para super_admin
+      - NÃO existe endpoint CRUD de empresas para super_admin
+      - NÃO existe endpoint para super_admin criar admin de empresa
+      - Ponto controller usa usuarioId (indiretamente scoped por empresa)
+
+    frontend:
+      - LoginPage carrega /api/empresa/config e APLICA paleta de cores da empresa
+      - LoginPage exibe logo da empresa se disponível
+      - AuthContext já carrega empresaBranding após login
+      - ProtectedRoute já suporta allowedRoles com super_admin
+      - EmpresaConfigPage permite editar nome (violação)
+      - DashboardAdmin exibe logo e cor da empresa (correto: pós-auth)
+
+    database:
+      - tb_empresas: logoUrl, corPrimaria, nome, slug
+      - tb_configuracoes_empresa: carga_horaria, tempo_almoco
+      - RLS policies já aplicadas via migration
+      - NÃO existe tb_super_admins separada
+      - super_admin é um valor no enum tp_usuario
+
+  # ── Gap Analysis ──────────────────────────────────────────────────────
+  gaps:
+    - id: GAP-01
+      title: "Super Admin sem empresa_id"
+      severity: critical
+      description: >
+        Super admin atualmente possui empresa_id vinculado. Deve ser
+        platform-level (sem empresa_id). JWT deve ter empresaId = null
+        para super_admin. Backend deve tratar null como "acesso total".
+      files_affected:
+        - backend/src/middlewares/auth.ts
+        - backend/src/controllers/auth.controller.ts
+        - backend/scripts/create_superadmin.js
+
+    - id: GAP-02
+      title: "Super Admin CRUD de Empresas"
+      severity: high
+      description: >
+        Não existe endpoint para super_admin criar empresas, definir admin
+        inicial, configurar tema/logo na criação. Necessário novo controller.
+      files_affected:
+        - backend/src/controllers/superadmin.controller.ts (new)
+        - backend/src/routes/superadmin.routes.ts (new)
+        - backend/src/server.ts
+
+    - id: GAP-03
+      title: "Super Admin — Gestão de Admin por Empresa"
+      severity: high
+      description: >
+        Super admin precisa criar/promover usuário administrador dentro de
+        uma empresa específica. Endpoint separado do CRUD geral de empresas.
+      files_affected:
+        - backend/src/controllers/superadmin.controller.ts
+        - backend/src/routes/superadmin.routes.ts
+
+    - id: GAP-04
+      title: "Login Page — Branding Neutro Obrigatório"
+      severity: critical
+      description: >
+        LoginPage atualmente carrega /api/empresa/config e aplica cor/logo
+        da empresa via applyPalette(). Requisito: página de login deve ser
+        SEMPRE neutra (BatePontosApp), sem CSS variables da empresa.
+        Nenhum logo de empresa deve aparecer.
+      files_affected:
+        - frontend/src/pages/LoginPage.tsx
+        - frontend/src/utils/palette.ts (resetPalette na montagem)
+
+    - id: GAP-05
+      title: "Company Admin — Dados Imutáveis da Empresa"
+      severity: high
+      description: >
+        EmpresaConfigPage e backend permitem admin editar nome da empresa.
+        Requisito: admin da empresa NÃO pode editar nome, slug ou dados
+        cadastrais. Pode editar apenas logo, cor, carga horária e almoço.
+      files_affected:
+        - backend/src/controllers/empresa.controller.ts
+        - frontend/src/pages/EmpresaConfigPage.tsx
+
+    - id: GAP-06
+      title: "Logo/Company Name — Visível Apenas Pós-Auth"
+      severity: medium
+      description: >
+        Atualmente logo é carregado e exibido na LoginPage. Requisito:
+        logo e nome da empresa só devem aparecer após autenticação
+        (rotas protegidas). LoginPage mostra apenas "BatePontosApp".
+      files_affected:
+        - frontend/src/pages/LoginPage.tsx
+
+    - id: GAP-07
+      title: "Middleware: ExigirSuperAdmin"
+      severity: medium
+      description: >
+        Não existe middleware exclusivo para super_admin. exigirAdmin()
+        permite administrador e super_admin. Necessário middleware
+        exigirSuperAdmin() para rotas de gestão global.
+      files_affected:
+        - backend/src/middlewares/auth.ts
+
+  # ── Impact Analysis ──────────────────────────────────────────────────
+  impact:
+    backward_compatibility:
+      - "Super admins existentes (com empresa_id) precisam migrar para empresa_id = null"
+      - "LoginPage muda visual completamente (neutro) — pode surpreender usuários"
+      - "Company admin perde capacidade de editar nome — necessidade de comunicação"
+      - "Endpoints existentes de /api/admin/empresa continuam funcionando (com restrições)"
+    data_migration:
+      - "Atualizar super_admin existente: empresa_id → null no banco"
+      - "Criar script de migração one-shot para super_admin existente"
+      - "Nenhuma migração de schema (tb_super_admins não será criada — ver decisão abaixo)"
+    security:
+      - "Super admin sem empresa_id não pode ser scoped por RLS empresa"
+      - "RLS helper fn_usuario_eh_super_admin() já trata isso"
+      - "JWT sem empresa_id exige validação extra no middleware"
+      - "Empresa_id null no JWT deve ser tratado como 'acesso total'"
+
+  # ── Design Decisions ─────────────────────────────────────────────────
+  decisions:
+    - id: DEC-01
+      title: "Não criar tb_super_admins separada"
+      rationale: >
+        O tipo 'super_admin' já existe no enum tp_usuario (Prisma enum).
+        Criar uma tabela separada adicionaria complexidade desnecessária:
+        duplicidade de auth, sincronização de dados, joins extras.
+        A abordagem de tipo no Usuario com empresa_id = null é mais
+        simples, testada e mantém compatibilidade com o middleware existente.
+        A RLS já trata super_admin via fn_usuario_eh_super_admin().
+        O banco diferencia pelo campo tipo = 'super_admin' + empresa_id NULL.
+
+    - id: DEC-02
+      title: "Empresa_id null no JWT = acesso total"
+      rationale: >
+        Para super_admin, empresaId no JWT será null. Backend interpreta
+        null como "sem restrição de empresa". Os controllers já têm
+        isSuperAdmin checks. O middleware auth.ts deve aceitar empresaId
+        como opcional (já é string | undefined no AuthPayload).
+
+    - id: DEC-03
+      title: "resetPalette() chamado no topo da LoginPage"
+      rationale: >
+        Para garantir isolamento total, LoginPage deve chamar resetPalette()
+        no useEffect de montagem (antes de qualquer render). Isso remove
+        qualquer CSS variable de empresa que tenha sido aplicada em sessão
+        anterior. A página não carrega mais /api/empresa/config.
+
+    - id: DEC-04
+      title: "Admin controller: validar imutabilidade dos campos"
+      rationale: >
+        Em vez de criar middleware separado, o empresa.controller.ts deve
+        rejeitar explicitamente atualizações de nome e slug quando o
+        usuário não é super_admin. Isso mantém a lógica no controller
+        e é mais explícito que um middleware genérico.
+
+    - id: DEC-05
+      title: "Público endpoint /api/empresa/config mantido mas não usado pelo frontend"
+      rationale: >
+        O endpoint público GET /api/empresa/config é útil para integrações
+        futuras (widgets, plugins). Porém o frontend da LoginPage não o
+        consumirá mais. O endpoint permanece disponível para casos de uso
+        legítimos (ex: pré-visualização de tema).
+
+  # ── Success Criteria ─────────────────────────────────────────────────
+  success_criteria:
+    - "Super admin loga sem empresa_id no JWT e vê todas as empresas"
+    - "Super admin pode criar empresa com nome, slug, admin inicial, tema/logo"
+    - "Super admin pode listar, editar dados cadastrais e desativar empresas"
+    - "Super admin pode gerenciar admins por empresa (criar/promover/desativar)"
+    - "LoginPage exibe apenas branding BatePontosApp — neutro, sem cor/logo de empresa"
+    - "LoginPage não carrega /api/empresa/config na montagem"
+    - "Company admin não pode editar nome/slug da empresa (dados imutáveis)"
+    - "Company admin pode editar logo, cor, carga horária, tempo de almoço"
+    - "Logo e nome da empresa aparecem apenas em páginas protegidas (pós-auth)"
+    - "Middleware exigirSuperAdmin() bloqueia admins de empresa em rotas globais"
+
+# =============================================================================
+# SECTION 1: DATA MODEL CHANGES
+# =============================================================================
+data_model:
+
+  # ── 1.1 Existing Schema (no changes needed) ──────────────────────────
+  existing_schema:
+    - table: tb_empresas
+      status: no_changes_required
+      note: >
+        Campos logoUrl (logo_url) e corPrimaria (cor_primaria) já existem.
+        Nome e slug são preenchidos na criação pelo super_admin.
+    - table: tb_configuracoes_empresa
+      status: no_changes_required
+      note: Relacionamento 1:1 com tb_empresas via empresa_id.
+    - table: tb_usuarios
+      status: minor_change
+      note: >
+        empresa_id existente passará a aceitar NULL para super_admin.
+        O campo já é UUID (nullable) no schema atual? Vamos verificar.
+
+  # ── 1.2 Schema Verification ─────────────────────────────────────────
+  schema_verification:
+    tb_usuarios_empresa_id: |
+      No Prisma schema atual, empresaId em Usuario é definido como:
+        empresaId String @map("empresa_id") @db.Uuid
+      Isso é String (NOT NULL). Para suportar super_admin SEM empresa,
+      precisamos alterar para String? (nullable).
+      Migration necessária: ALTER TABLE tb_usuarios ALTER COLUMN empresa_id DROP NOT NULL;
+
+    observacao: |
+      O enum TipoUsuario já inclui 'super_admin'. O banco já tem ao menos
+      um super_admin (criado por create_superadmin.js). Precisamos alterar
+      o super_admin existente para empresa_id = NULL.
+
+  # ── 1.3 Migration Scripts ───────────────────────────────────────────
+  migrations:
+
+    - id: MIG-01
+      name: "make_empresa_id_nullable_for_super_admin"
+      description: >
+        Torna empresa_id nullable em tb_usuarios para permitir que
+        super_admin não tenha vínculo com empresa. Atualiza super_admin
+        existente.
+      up: |
+        -- 1. Remover NOT NULL de empresa_id em tb_usuarios
+        ALTER TABLE tb_usuarios ALTER COLUMN empresa_id DROP NOT NULL;
+
+        -- 2. Atualizar super_admin existente para empresa_id = NULL
+        --    (ajuste o email conforme seu super_admin real)
+        UPDATE tb_usuarios
+        SET empresa_id = NULL
+        WHERE tipo = 'super_admin'::tp_usuario;
+
+        -- 3. Remover constraint FK se existir (opcional — podemos manter)
+        --    A FK com ON DELETE CASCADE não será problema se empresa_id for NULL
+        --    Mantemos a FK para admins/colaboradores que têm empresa_id preenchido.
+      down: |
+        -- Rollback
+        UPDATE tb_usuarios
+        SET empresa_id = 'efece811-b240-4d6a-a869-d8ef55f35141'
+        WHERE tipo = 'super_admin'::tp_usuario AND empresa_id IS NULL;
+
+        -- Não podemos re-aplicar NOT NULL sem garantir que todos têm empresa_id
+        -- Então o down é: reverter dados, NOT NULL fica manual.
+
+    - id: MIG-02
+      name: "create_super_admin_middleware_session"
+      description: >
+        Atualiza a função fn_usuario_empresa_id() para tratar NULL como
+        "sem restrição" e garantir que super_admin não seja barrado por
+        RLS. Também cria set_config call no middleware.
+      up: |
+        -- Atualizar helper function para tratar NULL empresa_id
+        CREATE OR REPLACE FUNCTION fn_usuario_empresa_id()
+        RETURNS UUID
+        LANGUAGE plpgsql
+        STABLE
+        SECURITY DEFINER
+        AS $$
+        DECLARE
+          empresa_id UUID;
+        BEGIN
+          BEGIN
+            empresa_id := current_setting('app.empresa_id', true)::UUID;
+            RETURN empresa_id;
+          EXCEPTION WHEN OTHERS THEN
+            RETURN NULL;
+          END;
+        END;
+        $$;
+
+        -- A função fn_usuario_eh_super_admin() já existe e funciona.
+        -- Ajuste: Se empresa_id for NULL, as policies de SELECT com
+        --   "id = fn_usuario_empresa_id()" falharão (NULL != qualquer UUID).
+        --   Mas fn_usuario_eh_super_admin() retorna true e libera.
+        --   Isso está correto: super_admin vê tudo via OR fn_usuario_eh_super_admin().
+
+# =============================================================================
+# SECTION 2: API ENDPOINT SPECIFICATIONS
+# =============================================================================
+api:
+
+  # ── 2.1 Super Admin Endpoints ────────────────────────────────────────
+  super_admin:
+
+    auth:
+      - endpoint: "POST /api/auth/login"
+        note: "Já funciona para super_admin. O auth.payload.empresaId será NULL."
+        changes:
+          - "AuthPayload.empresaId = null quando tipo === 'super_admin'"
+          - "resposta.dados.usuario.empresaId = null"
+          - "empresaSlug = null"
+          - "JWT sem empresa_id = acesso irrestrito nos controllers"
+
+    empresas_crud:
+      - endpoint: "GET /api/super/empresas"
+        method: GET
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Lista todas as empresas do sistema"
+        response: |
+          {
+            sucesso: true,
+            dados: [{
+              id: "uuid",
+              nome: "string",
+              slug: "string",
+              logoUrl: "string | null",
+              corPrimaria: "string | null",
+              ativo: boolean,
+              criadoEm: "ISO datetime",
+              totalUsuarios: number,
+              totalAdmins: number
+            }]
+          }
+        query_params:
+          - name: ativo
+            type: boolean
+            required: false
+            description: "Filtrar por empresas ativas/inativas"
+
+      - endpoint: "POST /api/super/empresas"
+        method: POST
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Cria nova empresa com admin inicial e tema"
+        body: |
+          {
+            nome: "string (obrigatório, min 2 chars)",
+            slug: "string (obrigatório, min 2 chars, regex: ^[a-z0-9-]+$)",
+            admin: {
+              nome: "string (obrigatório)",
+              email: "string (obrigatório, email válido)",
+              cpf: "string (obrigatório, 11 dígitos)",
+              senha: "string (obrigatório, min 8 chars)"
+            },
+            logoUrl: "string | null (opcional)",
+            corPrimaria: "string | null (opcional, formato #RRGGBB)",
+            cargaHorariaDiaria: number (opcional, default 480),
+            tempoAlmocoMaximo: number (opcional, default 60)
+          }
+        response_201: |
+          {
+            sucesso: true,
+            dados: {
+              id: "uuid",
+              nome: "string",
+              slug: "string",
+              logoUrl: "string | null",
+              corPrimaria: "string | null",
+              ativo: true,
+              admin: { id: "uuid", nome: "string", email: "string" }
+            }
+          }
+        errors:
+          - 409: slug já existe
+          - 409: email do admin já existe
+          - 422: validação de campos
+
+      - endpoint: "GET /api/super/empresas/:id"
+        method: GET
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Detalhes de uma empresa + admins"
+        response: |
+          {
+            sucesso: true,
+            dados: {
+              id: "uuid",
+              nome: "string",
+              slug: "string",
+              logoUrl: "string | null",
+              corPrimaria: "string | null",
+              ativo: boolean,
+              criadoEm: "ISO datetime",
+              configuracoes: { cargaHorariaDiaria, tempoAlmocoMaximo, fusoHorario },
+              admins: [{ id, nome, email, ativo }]
+            }
+          }
+
+      - endpoint: "PATCH /api/super/empresas/:id"
+        method: PATCH
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Atualiza dados cadastrais da empresa (nome, slug, ativo)"
+        body: |
+          {
+            nome: "string (opcional)",
+            slug: "string (opcional, regex: ^[a-z0-9-]+$)",
+            ativo: boolean (opcional)
+          }
+        note: "Logo, cor, carga horária ficam no endpoint /api/admin/empresa da própria empresa"
+        response: |
+          { sucesso: true, dados: { id, nome, slug, ativo } }
+
+      - endpoint: "DELETE /api/super/empresas/:id"
+        method: DELETE
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Desativa empresa (soft delete — marca ativo=false)"
+        note: >
+          Não remove dados. Apenas marca empresa como inativa.
+          Usuários da empresa não conseguem mais logar.
+          Para hard delete: apenas via SQL manual com aprovação.
+        response: |
+          { sucesso: true, mensagem: "Empresa desativada com sucesso." }
+
+    admin_management:
+      - endpoint: "GET /api/super/empresas/:id/admins"
+        method: GET
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Lista admins de uma empresa específica"
+
+      - endpoint: "POST /api/super/empresas/:id/admins"
+        method: POST
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Cria novo administrador em uma empresa"
+        body: |
+          {
+            nome: "string (obrigatório)",
+            email: "string (obrigatório, email válido)",
+            cpf: "string (obrigatório, 11 dígitos)",
+            senha: "string (obrigatório, min 8 chars)"
+          }
+        response_201: |
+          {
+            sucesso: true,
+            dados: { id: "uuid", nome: "string", email: "string", tipo: "administrador" }
+          }
+
+      - endpoint: "PATCH /api/super/empresas/:id/admins/:userId"
+        method: PATCH
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Atualiza dados de um admin (nome, email, ativo)"
+        body: |
+          {
+            nome: "string (opcional)",
+            email: "string (opcional)",
+            ativo: boolean (opcional)
+          }
+
+      - endpoint: "DELETE /api/super/empresas/:id/admins/:userId"
+        method: DELETE
+        auth: "autenticar + exigirSuperAdmin"
+        description: "Desativa um administrador (soft delete: deleted_at = now)"
+
+  # ── 2.2 Company Admin Endpoints (with restrictions) ─────────────────
+  company_admin:
+    current:
+      - endpoint: "GET /api/admin/empresa"
+        status: NO_CHANGE
+        note: "Continua funcionando. Retorna dados da empresa do admin autenticado."
+
+      - endpoint: "PATCH /api/admin/empresa"
+        status: MODIFIED
+        changes:
+          - "Remover campo 'nome' do schema de atualização permitido para company admin"
+          - "Remover campo 'slug' — imutável para company admin"
+          - "Manter: logoUrl, corPrimaria, cargaHorariaDiaria, tempoAlmocoMaximo"
+          - "Se super_admin acessar, permite todos os campos (incluindo nome)"
+        validation: |
+          if (req.usuario.tipo !== 'super_admin' && body.nome !== undefined) {
+            throw new ForbiddenError('Apenas super_admin pode alterar o nome da empresa.');
+          }
+        body_allowed: |
+          {
+            logoUrl: "string | null (opcional, max 5MB base64 ou URL)",
+            corPrimaria: "string | null (opcional, formato #RRGGBB)",
+            cargaHorariaDiaria: number (opcional, min 1),
+            tempoAlmocoMaximo: number (opcional, min 0)
+          }
+
+      - endpoint: "GET /api/empresa/config"
+        status: NO_CHANGE
+        note: "Endpoint público mantido. Usado por integrações externas."
+
+  # ── 2.3 Public Endpoints (Login Theme Isolation) ────────────────────
+  public:
+    login:
+      - endpoint: "POST /api/auth/login"
+        note: "Login de super_admin retorna empresaId = null"
+        response_example_super_admin: |
+          {
+            "sucesso": true,
+            "dados": {
+              "accessToken": "jwt...",
+              "refreshToken": "jwt...",
+              "usuario": {
+                "id": "uuid",
+                "nome": "Super Administrador",
+                "email": "superadmin@batepontos.com",
+                "tipo": "super_admin",
+                "trocarSenha": false,
+                "empresaId": null,
+                "empresaSlug": null
+              }
+            }
+          }
+
+    config_public:
+      - endpoint: "GET /api/empresa/config"
+        status: UNCHANGED
+        note: >
+          Mantido para compatibilidade. Frontend da LoginPage não consumirá
+          mais este endpoint. O endpoint pode ser removido no futuro se
+          não houver consumo externo.
+
+  # ── 2.4 Endpoint Route Registration ─────────────────────────────────
+  route_registration:
+    new:
+      - file: "backend/src/routes/superadmin.routes.ts"
+        routes:
+          - "GET    /api/super/empresas              → superadmin.controller.listarEmpresas"
+          - "POST   /api/super/empresas              → superadmin.controller.criarEmpresa"
+          - "GET    /api/super/empresas/:id           → superadmin.controller.obterEmpresa"
+          - "PATCH  /api/super/empresas/:id           → superadmin.controller.atualizarEmpresa"
+          - "DELETE /api/super/empresas/:id           → superadmin.controller.desativarEmpresa"
+          - "GET    /api/super/empresas/:id/admins    → superadmin.controller.listarAdmins"
+          - "POST   /api/super/empresas/:id/admins    → superadmin.controller.criarAdmin"
+          - "PATCH  /api/super/empresas/:id/admins/:userId → superadmin.controller.atualizarAdmin"
+          - "DELETE /api/super/empresas/:id/admins/:userId → superadmin.controller.desativarAdmin"
+
+    modified:
+      - file: "backend/src/server.ts"
+        action: "Adicionar app.use('/api/super', superAdminRoutes) após adminRoutes"
+
+# =============================================================================
+# SECTION 3: FRONTEND ARCHITECTURE
+# =============================================================================
+frontend:
+
+  # ── 3.1 AuthContext Changes ──────────────────────────────────────────
+  auth_context:
+    file: "frontend/src/contexts/AuthContext.tsx"
+
+    changes:
+      - description: "empresaId aceita null para super_admin"
+        detail: |
+          Interface UsuarioLogado: empresaId: string | null
+          Interface EmpresaBranding: mesma estrutura, carregada apenas pós-auth.
+          super_admin: empresaBranding será null (sem empresa vinculada).
+        code_snippet: |
+          export interface UsuarioLogado {
+            id: string;
+            nome: string;
+            email: string;
+            tipo: 'super_admin' | 'administrador' | 'colaborador';
+            trocarSenha: boolean;
+            empresaId: string | null;   // ← mudança: aceita null
+            empresaSlug?: string | null; // ← mudança: aceita null
+          }
+
+      - description: "loadEmpresaBranding não carrega para super_admin"
+        detail: |
+          Se usuario.tipo === 'super_admin', não chamar loadEmpresaBranding.
+          empresaBranding = null. O header do super admin será neutro.
+        code_snippet: |
+          // AuthContext useEffect que carrega branding
+          useEffect(() => {
+            if (usuario && usuario.tipo !== 'super_admin') {
+              loadEmpresaBranding();
+            } else if (usuario?.tipo === 'super_admin') {
+              setEmpresaBranding(null);
+              resetPalette();
+            }
+          }, [usuario, loadEmpresaBranding]);
+
+  # ── 3.2 ProtectedRoute Updates ──────────────────────────────────────
+  protected_route:
+    file: "frontend/src/components/ProtectedRoute.tsx"
+
+    changes:
+      - description: "Adicionar super_admin como papel válido"
+        detail: |
+          ProtectedRoute já suporta allowedRoles. Apenas garantir que
+          as rotas /super/* usem allowedRoles={['super_admin']}.
+          Atualmente routes de admin usam allowedRoles={['administrador', 'super_admin']}.
+          Isso já funciona. Basta criar novas rotas exclusivas de super_admin.
+
+      - description: "Redirecionar super_admin para /super em vez de /admin"
+        detail: |
+          Após login, super_admin deve ir para /super/dashboard.
+          Se tentar acessar /admin, redirecionar para /super.
+        code_snippet: |
+          // Em ProtectedRoute, após autenticar:
+          if (usuario.tipo === 'super_admin' && !allowedRoles?.includes('super_admin')) {
+            return <Navigate to="/super" replace />;
+          }
+
+  # ── 3.3 LoginPage (Palette Reset — Neutral Theme) ───────────────────
+  login_page:
+    file: "frontend/src/pages/LoginPage.tsx"
+
+    changes:
+      - description: "Remover carregamento de /api/empresa/config"
+        detail: |
+          useEffect que chamava api.get('/empresa/config') deve ser removido.
+          LoginPage não deve depender de nenhuma empresa.
+
+      - description: "Chamar resetPalette() na montagem"
+        detail: |
+          Para garantir que nenhum CSS variable de empresa anterior persista,
+          chamar resetPalette() no useEffect inicial. Isso remove todas as
+          custom properties de cor.
+
+      - description: "Branding fixo BatePontosApp"
+        detail: |
+          Substituir branding dinâmico por constante estática:
+          - Logo: usar SVG/ícone padrão do BatePontosApp (sem logo de empresa)
+          - Nome: "BatePontosApp"
+          - Cor: manter o verde padrão (#a6d63d) OU cor institucional do BatePontosApp
+          - Subtítulo: "Sistema de Ponto Eletrônico"
+
+      - description: "Remover seção de logo dinâmico"
+        detail: |
+          A área de logo atual que faz fetch de branding.logoUrl deve ser
+          substituída por um componente visual fixo do BatePontosApp.
+          Nenhuma imagem de empresa deve aparecer.
+
+      - description: "Rodapé fixo"
+        detail: >
+          Substituir © 2024 {branding?.nome || 'Empresa'} por
+          © 2024 BatePontosApp
+
+    component_redesign: |
+      A LoginPage deve ter duas variantes de layout:
+
+      Layout PADRÃO (default — sem slug na URL):
+        - Exibe apenas branding BatePontosApp
+        - Cor #a6d63d (verde padrão)
+        - Logo: "BP" em badge ou favicon do sistema
+        - Subtítulo: "BatePontosApp · Sistema de Ponto Eletrônico"
+
+      Layout com slug (opcional — /login?slug=empresa-x):
+        - FUTURO: se passar slug na query, carregar branding público
+        - Por enquanto: ignorar slug e manter neutro
+        - Nota: implementar apenas na v2 quando houver landing pages
+          personalizadas por empresa
+
+    code_snippet: |
+      // NOVO useEffect na LoginPage
+      useEffect(() => {
+        // Reset absoluto de qualquer tema de empresa anterior
+        resetPalette();
+
+        // Forçar variáveis neutras do BatePontosApp
+        const root = document.documentElement;
+        root.style.setProperty('--color-primary', '#a6d63d');
+        root.style.setProperty('--color-primary-rgb', '166, 214, 61');
+        // ... demais variáveis
+      }, []);
+
+  # ── 3.4 Logo Display Logic (Post-Auth Only) ─────────────────────────
+  logo_display:
+    rule: "Logo e nome da empresa aparecem APENAS em páginas protegidas (pós-autenticação)"
+
+    implementations:
+      - component: "DashboardAdmin.tsx"
+        rule: "EXIBIR logo da empresa e cor — header com logo + nome"
+        condition: "empresaBranding !== null (só disponível pós-auth)"
+
+      - component: "DashboardColaborador.tsx"
+        rule: "EXIBIR logo da empresa e cor — header com logo + nome"
+        condition: "empresaBranding !== null"
+        note: "Verificar se o header do colaborador já mostra logo; adicionar se necessário"
+
+      - component: "EmpresaConfigPage.tsx"
+        rule: "EXIBIR preview de logo — página de configuração"
+        condition: "usuário autenticado como admin da empresa"
+
+      - component: "LoginPage.tsx"
+        rule: "NUNCA exibir logo da empresa"
+        action: "Remover referências a branding.logoUrl, branding.nome"
+
+  # ── 3.5 New Pages for Super Admin ───────────────────────────────────
+  new_pages:
+
+    - page: "SuperAdminDashboard"
+      route: "/super"
+      file: "frontend/src/pages/SuperAdminDashboard.tsx"
+      description: "Dashboard do super_admin com overview de todas as empresas"
+      content:
+        - "Lista de empresas com status (ativa/inativa)"
+        - "Cards com: total de empresas, total de usuários, total de admins"
+        - "Botão 'Nova Empresa' que abre modal/formulário inline"
+        - "Para cada empresa: link para gerenciar admins"
+      branding: "Neutro (BatePontosApp) — sem empresa vinculada"
+
+    - page: "SuperAdminEmpresaForm"
+      route: "/super/empresas/nova (ou modal)"
+      file: "frontend/src/pages/SuperAdminEmpresaForm.tsx"
+      description: "Formulário de criação de nova empresa"
+      fields:
+        - "Nome da empresa (text)"
+        - "Slug (text, validação automática a partir do nome)"
+        - "Admin: Nome, Email, CPF, Senha"
+        - "Logo (upload ou URL)"
+        - "Cor Primária (color picker)"
+        - "Carga Horária Diária (slider/input)"
+        - "Tempo Máximo de Almoço (slider/input)"
+
+    - page: "SuperAdminEmpresaDetail"
+      route: "/super/empresas/:id"
+      file: "frontend/src/pages/SuperAdminEmpresaDetail.tsx"
+      description: "Detalhes de uma empresa + gestão de admins"
+      sections:
+        - "Dados da empresa (nome, slug, status ativo/inativo)"
+        - "Configurações (carga horária, almoço, cor primária)"
+        - "Lista de admins da empresa (com ações: criar, editar, desativar)"
+        - "Ações: editar empresa, desativar empresa"
+
+  # ── 3.6 Route Registration ──────────────────────────────────────────
+  routes:
+    file: "frontend/src/App.tsx"
+    new_routes: |
+      {/* Rotas exclusivas do Super Admin */}
+      <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+        <Route path="/super"                   element={<SuperAdminDashboard />} />
+        <Route path="/super/empresas/nova"     element={<SuperAdminEmpresaForm />} />
+        <Route path="/super/empresas/:id"      element={<SuperAdminEmpresaDetail />} />
+      </Route>
+
+    modified_routes:
+      - "Adicionar 'super_admin' ao allowedRoles das rotas de admin existentes"
+      - "Garantir que ProtectedRoute trate super_admin como papel válido"
+      note: "Já funciona pois allowedRoles atualmente inclui 'super_admin' nas rotas /admin/*"
+
+# =============================================================================
+# SECTION 4: CSS/THEMING SYSTEM
+# =============================================================================
+css_theming:
+
+  # ── 4.1 Login Palette Isolation ──────────────────────────────────────
+  login_isolation:
+    mechanism: "resetPalette() + forçar defaults"
+
+    steps:
+      - "Chamar resetPalette() no useEffect de LoginPage (remove CSS vars)"
+      - "Definir variáveis CSS do tema BatePontosApp como inline styles"
+      - "NÃO usar applyPalette() vindo de empresa alguma"
+      - "NÃO carregar endpoint de empresa config"
+
+    assurance: |
+      Para garantir isolamento mesmo em cenário de erro:
+      1. resetPalette() é chamado antes de qualquer lógica de render
+      2. As variáveis são forçadas para o verde #a6d63d padrão
+      3. Se o usuário estiver logado e visitar /login, o reset ocorre
+         e remove qualquer tema residual da sessão anterior
+
+    code_snippet: |
+      // Guard de isolamento no topo da LoginPage
+      useEffect(() => {
+        // Remove qualquer tema de empresa anterior
+        resetPalette();
+
+        // Força tema neutro do BatePontosApp
+        const ROOT = document.documentElement;
+        ROOT.style.setProperty('--color-primary', '#a6d63d');
+        ROOT.style.setProperty('--color-primary-rgb', '166, 214, 61');
+        ROOT.style.setProperty('--color-primary-bg', 'rgba(166, 214, 61, 0.15)');
+        ROOT.style.setProperty('--color-primary-hover', 'rgba(166, 214, 61, 0.85)');
+        ROOT.style.setProperty('--color-primary-ring', 'rgba(166, 214, 61, 0.5)');
+        ROOT.style.setProperty('--color-primary-text', '#000000');
+        ROOT.style.setProperty('--color-primary-border', 'rgba(166, 214, 61, 0.3)');
+        ROOT.style.removeProperty('--logo-url');
+      }, []);
+
+  # ── 4.2 Company Palette Application (Post-Auth) ────────────────────
+  company_palette:
+    mechanism: "AuthContext → loadEmpresaBranding() → applyPalette()"
+
+    flow: |
+      1. Usuário faz login → AuthContext.setUsuario()
+      2. Se tipo !== 'super_admin':
+         useEffect dispara loadEmpresaBranding()
+      3. loadEmpresaBranding() faz GET /api/admin/empresa
+      4. applyPalette(corPrimaria) define as CSS variables
+      5. Se logoUrl existe, define --logo-url
+      6. Componentes (DashboardAdmin, etc.) usam as variáveis via Tailwind/CSS
+
+    super_admin_case: |
+      Se tipo === 'super_admin':
+      - empresaBranding = null
+      - resetPalette() é chamado (força neutro)
+      - O dashboard do super_admin usa tema BatePontosApp padrão
+
+  # ── 4.3 CSS Variable Architecture ───────────────────────────────────
+  css_variable_architecture:
+    foundation: "global.css + Tailwind v4 @theme"
+
+    layer_structure: |
+      Layer 1 — Default (global.css):
+        :root {
+          --color-primary: #a6d63d;        /* Verde padrão BatePontosApp */
+          --color-primary-rgb: 166, 214, 61;
+          --color-primary-bg: rgba(166, 214, 61, 0.15);
+          --color-primary-hover: rgba(166, 214, 61, 0.85);
+          --color-primary-ring: rgba(166, 214, 61, 0.5);
+          --color-primary-text: #000000;
+          --color-primary-border: rgba(166, 214, 61, 0.3);
+          --color-background-dark: #0a0a0a;
+          --color-surface-dark: #161616;
+        }
+
+      Layer 2 — LoginPage (forced override):
+        LoginPage useEffect força todas as variáveis acima explicitamente
+        através de root.style.setProperty()
+
+      Layer 3 — Company Palette (pós-auth):
+        applyPalette(corPrimaria) substitui as variáveis acima
+        com as cores da empresa do usuário autenticado
+
+    inheritance: |
+      - Componentes Tailwind usam as variáveis via @theme fallback:
+        bg-[var(--color-primary-bg)]
+        text-[var(--color-primary)]
+        border-[var(--color-primary-border)]
+      - O tema neutro (Layer 1) é o fallback global
+      - LoginPage NUNCA aplica Layer 3
+      - Layer 2 é idêntico a Layer 1 (garantia de reset)
+
+  # ── 4.4 Theming Contract ────────────────────────────────────────────
+  theming_contract:
+    rules:
+      - "LoginPage sempre usa Layer 1 + Layer 2 (forçado)"
+      - "Rotas protegidas usam Layer 3 (empresa) se disponível"
+      - "Super admin dashboard usa Layer 1 (neutro)"
+      - "resetPalette() remove APENAS variáveis de empresa, não afeta Layer 1"
+      - "Se applyPalette() falhar, ThemeProvider usa Layer 1 como fallback"
+      - "Logo da empresa é injetado via --logo-url, removido no logout/login"
+
+# =============================================================================
+# SECTION 5: ACCEPTANCE CRITERIA
+# =============================================================================
+acceptance_criteria:
+
+  # ── 5.1 Super Admin ─────────────────────────────────────────────────
+  super_admin:
+    - id: AC-SA-01
+      description: "Super admin loga com empresaId = null no JWT"
+      test: "Login de super_admin → verificar decode do JWT contém empresaId: null"
+      type: "unit_test + integration"
+
+    - id: AC-SA-02
+      description: "Super admin vê todas as empresas na listagem"
+      test: "GET /api/super/empresas → retorna empresas de diferentes slugs"
+      type: "integration"
+
+    - id: AC-SA-03
+      description: "Super admin cria empresa com admin inicial"
+      test: >
+        POST /api/super/empresas com { nome, slug, admin: { nome, email, cpf, senha } }
+        → 201 + empresa criada + admin com tipo 'administrador' vinculado à empresa
+      type: "integration"
+
+    - id: AC-SA-04
+      description: "Super admin não permite criar empresa com slug duplicado"
+      test: "POST slug já existente → 409 CONFLICT"
+      type: "integration"
+
+    - id: AC-SA-05
+      description: "Super admin não permite criar empresa com email de admin duplicado"
+      test: "POST com email já usado em outra empresa → 409 CONFLICT"
+      type: "integration"
+
+    - id: AC-SA-06
+      description: "Super admin edita dados cadastrais da empresa (nome, slug, ativo)"
+      test: "PATCH /api/super/empresas/:id → dados atualizados"
+      type: "integration"
+
+    - id: AC-SA-07
+      description: "Super admin desativa empresa → login bloqueado para aquela empresa"
+      test: >
+        PATCH ativo=false → usuário da empresa não consegue mais logar
+        (retorna 401 Unauthorized)
+      type: "integration"
+
+    - id: AC-SA-08
+      description: "Super admin cria admin em empresa existente"
+      test: "POST /api/super/empresas/:id/admins → admin criado com empresaId correto"
+      type: "integration"
+
+    - id: AC-SA-09
+      description: "Super admin desativa admin → admin não consegue logar"
+      test: "DELETE admin → soft delete → login retorna 401"
+      type: "integration"
+
+    - id: AC-SA-10
+      description: "Admin de empresa NÃO consegue acessar endpoints /api/super/*"
+      test: "Token de admin → GET /api/super/empresas → 403 FORBIDDEN"
+      type: "integration + security"
+
+  # ── 5.2 Login Page Theme ────────────────────────────────────────────
+  login_page_theme:
+    - id: AC-LP-01
+      description: "LoginPage não chama /api/empresa/config"
+      test: "Monitorar network — abrir login → nenhuma request para /api/empresa/config"
+      type: "visual + network"
+
+    - id: AC-LP-02
+      description: "LoginPage exibe apenas branding BatePontosApp"
+      test: >
+        Verificar: título "BatePontosApp", cor primária #a6d63d,
+        sem logo de empresa, sem nome de empresa variável
+      type: "visual"
+
+    - id: AC-LP-03
+      description: "CSS variables de empresa são resetadas ao acessar login"
+      test: >
+        1. Logar em empresa com cor azul (#0000ff)
+        2. Fazer logout
+        3. Verificar :root --color-primary = #a6d63d (não #0000ff)
+      type: "e2e"
+
+    - id: AC-LP-04
+      description: "Após logout, nenhum tema residual persiste"
+      test: >
+        Inspecionar :root no login — nenhuma variável de cor de empresa
+        anterior deve estar presente
+      type: "manual + visual"
+
+    - id: AC-LP-05
+      description: "Forçar navegação para /login enquanto logado reseta tema"
+      test: >
+        1. Admin logado com empresa de cor roxa
+        2. Navegar para /login manualmente
+        3. Tema volta a #a6d63d neutro
+      type: "e2e"
+
+  # ── 5.3 Company Admin ───────────────────────────────────────────────
+  company_admin:
+    - id: AC-CA-01
+      description: "Admin edita logo e cor da empresa com sucesso"
+      test: "PATCH /api/admin/empresa com { logoUrl, corPrimaria } → 200 + dados atualizados"
+      type: "integration"
+
+    - id: AC-CA-02
+      description: "Admin NÃO pode editar nome da empresa"
+      test: >
+        PATCH /api/admin/empresa com { nome: 'NovoNome' }
+        → 403 FORBIDDEN (mensagem: apenas super_admin)
+      type: "integration + security"
+
+    - id: AC-CA-03
+      description: "Admin NÃO pode editar slug da empresa (inexistente no schema)"
+      test: "Campo slug não está no schema de atualização do controller"
+      type: "code_review"
+
+    - id: AC-CA-04
+      description: "Admin edita carga horária e tempo de almoço"
+      test: "PATCH com { cargaHorariaDiaria, tempoAlmocoMaximo } → 200 + valores atualizados"
+      type: "integration"
+
+    - id: AC-CA-05
+      description: "Super_admin pode editar todos os campos (incluindo nome)"
+      test: >
+        Super admin token → PATCH /api/admin/empresa com { nome } → 200
+        (super admin acessa endpoint de admin, mas tem passe livre)
+      type: "integration"
+
+  # ── 5.4 Logo/Branding Visibility ────────────────────────────────────
+  branding_visibility:
+    - id: AC-BV-01
+      description: "Logo da empresa NÃO aparece na LoginPage"
+      test: "LoginPage não contém tag <img> com src de logo de empresa"
+      type: "visual + code_review"
+
+    - id: AC-BV-02
+      description: "Logo da empresa aparece no DashboardAdmin"
+      test: "DashboardAdmin exibe logo no header e cor primária correta"
+      type: "visual"
+
+    - id: AC-BV-03
+      description: "Logo da empresa aparece no DashboardColaborador"
+      test: "DashboardColaborador exibe logo e cor primária (verificar header)"
+      type: "visual"
+
+    - id: AC-BV-04
+      description: "Empresa diferente exibe logo diferente"
+      test: >
+        Logar empresa A → logo A visível no dashboard.
+        Logout → Login empresa B → logo B visível.
+      type: "e2e"
+
+    - id: AC-BV-05
+      description: "Super admin dashboard não exibe logo de empresa alguma"
+      test: "Super admin → dashboard neutro BatePontosApp"
+      type: "visual"
+
+  # ── 5.5 Middleware ──────────────────────────────────────────────────
+  middleware:
+    - id: AC-MW-01
+      description: "exigirSuperAdmin bloqueia admin de empresa"
+      test: "Token admin → GET /api/super/empresas → 403"
+      type: "integration"
+
+    - id: AC-MW-02
+      description: "exigirSuperAdmin permite super_admin"
+      test: "Token super_admin → GET /api/super/empresas → 200"
+      type: "integration"
+
+    - id: AC-MW-03
+      description: "exigirAdmin permite super_admin"
+      test: "Token super_admin → GET /api/admin/empresa → 200"
+      type: "integration"
+
+    - id: AC-MW-04
+      description: "exigirAdmin permite administrador"
+      test: "Token admin → GET /api/admin/empresa → 200"
+      type: "integration"
+
+  # ── 5.6 RLS Compatibility ───────────────────────────────────────────
+  rls:
+    - id: AC-RL-01
+      description: "RLS policies funcionam mesmo com empresa_id = null no super_admin"
+      test: >
+        fn_usuario_empresa_id() retorna NULL.
+        fn_usuario_eh_super_admin() retorna true.
+        Policies de SELECT com OR fn_usuario_eh_super_admin() liberam acesso.
+      type: "database_test"
+
+    - id: AC-RL-02
+      description: "Admin de empresa NÃO vê dados de outra empresa via RLS"
+      test: >
+        SQL direto: usuário empresa A tenta SELECT em tb_usuarios de empresa B
+        → RLS bloqueia (0 resultados)
+      type: "database_test"
+
+# =============================================================================
+# SECTION 6: MIGRATION PLAN
+# =============================================================================
+migration_plan:
+
+  # ── 6.1 Database Migrations ──────────────────────────────────────────
+  database:
+    - step: 1
+      action: "Aplicar MIG-01: make_empresa_id_nullable"
+      sql_file: "make_empresa_id_nullable.sql"
+      description: "Tornar empresa_id nullable em tb_usuarios + migrar super_admin existente"
+      rollback: "UPDATE empresa_id de super_admin de volta + NOT NULL manual"
+      risk: "medium — altera coluna com dados; testar em staging primeiro"
+
+    - step: 2
+      action: "Aplicar MIG-02: create_super_admin_session"
+      sql_file: "create_super_admin_session.sql"
+      description: "Atualizar fn_usuario_empresa_id() — já não precisa de mudança na função"
+      risk: "low — apenas atualiza função, sem alteração de schema"
+
+  # ── 6.2 Backend Changes (deployment sequence) ──────────────────────
+  backend:
+    - step: 3
+      action: "Modificar middlewares/auth.ts"
+      changes:
+        - "Criar função exigirSuperAdmin()"
+        - "AuthPayload: empresaId aceita string | undefined (já implementado)"
+      risk: "low"
+
+    - step: 4
+      action: "Modificar controllers/auth.controller.ts"
+      changes:
+        - "Login de super_admin: empresaId = null, empresaSlug = null"
+        - "Se tipo === 'super_admin', não incluir empresaId no JWT"
+      risk: "low"
+
+    - step: 5
+      action: "Modificar controllers/empresa.controller.ts"
+      changes:
+        - "Remover 'nome' do schema de atualização para não-super_admin"
+        - "Validar que admin não pode editar nome"
+      risk: "low"
+
+    - step: 6
+      action: "Criar controllers/superadmin.controller.ts"
+      changes:
+        - "Implementar CRUD de empresas (listar, criar, obter, atualizar, desativar)"
+        - "Implementar gestão de admins por empresa"
+      risk: "medium — código novo; testar todos os endpoints"
+
+    - step: 7
+      action: "Criar routes/superadmin.routes.ts + registrar em server.ts"
+      changes:
+        - "Rotas prefixadas com /api/super"
+        - "Middleware exigirSuperAdmin em todas"
+      risk: "low"
+
+  # ── 6.3 Frontend Changes (deployment sequence) ──────────────────────
+  frontend:
+    - step: 8
+      action: "Modificar LoginPage.tsx"
+      changes:
+        - "Remover useEffect que carrega /api/empresa/config"
+        - "Adicionar resetPalette() + forçar tema BatePontosApp"
+        - "Substituir branding dinâmico por constante neutra"
+        - "Remover logo e nome da empresa"
+      risk: "medium — impacto visual direto para todos os usuários"
+
+    - step: 9
+      action: "Modificar EmpresaConfigPage.tsx"
+      changes:
+        - "Remover campo de edição de nome (apenas leitura)"
+        - "Adicionar badge 'Apenas super_admin' ou ocultar campo"
+      risk: "low"
+
+    - step: 10
+      action: "Criar SuperAdminDashboard.tsx"
+      changes:
+        - "Dashboard com overview de empresas"
+        - "Botão 'Nova Empresa'"
+      risk: "low"
+
+    - step: 11
+      action: "Criar SuperAdminEmpresaForm.tsx + SuperAdminEmpresaDetail.tsx"
+      changes:
+        - "Formulário de criação de empresa"
+        - "Página de detalhes + gestão de admins"
+      risk: "low"
+
+    - step: 12
+      action: "Modificar App.tsx"
+      changes:
+        - "Adicionar rotas /super/* com ProtectedRoute(super_admin)"
+        - "Garantir que super_admin não acesse /admin (redirecionar)"
+      risk: "low"
+
+  # ── 6.4 Backward Compatibility ──────────────────────────────────────
+  backward_compatibility:
+    existing_super_admin:
+      - "Migrar super_admin existente para empresa_id = null via MIG-01"
+      - "super_admin atual (criado via create_superadmin.js) continuará existindo"
+      - "Endpoint /api/admin/empresa continua funcionando para super_admin"
+      - "Endpoint /api/admin/usuarios continua funcionando para super_admin"
+
+    existing_company_admins:
+      - "Admins existentes perdem capacidade de editar nome da empresa"
+      - "Todas as outras funcionalidades permanecem idênticas"
+      - "LoginPage muda visual — todos os usuários veem tela neutra"
+
+    existing_colaboradores:
+      - "Sem impacto — colaboradores não têm acesso a configurações"
+      - "Dashboard continua exibindo logo e cor da empresa (pós-auth)"
+      - "LoginPage muda visual (neutro) — mas fluxo de login é o mesmo"
+
+    api_contract:
+      - "GET /api/empresa/config — mantido, sem mudanças"
+      - "GET /api/admin/empresa — mantido, sem mudanças no response"
+      - "PATCH /api/admin/empresa — RESTRICTION: nome removido do schema aceito"
+      - "POST /api/auth/login — response alterado: empresaId = null para super_admin"
+
+  # ── 6.5 Deployment Sequence ─────────────────────────────────────────
+  deployment_sequence:
+    - phase: "PRE-DEPLOY"
+      steps:
+        - "Comunicar mudança visual da LoginPage para todos os usuários"
+        - "Comunicar admins sobre perda de edição de nome da empresa"
+        - "Criar backup do banco de produção"
+        - "Testar MIG-01 em staging"
+
+    - phase: "DEPLOY DATABASE (steps 1-2)"
+      steps:
+        - "Aplicar MIG-01 (make_empresa_id_nullable) em staging"
+        - "Verificar super_admin migrado"
+        - "Aplicar em produção (janela de manutenção de 5 min)"
+        - "Aplicar MIG-02 (funções — sem impacto)"
+
+    - phase: "DEPLOY BACKEND (steps 3-7)"
+      steps:
+        - "Deploy do backend com novos controllers e middleware"
+        - "Verificar endpoints existentes continuam funcionando"
+        - "Testar novos endpoints /api/super/*"
+        - "Rollback possível: reverter para versão anterior"
+
+    - phase: "DEPLOY FRONTEND (steps 8-12)"
+      steps:
+        - "Deploy do frontend com nova LoginPage"
+        - "Verificar login de admin (deve funcionar normalmente)"
+        - "Verificar login de colaborador"
+        - "Verificar login de super_admin"
+        - "Verificar rotas /super/* para super_admin"
+        - "Verificar EmpresaConfigPage sem edição de nome"
+
+    - phase: "POST-DEPLOY"
+      steps:
+        - "Monitorar logs de erro por 24h"
+        - "Verificar RLS não está bloqueando consultas"
+        - "Coletar feedback de admins sobre mudança visual da LoginPage"
+        - "Executar testes de segurança: admin tenta acessar /api/super/*"
+
+  # ── 6.6 Rollback Plan ──────────────────────────────────────────────
+  rollback:
+    database:
+      - "Reverter MIG-01: UPDATE empresa_id de super_admin para empresa default"
+      - "NOT NULL não pode ser reaplicado se houver outros NULLs — manual"
+    backend:
+      - "Reverter para versão anterior do backend (deploy anterior)"
+    frontend:
+      - "Reverter para versão anterior do frontend (deploy anterior)"
+
+# =============================================================================
+# SECTION 7: FILE CHANGE SUMMARY
+# =============================================================================
+file_changes:
+
+  # ── 7.1 New Files ───────────────────────────────────────────────────
+  new:
+    - path: "backend/src/controllers/superadmin.controller.ts"
+      description: "Super admin CRUD de empresas + gestão de admins"
+      lines: "~250"
+
+    - path: "backend/src/routes/superadmin.routes.ts"
+      description: "Rotas /api/super/* com middleware exigirSuperAdmin"
+      lines: "~30"
+
+    - path: "backend/prisma/migrations/20250716000001_make_empresa_id_nullable/migration.sql"
+      description: "Migration: empresa_id nullable + migrar super_admin"
+      lines: "~15"
+
+    - path: "frontend/src/pages/SuperAdminDashboard.tsx"
+      description: "Dashboard do super admin com lista de empresas"
+      lines: "~200"
+
+    - path: "frontend/src/pages/SuperAdminEmpresaForm.tsx"
+      description: "Formulário de criação de nova empresa"
+      lines: "~250"
+
+    - path: "frontend/src/pages/SuperAdminEmpresaDetail.tsx"
+      description: "Detalhes da empresa + gestão de admins"
+      lines: "~300"
+
+  # ── 7.2 Modified Files ─────────────────────────────────────────────
+  modified:
+    - path: "backend/src/middlewares/auth.ts"
+      changes:
+        - "Adicionar função exigirSuperAdmin()"
+        - "export function exigirSuperAdmin(req, _res, next)"
+      lines_changed: "+15"
+
+    - path: "backend/src/controllers/auth.controller.ts"
+      changes:
+        - "Login de super_admin: empresaId = null, empresaSlug = null"
+        - "Refresh token: mesma lógica para super_admin"
+      lines_changed: "+10"
+
+    - path: "backend/src/controllers/empresa.controller.ts"
+      changes:
+        - "Remover 'nome' e 'slug' do schema de atualização (atualizarConfigSchema)"
+        - "Adicionar validação: se body.nome !== undefined && não super_admin → forbidden"
+      lines_changed: "+15"
+
+    - path: "backend/src/server.ts"
+      changes:
+        - "Importar superAdminRoutes"
+        - "app.use('/api/super', superAdminRoutes)"
+      lines_changed: "+3"
+
+    - path: "backend/scripts/create_superadmin.js"
+      changes:
+        - "Não passar empresaId ao criar super_admin (ou null)"
+      lines_changed: "+2"
+
+    - path: "frontend/src/pages/LoginPage.tsx"
+      changes:
+        - "Remover useEffect que carrega /api/empresa/config"
+        - "Adicionar resetPalette() + forçar tema BatePontosApp"
+        - "Substituir branding dinâmico por constante neutra"
+        - "Remover logo da empresa e nome variável"
+      lines_changed: "~-40 +25"
+
+    - path: "frontend/src/pages/EmpresaConfigPage.tsx"
+      changes:
+        - "Campo 'nome' se torna READ-ONLY (exibição apenas)"
+        - "Se usuário for super_admin, campo permanece editável"
+      lines_changed: "+10"
+
+    - path: "frontend/src/contexts/AuthContext.tsx"
+      changes:
+        - "UsuarioLogado.empresaId: string | null"
+        - "Não carregar empresaBranding para super_admin"
+        - "Chamar resetPalette() para super_admin"
+      lines_changed: "+8"
+
+    - path: "frontend/src/App.tsx"
+      changes:
+        - "Importar páginas de super_admin"
+        - "Adicionar rotas /super/* com ProtectedRoute(super_admin)"
+      lines_changed: "+10"
+
+# =============================================================================
+# SECTION 8: RISK ASSESSMENT
+# =============================================================================
+risk_assessment:
+
+  - id: RISK-01
+    severity: high
+    description: "LoginPage com resetPalette pode falhar se JS não carregar"
+    mitigation: >
+      O HTML base já tem CSS padrão. Mesmo sem JS, o CSS inicial da
+      página será neutro. O resetPalette() é apenas garantia extra.
+    monitoring: "Verificar se LoginPage renderiza corretamente sem JS"
+
+  - id: RISK-02
+    severity: medium
+    description: "Super admin sem empresa_id pode quebrar queries existentes"
+    mitigation: >
+      Controllers já têm condicional isSuperAdmin. Novos endpoints
+      /api/super/* são isolados. Endpoints existentes já tratam super_admin
+      com bypass de empresa_id.
+    monitoring: "Testar todos os endpoints com super_admin token"
+
+  - id: RISK-03
+    severity: medium
+    description: "RLS pode conflitar com empresa_id = null"
+    mitigation: >
+      fn_usuario_empresa_id() retorna NULL. Policies com
+      "empresa_id = fn_usuario_empresa_id()" falham para NULL (NULL != qualquer UUID).
+      Mas fn_usuario_eh_super_admin() retorna true, liberando acesso.
+      Isso está correto.
+    monitoring: "Testar RLS com super_admin via SQL direto"
+
+  - id: RISK-04
+    severity: low
+    description: "Admin pode tentar enviar nome via PATCH mesmo removido do schema"
+    mitigation: >
+      Zod rejeita campos não definidos no schema (strict mode).
+      Se admin enviar nome, ZodValidationError retorna 422.
+      Se o campo for removido do schema, será ignorado.
+    monitoring: "Nenhum — Zod já trata"
+
+  - id: RISK-05
+    severity: low
+    description: "Falta de endpoint público para obter tema de empresa na LoginPage"
+    mitigation: >
+      LoginPage neutra é o requisito. Se no futuro alguma empresa quiser
+      personalizar a página de login, o endpoint /api/empresa/config ainda
+      existe e pode ser consumido com slug na query.
+    monitoring: "Feedback de usuários"
+
+# =============================================================================
+# SECTION 9: COMPONENT TREE (UPDATED)
+# =============================================================================
+component_tree:
+  auth_layer:
+    AuthProvider:
+      - "Armazena usuario.empresaId (string | null)"
+      - "empresaBranding: EmpresaBranding | null"
+      - "Load branding apenas para admin/colaborador (não super_admin)"
+    LoginPage:
+      - "resetPalette() na montagem"
+      - "Tema fixo BatePontosApp (verde #a6d63d)"
+      - "Sem logo/nome de empresa"
+    ProtectedRoute:
+      - "allowedRoles=['super_admin'] para rota /super/*"
+      - "Redirecionar super_admin para /super se tentar /admin"
+
+  public_layer:
+    LoginPage: "Neutro — BatePontosApp branding only"
+
+  admin_layer (pós-auth):
+    DashboardAdmin:
+      - "Header: logo + nome da empresa (via empresaBranding)"
+      - "Cor primária via CSS variables (applyPalette)"
+    EmpresaConfigPage:
+      - "Campos editáveis: logo, cor, carga horária, almoço"
+      - "Campos READ-ONLY: nome (apenas super_admin edita)"
+      - "Preview ao vivo com paleta"
+
+  super_admin_layer (pós-auth):
+    SuperAdminDashboard:
+      - "Lista de empresas com status"
+      - "Ações: criar, editar, desativar"
+      - "Tema neutro BatePontosApp"
+    SuperAdminEmpresaForm:
+      - "Criar empresa + admin inicial + tema"
+    SuperAdminEmpresaDetail:
+      - "Dados da empresa (editáveis por super_admin)"
+      - "Gestão de admins da empresa (CRUD completo)"

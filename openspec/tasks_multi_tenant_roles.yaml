@@ -1,0 +1,584 @@
+# =============================================================================
+# SDD TASKS: Multi-tenant Role Separation & Theming
+# Project: BatePontosPadrao
+# Version: 1.0
+# Status: TASKS
+# Based on: DESIGN document (openspec/design_multi_tenant_roles.yaml)
+# =============================================================================
+
+sdd_version: 1.0
+project: BatePontosPadrao
+phase: tasks
+previous_phase: design
+
+tasks:
+  # ============================================================================
+  # BACKEND: DATABASE MIGRATIONS
+  # ============================================================================
+
+  - id: T01
+    title: "MIG-01: Hacer empresa_id nullable en tb_usuarios para super_admin"
+    phase: backend
+    effort: "S"
+    depends_on: []
+    description: |
+      Crear migración Prisma manual (SQL) para:
+      1. ALTER TABLE tb_usuarios ALTER COLUMN empresa_id DROP NOT NULL
+      2. UPDATE tb_usuarios SET empresa_id = NULL WHERE tipo = 'super_admin' AND empresa_id IS NOT NULL
+      3. Registrar en _prisma_migrations
+      
+      Archivo: backend/prisma/migrations/20250716000001_make_empresa_id_nullable/migration.sql
+    acceptance:
+      - "Prisma migrate deploy aplica sin errores"
+      - "Super admin existente queda con empresa_id = NULL"
+      - "Prisma schema actualizado: empresaId String? en model Usuario"
+
+  - id: T02
+    title: "MIG-02: Registrar compatibilidad RLS con empresa_id NULL"
+    phase: backend
+    effort: "XS"
+    depends_on: [T01]
+    description: |
+      Migración de registro para documentar que las funciones RLS existentes
+      (fn_usuario_empresa_id, fn_usuario_eh_super_admin) ya son compatibles.
+      No requiere cambios de schema, solo registro en _prisma_migrations.
+      
+      Archivo: backend/prisma/migrations/20250716000002_update_rls_functions/migration.sql
+    acceptance:
+      - "Migración registrada sin cambios de schema"
+      - "RLS funciona con super_admin (empresa_id NULL)"
+
+  # ============================================================================
+  # BACKEND: MIDDLEWARE & AUTH
+  # ============================================================================
+
+  - id: T03
+    title: "Backend: Actualizar AuthPayload interface con empresaId nullable"
+    phase: backend
+    effort: "XS"
+    depends_on: []
+    description: |
+      En backend/src/middlewares/auth.ts:
+      - Cambiar `empresaId: string` a `empresaId: string | null`
+      - Agregar `empresaSlug?: string | null`
+      - Documentar que super_admin tiene null en ambos campos
+    acceptance:
+      - "TypeScript compila sin errores"
+      - "JWT decode asigna null correctamente"
+
+  - id: T04
+    title: "Backend: Agregar middleware exigirSuperAdmin()"
+    phase: backend
+    effort: "XS"
+    depends_on: [T03]
+    description: |
+      En backend/src/middlewares/auth.ts (después de exigirAdmin):
+      ```typescript
+      export function exigirSuperAdmin(req: Request, _res: Response, next: NextFunction) {
+        if (!req.usuario || req.usuario.tipo !== 'super_admin') {
+          throw new ForbiddenError('Esta ação exige permissão de Super Administrador.');
+        }
+        next();
+      }
+      ```
+      Exportar junto con autenticar y exigirAdmin.
+    acceptance:
+      - "Middleware exportado y tipado correctamente"
+      - "Bloquea administrador y colaborador"
+      - "Permite solo super_admin"
+
+  - id: T05
+    title: "Backend: Actualizar auth.controller.login para super_admin (empresaId = null)"
+    phase: backend
+    effort: "S"
+    depends_on: [T03]
+    description: |
+      En backend/src/controllers/auth.controller.ts, función login:
+      - Si usuario.tipo === 'super_admin': payloadJWT.empresaId = null, empresaSlug = null
+      - Si no: payloadJWT.empresaId = usuario.empresaId, empresaSlug = empresa.slug
+      - JWT sign usa el payload completo
+    acceptance:
+      - "Login super_admin retorna token con empresaId: null"
+      - "Login admin/colaborador retorna token con empresaId válido"
+      - "Refresh token también propaga empresaId correctamente"
+
+  - id: T06
+    title: "Backend: Verificar bypass super_admin en admin.controller.ts"
+    phase: backend
+    effort: "XS"
+    depends_on: [T05]
+    description: |
+      Revisar que admin.controller.ts ya tiene:
+      ```typescript
+      const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+      const where = isSuperAdmin ? {} : { empresaId: req.usuario!.empresaId };
+      ```
+      Si falta, agregar en listarUsuarios, listarRelatorioGeral, etc.
+    acceptance:
+      - "Super admin ve usuarios de todas las empresas via /api/admin/usuarios"
+      - "Super admin ve relatorios de todas las empresas"
+      - "Admin de empresa solo ve su empresa"
+
+  # ============================================================================
+  # BACKEND: EMPRESA CONTROLLER (Admin de Empresa)
+  # ============================================================================
+
+  - id: T07
+    title: "Backend: Restringir edição de 'nome' en empresa.controller.ts (admin empresa)"
+    phase: backend
+    effort: "S"
+    depends_on: [T03]
+    description: |
+      En backend/src/controllers/empresa.controller.ts, función atualizarMinhaEmpresa:
+      - Zod schema `atualizarConfigSchema` SIN campo 'nome' (solo logoUrl, corPrimaria, cargaHorariaDiaria, tempoAlmocoMaximo)
+      - Validación explícita: si req.body.nome !== undefined Y req.usuario.tipo !== 'super_admin' → throw ForbiddenError
+      - Super_admin puede editar nome (usar schema extendido o validación condicional)
+    acceptance:
+      - "Admin empresa PATCH { nome } → 403 Forbidden"
+      - "Admin empresa PATCH { logoUrl, corPrimaria } → 200 OK"
+      - "Super_admin PATCH { nome } → 200 OK"
+
+  - id: T08
+    title: "Backend: Agregar validación de slug único en empresa (opcional para admin empresa)"
+    phase: backend
+    effort: "XS"
+    depends_on: [T07]
+    description: |
+      En atualizarMinhaEmpresa, si super_admin envía slug, verificar unicidad.
+      Admin empresa no puede editar slug (no está en schema).
+    acceptance:
+      - "Slug duplicado → 409 Conflict"
+
+  # ============================================================================
+  # BACKEND: SUPER ADMIN CONTROLLER (NUEVO)
+  # ============================================================================
+
+  - id: T09
+    title: "Backend: Crear superadmin.controller.ts (9 endpoints)"
+    phase: backend
+    effort: "L"
+    depends_on: [T04, T05]
+    description: |
+      Archivo nuevo: backend/src/controllers/superadmin.controller.ts
+      Métodos exportados (async functions + Zod validation + AppError):
+      1. listarEmpresas (GET /empresas) — con filtro ?ativo=true/false, incluye totalUsuarios, totalAdmins
+      2. criarEmpresa (POST /empresas) — transacción: empresa + config + admin usuario
+      3. obterEmpresa (GET /empresas/:id) — datos + config + lista admins
+      4. atualizarEmpresa (PATCH /empresas/:id) — nome, slug, ativo
+      5. desativarEmpresa (DELETE /empresas/:id) — soft delete (ativo = false)
+      6. listarAdmins (GET /empresas/:id/admins)
+      7. criarAdmin (POST /empresas/:id/admins) — email único global, bcrypt hash
+      8. atualizarAdmin (PATCH /empresas/:id/admins/:userId) — nome, email, ativo
+      9. desativarAdmin (DELETE /empresas/:id/admins/:userId) — soft delete (deletedAt + ativo=false)
+      
+      Patrones: seguir admin.controller.ts (Zod schemas, prisma directo, respuestas {sucesso, dados/mensagem})
+    acceptance:
+      - "Todos los 9 endpoints responden 200/201 con estructura correcta"
+      - "Validación Zod rechaza datos inválidos (422)"
+      - "Conflictos de slug/email → 409"
+      - "Not found → 404"
+      - "Transacción crearEmpresa: rollback si falla admin creation"
+
+  - id: T10
+    title: "Backend: Crear superadmin.routes.ts con middleware exigirSuperAdmin"
+    phase: backend
+    effort: "XS"
+    depends_on: [T09]
+    description: |
+      Archivo nuevo: backend/src/routes/superadmin.routes.ts
+      Prefijo: /api/super
+      Middleware: autenticar + exigirSuperAdmin
+      9 rutas mapeadas a superadmin.controller
+      Exportar router.
+    acceptance:
+      - "Rutas registradas en server.ts"
+      - "Middleware chain: autenticar → exigirSuperAdmin → controller"
+
+  - id: T11
+    title: "Backend: Registrar superadmin.routes en server.ts"
+    phase: backend
+    effort: "XS"
+    depends_on: [T10]
+    description: |
+      En backend/src/server.ts:
+      - import superAdminRoutes from './routes/superadmin.routes'
+      - app.use('/api/super', superAdminRoutes) — DESPUÉS de adminRoutes
+      - Verificar que json limit es 5mb para logos base64
+    acceptance:
+      - "GET /api/super/empresas → 200 (con token super_admin)"
+      - "GET /api/super/empresas → 403 (con token admin empresa)"
+      - "GET /api/super/empresas → 401 (sin token)"
+
+  # ============================================================================
+  # FRONTEND: AUTH CONTEXT & STATE MACHINE
+  # ============================================================================
+
+  - id: T12
+    title: "Frontend: Actualizar UsuarioLogado interface (empresaId nullable)"
+    phase: frontend
+    effort: "XS"
+    depends_on: []
+    description: |
+      En frontend/src/contexts/AuthContext.tsx:
+      - interface UsuarioLogado { empresaId: string | null; empresaSlug: string | null; ... }
+      - interface EmpresaBranding { nome, slug, logoUrl, corPrimaria }
+      - Estado empresaBranding: EmpresaBranding | null (null para super_admin)
+    acceptance:
+      - "TypeScript compila sin errores"
+      - "login() asigna null para super_admin"
+
+  - id: T13
+    title: "Frontend: Implementar máquina de estados AuthContext (5 estados)"
+    phase: frontend
+    effort: "M"
+    depends_on: [T12]
+    description: |
+      Refactorizar AuthContext.tsx para manejar explícitamente 5 estados:
+      1. INICIAL (isLoading=true, checking localStorage)
+      2. NO_AUTH (isLoading=false, usuario=null)
+      3. RESTORING (isLoading=true, usuario=localStorage)
+      4. AUTH_ADMIN / AUTH_COLABORADOR (branding cargado)
+      5. AUTH_SUPER_ADMIN (branding=null, resetPalette)
+      
+      useEffect para restaurar sesión:
+      - Parse localStorage → setUsuario → si no super_admin → loadEmpresaBranding()
+      - Si super_admin → setEmpresaBranding(null) + resetPalette()
+      
+      loadEmpresaBranding():
+      - GET /api/admin/empresa
+      - setEmpresaBranding(data)
+      - applyPalette(corPrimaria)
+      - setLogoUrl si hay logo
+    acceptance:
+      - "Login super_admin → sin loadEmpresaBranding, palette reseteada a default"
+      - "Login admin → loadEmpresaBranding llamado, palette aplicada"
+      - "Logout → limpia todo, resetPalette"
+      - "Refresh página → restaura sesión correctamente"
+
+  - id: T14
+    title: "Frontend: LoginPage — forzar tema BatePontosApp (reset + set defaults)"
+    phase: frontend
+    effort: "XS"
+    depends_on: [T13]
+    description: |
+      En frontend/src/pages/LoginPage.tsx:
+      - useEffect(() => { resetPalette(); forceBatePontosDefaults(); }, [])
+      - forceBatePontosDefaults() setea explícitamente las 7 CSS variables + remove --logo-url
+      - Esto asegura que NO hay tema de empresa previo en login
+    acceptance:
+      - "Navegar a /login tras logout → tema verde BatePontosApp"
+      - "Navegar a /login tras login admin empresa → tema verde BatePontosApp (no tema empresa)"
+      - "Logo de empresa NO visible en login"
+
+  - id: T15
+    title: "Frontend: ProtectedRoute — matriz de redirección corregida para super_admin"
+    phase: frontend
+    effort: "S"
+    depends_on: [T13]
+    description: |
+      En frontend/src/components/ProtectedRoute.tsx:
+      - Actualizar lógica de redirección cuando rol no permitido:
+        ```typescript
+        if (usuario.tipo === 'super_admin') return <Navigate to='/super' replace />;
+        if (usuario.tipo === 'administrador') return <Navigate to='/admin' replace />;
+        return <Navigate to='/dashboard' replace />;
+        ```
+      - Agregar allowedRoles: ['super_admin'] para rutas /super/*
+    acceptance:
+      - "Super admin en /admin → redirige a /super"
+      - "Admin en /super → redirige a /admin"
+      - "Colaborador en /admin → redirige a /dashboard"
+      - "Sin restricción → Outlet"
+
+  # ============================================================================
+  # FRONTEND: SUPER ADMIN PAGES (NUEVAS)
+  # ============================================================================
+
+  - id: T16
+    title: "Frontend: Crear SuperAdminDashboard (lista de empresas + cards)"
+    phase: frontend
+    effort: "M"
+    depends_on: [T11, T15]
+    description: |
+      Archivo nuevo: frontend/src/pages/SuperAdminDashboard.tsx
+      - useEffect: GET /api/super/empresas → lista de empresas
+      - UI: Grid de cards (empresa: nome, slug, status, totalUsuarios, totalAdmins, corPrimaria como badge)
+      - Botón "Nova Empresa" → abre SuperAdminEmpresaForm (modal o página)
+      - Click en card → navega a SuperAdminEmpresaDetail
+      - Tema: neutro BatePontosApp (resetPalette en mount)
+      - Loading spinner + error handling
+    acceptance:
+      - "Lista empresas con datos correctos"
+      - "Filtro ?ativo=true/false funciona"
+      - "Navegación a detail funciona"
+      - "Tema neutro (sin logo/color de empresa)"
+
+  - id: T17
+    title: "Frontend: Crear SuperAdminEmpresaForm (crear empresa + admin inicial)"
+    phase: frontend
+    effort: "M"
+    depends_on: [T11, T16]
+    description: |
+      Archivo nuevo: frontend/src/pages/SuperAdminEmpresaForm.tsx (o modal en Dashboard)
+      - Formulario react-hook-form + Zod:
+        * nome (req, min 2)
+        * slug (req, min 2, regex ^[a-z0-9-]+$)
+        * admin: { nome, email, cpf, senha } (todos req)
+        * logoUrl (opcional, file upload → base64 o URL)
+        * corPrimaria (color picker, opcional)
+        * cargaHorariaDiaria, tempoAlmocoMaximo (opcional)
+      - Submit: POST /api/super/empresas
+      - Éxito → cierra modal, refresh lista, toast success
+      - Preview de color en vivo
+      - Logo: drag & drop + file input + URL input (reusar lógica EmpresaConfigPage)
+    acceptance:
+      - "Crear empresa exitosa → aparece en lista"
+      - "Validaciones frontend + backend funcionan"
+      - "Slug duplicado → error claro"
+      - "Email duplicado → error claro"
+      - "Logo base64 guardado y visible en card"
+
+  - id: T18
+    title: "Frontend: Crear SuperAdminEmpresaDetail (ver empresa + gestionar admins)"
+    phase: frontend
+    effort: "M"
+    depends_on: [T11, T16]
+    description: |
+      Archivo nuevo: frontend/src/pages/SuperAdminEmpresaDetail.tsx
+      - GET /api/super/empresas/:id → datos + admins
+      - UI: Tabs o secciones: "Datos", "Configuración", "Administradores"
+      - Datos: nome, slug, ativo, logo, cor, carga horaria
+      - Config: editar nome, slug, ativo (PATCH /api/super/empresas/:id)
+      - Admins: lista + botón "Novo Administrador" → modal form (POST /api/super/empresas/:id/admins)
+      - Cada admin: editar (PATCH), desativar (DELETE)
+      - Botón "Desativar Empresa" (DELETE /api/super/empresas/:id) con confirmación
+    acceptance:
+      - "Ver datos empresa correctos"
+      - "CRUD admins funcional"
+      - "Desativar empresa → ativo=false, usuarios no pueden loguearse"
+      - "Reativar via PATCH ativo=true"
+
+  - id: T19
+    title: "Frontend: Rutas /super/* en App.tsx + lazy loading"
+    phase: frontend
+    effort: "XS"
+    depends_on: [T16, T17, T18]
+    description: |
+      En frontend/src/App.tsx:
+      - import { lazy, Suspense } from 'react'
+      - const SuperAdminDashboard = lazy(() => import('./pages/SuperAdminDashboard'))
+      - const SuperAdminEmpresaDetail = lazy(() => import('./pages/SuperAdminEmpresaDetail'))
+      - Rutas protegidas:
+        <Route path="/super" element={<ProtectedRoute allowedRoles={['super_admin']}><SuperAdminDashboard /></ProtectedRoute>} />
+        <Route path="/super/empresas/:id" element={<ProtectedRoute allowedRoles={['super_admin']}><SuperAdminEmpresaDetail /></ProtectedRoute>} />
+      - Suspense fallback: spinner
+    acceptance:
+      - "Navegación /super funciona"
+      - "Navegación /super/empresas/:id funciona"
+      - "Lazy loading carga chunks separados"
+
+  # ============================================================================
+  # FRONTEND: EMPRESA CONFIG PAGE (MEJORAS)
+  # ============================================================================
+
+  - id: T20
+    title: "Frontend: EmpresaConfigPage — campo 'nome' READ-ONLY para admin empresa"
+    phase: frontend
+    effort: "XS"
+    depends_on: [T07]
+    description: |
+      En frontend/src/pages/EmpresaConfigPage.tsx:
+      - Input 'nome' → disabled={usuario?.tipo !== 'super_admin'}
+      - Tooltip o helper text: "Apenas super administradores podem alterar o nome da empresa"
+      - Schema de envío excluye 'nome' si no es super_admin
+    acceptance:
+      - "Admin empresa ve nome disabled"
+      - "Super_admin ve nome editable"
+      - "PATCH no envía nome si disabled"
+
+  - id: T21
+    title: "Frontend: EmpresaConfigPage — preview de color en vivo + logo upload existente"
+    phase: frontend
+    effort: "XS"
+    depends_on: [T20]
+    description: |
+      Verificar que EmpresaConfigPage ya tiene:
+      - Color picker con preview en vivo (applyPalette temporal)
+      - Logo upload (drag&drop + file + URL) → base64
+      - Validación 2MB frontend, 5MB backend
+      Si falta algo, completar.
+    acceptance:
+      - "Cambio de color → preview inmediato"
+      - "Logo upload → preview + envío base64"
+      - "Guardar → persiste en backend"
+
+  # ============================================================================
+  # FRONTEND: LOGIN PAGE (VERIFICACIÓN)
+  # ============================================================================
+
+  - id: T22
+    title: "Frontend: Verificar LoginPage NO consume /api/empresa/config"
+    phase: frontend
+    effort: "XS"
+    depends_on: [T14]
+    description: |
+      Confirmar que frontend/src/pages/LoginPage.tsx:
+      - NO hace fetch a /api/empresa/config
+      - Solo usa resetPalette() + forceBatePontosDefaults()
+      - El endpoint /api/empresa/config queda para integraciones externas
+    acceptance:
+      - "Network tab: sin request a /api/empresa/config en login"
+      - "Tema correcto en login"
+
+  # ============================================================================
+  # INTEGRACIÓN & VERIFICACIÓN
+  # ============================================================================
+
+  - id: T23
+    title: "Integración: Build backend + frontend sin errores"
+    phase: integration
+    effort: "S"
+    depends_on: [T11, T19]
+    description: |
+      - cd backend && npm run build
+      - cd frontend && npm run build
+      - Verificar que no hay errores TypeScript ni ESLint
+    acceptance:
+      - "Backend build: éxito"
+      - "Frontend build: éxito"
+
+  - id: T24
+    title: "Integración: Tests backend existentes pasan (14 tests)"
+    phase: integration
+    effort: "S"
+    depends_on: [T23]
+    description: |
+      - cd backend && npm test
+      - Verificar que tests de auth, admin, ponto, empresa pasan
+      - Agregar tests nuevos para superadmin endpoints (opcional, mínimo smoke test)
+    acceptance:
+      - "14 tests existentes: PASS"
+      - "Nuevos endpoints superadmin: al menos 1 test de integración cada uno"
+
+  - id: T25
+    title: "Integración: Prueba manual E2E flujo completo Super Admin"
+    phase: integration
+    effort: "M"
+    depends_on: [T24]
+    description: |
+      Flujo manual completo:
+      1. Login super_admin → /super dashboard con tema neutro
+      2. Crear empresa "Test Corp" + admin inicial
+      3. Ver empresa en lista
+      4. Entrar a detail → editar nome, agregar 2do admin
+      5. Desactivar empresa → verificar que admin no puede loguearse
+      6. Reactivar empresa → admin puede loguearse
+      7. Login admin empresa → /admin con tema de empresa (logo + color)
+      8. Admin empresa: EmpresaConfigPage → cambiar color/logo → ver en header
+      9. Admin empresa: intentar editar nome → bloqueado (disabled + 403 si force)
+      10. Logout → /login con tema BatePontosApp
+      11. Login super_admin → /super neutro
+    acceptance:
+      - "Todos los pasos funcionan sin errores"
+      - "Tematización correcta en cada paso"
+      - "Permisos respetados en cada rol"
+
+  - id: T26
+    title: "Integración: Verificar RLS no rompe Prisma queries (defensa en profundidad)"
+    phase: integration
+    effort: "XS"
+    depends_on: [T02, T25]
+    description: |
+      Verificar que queries Prisma funcionan correctamente:
+      - Super admin queries sin empresaId filtro → funcionan
+      - Admin empresa queries con empresaId filtro → funcionan
+      - RLS policies existen pero no bloquean Prisma (session vars no seteadas)
+      - Documentar en README que RLS es safety net para SQL directo
+    acceptance:
+      - "Queries Prisma funcionan para todos los roles"
+      - "No errores de RLS en logs"
+
+  # ============================================================================
+  # DOCUMENTACIÓN & LIMPIEZA
+  # ============================================================================
+
+  - id: T27
+    title: "Docs: Actualizar README con endpoints Super Admin y flujo multi-tenant"
+    phase: docs
+    effort: "XS"
+    depends_on: [T25]
+    description: |
+      En backend/README.md y frontend/README.md:
+      - Documentar /api/super/* endpoints
+      - Explicar diferencia super_admin vs admin empresa
+      - Documentar tematización (3 capas CSS)
+      - Flujo de creación de empresa
+    acceptance:
+      - "README actualizado y claro"
+
+  - id: T28
+    title: "Limpieza: Eliminar código muerto / comentarios TODO"
+    phase: cleanup
+    effort: "XS"
+    depends_on: [T27]
+    description: |
+      - Buscar TODO/FIXME relacionados con multi-tenant
+      - Eliminar console.logs de debug
+      - Verificar que no hay imports sin usar
+      - eslint --fix en ambos proyectos
+    acceptance:
+      - "Sin TODOs pendientes del feature"
+      - "ESLint clean"
+      - "Build clean"
+
+# =============================================================================
+# RESUMEN DE ESFUERZO
+# =============================================================================
+effort_summary:
+  XS: 8   # T02, T03, T04, T06, T08, T10, T11, T14, T19, T22, T26, T27, T28 = 13
+  S:  7   # T01, T05, T07, T15, T20, T21, T23 = 7
+  M:  5   # T13, T16, T17, T18, T25 = 5
+  L:  1   # T09 = 1
+  total_tasks: 28
+  estimated_days: 12  # asumiendo 1 dev, paralelas donde no hay dependencias
+
+# =============================================================================
+# ORDEN DE EJECUCIÓN SUGERIDO (CRITICAL PATH)
+# =============================================================================
+critical_path:
+  - "T01 → T02 → T03 → T04 → T05 → T09 → T10 → T11"  # Backend core
+  - "T12 → T13 → T14 → T15"                           # Frontend auth core
+  - "T11 + T15 → T16 → T17 → T18 → T19"               # Frontend Super Admin
+  - "T07 + T20 + T21"                                 # Frontend EmpresaConfig
+  - "T23 → T24 → T25 → T26"                           # Integración
+  - "T27 → T28"                                       # Docs & limpieza
+
+parallelizable_groups:
+  - group: "Backend migrations + Auth types"
+    tasks: [T01, T02, T03]
+  - group: "Frontend AuthContext + LoginPage"
+    tasks: [T12, T13, T14]
+  - group: "Backend SuperAdmin controller + routes"
+    tasks: [T09, T10]  # T10 depende de T09
+  - group: "Frontend Super Admin pages"
+    tasks: [T16, T17, T18]  # Pueden desarrollarse en paralelo una vez T11/T15 listos
+  - group: "EmpresaConfigPage improvements"
+    tasks: [T20, T21]
+
+# =============================================================================
+# CRITERIOS DE ACEPTACIÓN GLOBALES (Definition of Done)
+# =============================================================================
+definition_of_done:
+  - "Backend: TypeScript compile, build, tests pass (14+)"
+  - "Frontend: TypeScript compile, build, no ESLint errors"
+  - "Super admin puede crear/gestionar empresas y admins"
+  - "Admin empresa ve solo su empresa, no puede editar nome/slug"
+  - "Colaborador ve solo su empresa"
+  - "Tematización: 3 capas funcionando (default → login → empresa)"
+  - "Login page SIEMPRE muestra tema BatePontosApp (verde #a6d63d)"
+  - "Super admin dashboard usa tema neutro"
+  - "Empresa admin dashboard usa tema de su empresa (logo + color)"
+  - "Logout resetea a tema default"
+  - "RLS policies existen como safety net (documentado)"
+  - "No console errors en flujo E2E completo"
+  - "Documentación actualizada"

@@ -57,8 +57,8 @@ export async function login(req: Request, res: Response) {
     sub: usuario.id,
     tipo: usuario.tipo,
     nome: usuario.nomeCompleto,
-    empresaId: usuario.empresaId,
-    empresaSlug: usuario.empresa.slug,
+    empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
+    empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
   };
 
   const { accessToken, refreshToken } = gerarTokens(payload);
@@ -89,8 +89,8 @@ export async function login(req: Request, res: Response) {
         email: usuario.email,
         tipo: usuario.tipo,
         trocarSenha: usuario.trocarSenha,
-        empresaId: usuario.empresaId,
-        empresaSlug: usuario.empresa.slug,
+        empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
+        empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
       },
     },
   });
@@ -142,8 +142,8 @@ export async function refreshToken(req: Request, res: Response) {
     sub: usuario.id,
     tipo: usuario.tipo,
     nome: usuario.nomeCompleto,
-    empresaId: usuario.empresaId,
-    empresaSlug: usuario.empresa.slug,
+    empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
+    empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
   };
 
   const { accessToken } = gerarTokens(payload);

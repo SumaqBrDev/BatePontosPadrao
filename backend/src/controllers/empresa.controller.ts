@@ -1,14 +1,17 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
-import { NotFoundError, ValidationError } from '../utils/errors';
+import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import { z } from 'zod';
 
-const atualizarConfigSchema = z.object({
-  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').optional(),
+const atualizarConfigAdminSchema = z.object({
   logoUrl: z.string().max(5000000, 'Logo muito grande (máx 5MB).').optional().nullable(),
   corPrimaria: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #RRGGBB.').optional().nullable(),
   cargaHorariaDiaria: z.number().int().min(1, 'Carga horária deve ser positiva.').optional(),
   tempoAlmocoMaximo: z.number().int().min(0, 'Tempo de almoço não pode ser negativo.').optional(),
+});
+
+const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').optional(),
 });
 
 /**
@@ -17,6 +20,10 @@ const atualizarConfigSchema = z.object({
  */
 export async function obterMinhaEmpresa(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
+  
+  if (!empresaId) {
+    throw new ForbiddenError('Super admin deve usar /api/super/empresas/:id');
+  }
 
   const empresa = await prisma.empresa.findUnique({
     where: { id: empresaId },
@@ -28,7 +35,7 @@ export async function obterMinhaEmpresa(req: Request, res: Response) {
   if (!empresa) throw new NotFoundError('Empresa');
 
   // Se não tem config, cria uma com defaults
-  let config = empresa.configuracoes[0] ?? null;
+  let config = empresa.configuracoes ?? null;
   if (!config) {
     config = await prisma.configuracaoEmpresa.create({
       data: { empresaId },
@@ -54,14 +61,29 @@ export async function obterMinhaEmpresa(req: Request, res: Response) {
 /**
  * PATCH /api/admin/empresa
  * Atualiza dados da empresa e configurações do admin autenticado
+ * REGRAS:
+ * - Admin de empresa: pode editar logoUrl, corPrimaria, cargaHorariaDiaria, tempoAlmocoMaximo
+ * - Super admin: pode editar tudo (incluindo nome)
  */
 export async function atualizarMinhaEmpresa(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
-  const body = atualizarConfigSchema.parse(req.body);
+  
+  if (!empresaId) {
+    throw new ForbiddenError('Super admin deve usar /api/super/empresas/:id');
+  }
+
+  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+  const schema = isSuperAdmin ? atualizarConfigSuperAdminSchema : atualizarConfigAdminSchema;
+  const body = schema.parse(req.body);
+
+  // Validacao extra: admin de empresa nao pode editar nome
+  if (!isSuperAdmin && req.body.nome !== undefined) {
+    throw new ForbiddenError('Apenas super_admin pode alterar o nome da empresa.');
+  }
 
   // Atualizar dados da empresa
   const empresaData: Record<string, unknown> = {};
-  if (body.nome !== undefined) empresaData.nome = body.nome;
+  if (req.body.nome !== undefined) empresaData.nome = req.body.nome;
   if (body.logoUrl !== undefined) empresaData.logoUrl = body.logoUrl;
   if (body.corPrimaria !== undefined) empresaData.corPrimaria = body.corPrimaria;
 
@@ -104,7 +126,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
     include: { configuracoes: true },
   });
 
-  const config = empresa?.configuracoes[0];
+  const config = empresa?.configuracoes ?? null;
 
   return res.json({
     sucesso: true,

@@ -51,3 +51,5 @@ backend/create_*.js
 
 # IDE
 .vscode/settings.json
+# Engram AI agent memory
+.engram/

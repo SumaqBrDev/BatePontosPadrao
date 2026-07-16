@@ -6,8 +6,8 @@ export interface AuthPayload {
   sub: string;           // usuario_id (UUID)
   tipo: 'super_admin' | 'administrador' | 'colaborador';
   nome: string;
-  empresaId: string;     // empresa_id (UUID)
-  empresaSlug?: string;  // slug da empresa para branding
+  empresaId: string | null;     // empresa_id (UUID) ou null para super_admin
+  empresaSlug?: string | null;  // slug da empresa para branding
   iat?: number;
   exp?: number;
 }
@@ -42,6 +42,13 @@ export function autenticar(req: Request, _res: Response, next: NextFunction) {
 export function exigirAdmin(req: Request, _res: Response, next: NextFunction) {
   if (!req.usuario || (req.usuario.tipo !== 'administrador' && req.usuario.tipo !== 'super_admin')) {
     throw new ForbiddenError('Esta ação exige permissão de Administrador.');
+  }
+  next();
+}
+
+export function exigirSuperAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!req.usuario || req.usuario.tipo !== 'super_admin') {
+    throw new ForbiddenError('Esta ação exige permissão de Super Administrador.');
   }
   next();
 }

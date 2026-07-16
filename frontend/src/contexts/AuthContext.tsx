@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
-import { applyPalette } from '../utils/palette';
+import { applyPalette, resetPalette } from '../utils/palette';
 
 export interface UsuarioLogado {
   id: string;
@@ -8,8 +8,8 @@ export interface UsuarioLogado {
   email: string;
   tipo: 'super_admin' | 'administrador' | 'colaborador';
   trocarSenha: boolean;
-  empresaId: string;
-  empresaSlug?: string;
+  empresaId: string | null;
+  empresaSlug?: string | null;
 }
 
 export interface EmpresaBranding {
@@ -18,6 +18,14 @@ export interface EmpresaBranding {
   logoUrl: string | null;
   corPrimaria: string;
 }
+
+type AuthState = 
+  | { status: 'INICIAL'; isLoading: true }
+  | { status: 'NO_AUTH'; isLoading: false }
+  | { status: 'RESTORING'; isLoading: true; usuario: UsuarioLogado }
+  | { status: 'AUTH_ADMIN'; isLoading: false; usuario: UsuarioLogado; empresaBranding: EmpresaBranding | null }
+  | { status: 'AUTH_COLABORADOR'; isLoading: false; usuario: UsuarioLogado; empresaBranding: EmpresaBranding | null }
+  | { status: 'AUTH_SUPER_ADMIN'; isLoading: false; usuario: UsuarioLogado };
 
 interface AuthContextType {
   usuario: UsuarioLogado | null;
@@ -32,9 +40,20 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [empresaBranding, setEmpresaBranding] = useState<EmpresaBranding | null>(null);
+  const [authState, setAuthState] = useState<AuthState>({ status: 'INICIAL', isLoading: true });
+
+  // Derived values for backward compatibility
+  const usuario = authState.status === 'NO_AUTH' ? null :
+    authState.status === 'INICIAL' ? null :
+    'usuario' in authState ? authState.usuario : null;
+  
+  const isLoading = authState.isLoading;
+  const isAuthenticated = !!usuario;
+  
+  const empresaBranding = 
+    authState.status === 'AUTH_ADMIN' || authState.status === 'AUTH_COLABORADOR' 
+      ? authState.empresaBranding 
+      : null;
 
   // Aplica full palette de cores via CSS custom properties
   const aplicarBranding = useCallback((branding: EmpresaBranding) => {
@@ -45,9 +64,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const resetarBranding = useCallback(() => {
+    resetPalette();
+    const root = document.documentElement;
+    root.style.removeProperty('--logo-url');
+  }, []);
+
   const loadEmpresaBranding = useCallback(async () => {
     try {
-      const { data } = await api.get('/empresa/config');
+      const { data } = await api.get('/admin/empresa');
       const corPrimaria = data.dados.corPrimaria || '#a6d63d';
       const branding: EmpresaBranding = {
         nome: data.dados.nome,
@@ -55,7 +80,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoUrl: data.dados.logoUrl,
         corPrimaria,
       };
-      setEmpresaBranding(branding);
+      
+      // Atualiza estado baseado no tipo atual
+      setAuthState(prev => {
+        if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR') {
+          return { ...prev, empresaBranding: branding };
+        }
+        return prev;
+      });
+      
       aplicarBranding(branding);
     } catch {
       // Fallback: usar default branding
@@ -65,31 +98,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoUrl: null,
         corPrimaria: '#a6d63d',
       };
-      setEmpresaBranding(fallback);
+      setAuthState(prev => {
+        if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR') {
+          return { ...prev, empresaBranding: fallback };
+        }
+        return prev;
+      });
       aplicarBranding(fallback);
     }
   }, [aplicarBranding]);
+
+  // Força tema BatePontosApp (verde padrão) — usado exclusivamente em LoginPage
 
   // Restaura sessão do localStorage ao recarregar a página
   useEffect(() => {
     const user = localStorage.getItem('usuario');
     const token = localStorage.getItem('accessToken');
+    
     if (user && token) {
       try {
-        setUsuario(JSON.parse(user));
+        const parsedUser: UsuarioLogado = JSON.parse(user);
+        setAuthState({ status: 'RESTORING', isLoading: true, usuario: parsedUser });
       } catch {
         localStorage.clear();
+        setAuthState({ status: 'NO_AUTH', isLoading: false });
       }
+    } else {
+      setAuthState({ status: 'NO_AUTH', isLoading: false });
     }
-    setIsLoading(false);
   }, []);
 
-  // Carrega branding quando usuário muda (login ou restore)
+  // Completa restauração e carrega branding se necessário
   useEffect(() => {
-    if (usuario) {
-      loadEmpresaBranding();
+    if (authState.status === 'RESTORING') {
+      const { usuario: user } = authState;
+      
+      if (user.tipo === 'super_admin') {
+        resetarBranding();
+        setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
+      } else if (user.tipo === 'administrador') {
+        setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
+        loadEmpresaBranding();
+      } else {
+        setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
+        loadEmpresaBranding();
+      }
     }
-  }, [usuario, loadEmpresaBranding]);
+  }, [authState, loadEmpresaBranding, resetarBranding]);
 
   const login = useCallback(async (email: string, senha: string) => {
     const { data } = await api.post('/auth/login', { email, senha });
@@ -99,24 +154,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('refreshToken', refreshToken);
     localStorage.setItem('usuario', JSON.stringify(user));
 
-    setUsuario(user);
-  }, []);
+    if (user.tipo === 'super_admin') {
+      resetarBranding();
+      setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
+    } else if (user.tipo === 'administrador') {
+      setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
+      loadEmpresaBranding();
+    } else {
+      setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
+      loadEmpresaBranding();
+    }
+  }, [loadEmpresaBranding, resetarBranding]);
 
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout', { refreshToken: localStorage.getItem('refreshToken') });
     } finally {
       localStorage.clear();
-      setUsuario(null);
-      setEmpresaBranding(null);
+      resetarBranding();
+      setAuthState({ status: 'NO_AUTH', isLoading: false });
     }
-  }, []);
+  }, [resetarBranding]);
 
   return (
     <AuthContext.Provider value={{
       usuario,
       isLoading,
-      isAuthenticated: !!usuario,
+      isAuthenticated,
       empresaBranding,
       login,
       logout,

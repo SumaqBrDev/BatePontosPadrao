@@ -7,80 +7,68 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================
-// MULTI-EMPRESA MODELS
-// ============================================
-
 model Empresa {
-  id           String   @id @default(uuid()) @db.Uuid
-  nome         String
-  slug         String   @unique @db.VarChar(100)
-  ativo        Boolean  @default(true)
-  logoUrl      String?  @map("logo_url")
-  corPrimaria  String?  @map("cor_primaria")
-  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  id              String               @id @default(uuid()) @db.Uuid
+  nome            String
+  slug            String               @unique @db.VarChar(100)
+  ativo           Boolean              @default(true)
+  logoUrl         String?              @map("logo_url")
+  corPrimaria     String?              @map("cor_primaria")
+  criadoEm        DateTime             @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm    DateTime             @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  aulas           Aula[]
+  cargos          Cargo[]
+  configuracoes   ConfiguracaoEmpresa?
+  cursos          Curso[]
+  funcionarios    FuncionarioCargo[]
+  professorCursos ProfessorCurso[]
+  turmaAulas      TurmaAula[]
+  turmas          Turma[]
+  usuarios        Usuario[]
 
-  usuarios         Usuario[]
-  cursos           Curso[]
-  turmas           Turma[]
-  aulas            Aula[]
-  cargos           Cargo[]
-  configuracoes    ConfiguracaoEmpresa[]
-  funcionarios     FuncionarioCargo[]
-  professorCursos  ProfessorCurso[]
-  turmaAulas       TurmaAula[]
-
-  @@map("tb_empresas")
   @@index([slug])
+  @@map("tb_empresas")
 }
 
 model ConfiguracaoEmpresa {
-  id                  Int      @id @default(autoincrement())
-  empresaId           String   @map("empresa_id") @db.Uuid
-  cargaHorariaDiaria  Int      @default(480) @map("carga_horaria_diaria")
-  tempoAlmocoMaximo   Int      @default(60) @map("tempo_almoco_maximo")
-  fusoHorario         String   @default("America/Sao_Paulo") @map("fuso_horario")
-  criadoEm            DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm        DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  id                 Int      @id @default(autoincrement())
+  empresaId          String   @unique @map("empresa_id") @db.Uuid
+  cargaHorariaDiaria Int      @default(480) @map("carga_horaria_diaria")
+  tempoAlmocoMaximo  Int      @default(60) @map("tempo_almoco_maximo")
+  fusoHorario        String   @default("America/Sao_Paulo") @map("fuso_horario")
+  criadoEm           DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm       DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  empresa            Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-
-  @@unique([empresaId])
   @@map("tb_configuracoes_empresa")
 }
 
-// ============================================
-// EXISTING MODELS WITH EMPRESA_ID
-// ============================================
-
 model Usuario {
-  id            String            @id @default(uuid()) @db.Uuid
-  empresaId     String            @map("empresa_id") @db.Uuid
-  nomeCompleto  String            @map("nome_completo")
-  cpf           String            @unique @db.VarChar(11)
-  email         String            @unique
-  senhaHash     String            @map("senha_hash")
-  tipo          TipoUsuario       @default(colaborador)
-  ativo         Boolean           @default(true)
-  trocarSenha   Boolean           @default(false) @map("trocar_senha")
-  criadoEm      DateTime          @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm  DateTime          @updatedAt @map("atualizado_em") @db.Timestamptz(6)
-  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(6)
-  telefone      String?
-  inhabilitado  Boolean           @default(false)
-  edicoesFeitas HistoricoEdicao[] @relation("EditorRelation")
-  registros     RegistroPonto[]
-  sessoes       Sessao[]
-  cargos        FuncionarioCargo[]
+  id              String             @id @default(uuid()) @db.Uuid
+  empresaId       String?            @map("empresa_id") @db.Uuid
+  nomeCompleto    String             @map("nome_completo")
+  cpf             String             @unique @db.VarChar(11)
+  email           String             @unique
+  senhaHash       String             @map("senha_hash")
+  tipo            TipoUsuario        @default(colaborador)
+  ativo           Boolean            @default(true)
+  trocarSenha     Boolean            @default(false) @map("trocar_senha")
+  criadoEm        DateTime           @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm    DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  telefone        String?
+  inhabilitado    Boolean            @default(false)
+  cargos          FuncionarioCargo[]
+  edicoesFeitas   HistoricoEdicao[]  @relation("EditorRelation")
   professorCursos ProfessorCurso[]
-  turmas         Turma[]          @relation("TurmaProfessor")
+  registros       RegistroPonto[]
+  sessoes         Sessao[]
+  turmas          Turma[]            @relation("TurmaProfessor")
+  empresa         Empresa?           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-
-  @@map("tb_usuarios")
   @@index([empresaId])
   @@index([empresaId, tipo])
+  @@map("tb_usuarios")
 }
 
 model RegistroPonto {
@@ -91,18 +79,18 @@ model RegistroPonto {
   tempoAlmoco     String?           @map("tempo_almoco")
   status          StatusPonto       @default(incompleto)
   editado         Boolean           @default(false)
-  horaEntrada     DateTime?         @map("hora_entrada") @db.Timetz
-  saidaAlmoco     DateTime?         @map("saida_almoco") @db.Timetz
-  retornoAlmoco   DateTime?         @map("retorno_almoco") @db.Timetz
-  horaSaida       DateTime?         @map("hora_saida") @db.Timetz
+  horaEntrada     DateTime?         @map("hora_entrada") @db.Timetz(6)
+  saidaAlmoco     DateTime?         @map("saida_almoco") @db.Timetz(6)
+  retornoAlmoco   DateTime?         @map("retorno_almoco") @db.Timetz(6)
+  horaSaida       DateTime?         @map("hora_saida") @db.Timetz(6)
   faltou          Boolean           @default(false)
   feriado         Boolean           @default(false)
   historicos      HistoricoEdicao[]
   usuario         Usuario           @relation(fields: [usuarioId], references: [id])
 
   @@unique([usuarioId, dataRegistro], map: "unq_usuario_data")
-  @@map("tb_registros_ponto")
   @@index([usuarioId, dataRegistro])
+  @@map("tb_registros_ponto")
 }
 
 model HistoricoEdicao {
@@ -116,9 +104,9 @@ model HistoricoEdicao {
   editor           Usuario       @relation("EditorRelation", fields: [editorId], references: [id])
   ponto            RegistroPonto @relation(fields: [pontoId], references: [id])
 
-  @@map("tb_historico_edicoes")
   @@index([pontoId])
   @@index([editorId])
+  @@map("tb_historico_edicoes")
 }
 
 model Sessao {
@@ -133,156 +121,141 @@ model Sessao {
   expiraEm  DateTime @map("expira_em") @db.Timestamptz(6)
   usuario   Usuario  @relation(fields: [usuarioId], references: [id])
 
-  @@map("tb_sessoes")
   @@index([usuarioId])
   @@index([token])
   @@index([expiraEm])
+  @@map("tb_sessoes")
 }
 
-// ============================================
-// ESCOLAR MODELS WITH EMPRESA_ID
-// ============================================
-
 model Curso {
-  id          Int      @id @default(autoincrement())
-  empresaId   String   @map("empresa_id") @db.Uuid
-  nome        String
-  descricao   String?
-  ativo       Boolean  @default(true)
-  criadoEm    DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
-
-  empresa     Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  aulas       Aula[]
-  turmas      Turma[]
+  id              Int              @id @default(autoincrement())
+  empresaId       String           @map("empresa_id") @db.Uuid
+  nome            String
+  descricao       String?
+  ativo           Boolean          @default(true)
+  criadoEm        DateTime         @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm    DateTime         @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  aulas           Aula[]
+  empresa         Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   professorCursos ProfessorCurso[]
+  turmas          Turma[]
 
-  @@map("tb_cursos")
   @@index([empresaId])
+  @@map("tb_cursos")
 }
 
 model Turma {
-  id           Int      @id @default(autoincrement())
-  empresaId    String   @map("empresa_id") @db.Uuid
-  nome         String
-  cursoId      Int      @map("curso_id")
-  professorId  String   @map("professor_id") @db.Uuid
-  diaSemana    Int      @map("dia_semana")
-  horarioInicio String  @map("horario_inicio")
-  horarioFim   String?  @map("horario_fim")
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
-  dataRemocao  DateTime? @map("data_remocao") @db.Timestamptz(6)
+  id            Int         @id @default(autoincrement())
+  empresaId     String      @map("empresa_id") @db.Uuid
+  nome          String
+  cursoId       Int         @map("curso_id")
+  professorId   String      @map("professor_id") @db.Uuid
+  diaSemana     Int         @map("dia_semana")
+  horarioInicio String      @map("horario_inicio")
+  horarioFim    String?     @map("horario_fim")
+  ativo         Boolean     @default(true)
+  criadoEm      DateTime    @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm  DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  dataRemocao   DateTime?   @map("data_remocao") @db.Timestamptz(6)
+  aulas         TurmaAula[]
+  curso         Curso       @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  professor     Usuario     @relation("TurmaProfessor", fields: [professorId], references: [id])
 
-  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  curso        Curso         @relation(fields: [cursoId], references: [id], onDelete: Cascade)
-  professor    Usuario       @relation("TurmaProfessor", fields: [professorId], references: [id])
-  aulas        TurmaAula[]
-
-  @@map("tb_turmas")
   @@index([empresaId])
   @@index([cursoId])
   @@index([professorId])
+  @@map("tb_turmas")
 }
 
 model Aula {
-  id         Int      @id @default(autoincrement())
-  empresaId  String   @map("empresa_id") @db.Uuid
-  cursoId    Int      @map("curso_id")
+  id         Int         @id @default(autoincrement())
+  empresaId  String      @map("empresa_id") @db.Uuid
+  cursoId    Int         @map("curso_id")
   numero     Int
   titulo     String
   descricao  String?
-
-  empresa    Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  curso      Curso         @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  curso      Curso       @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   turmaAulas TurmaAula[]
 
-  @@map("tb_aulas")
   @@index([empresaId])
   @@index([cursoId])
+  @@map("tb_aulas")
 }
 
 model Cargo {
-  id          Int      @id @default(autoincrement())
-  empresaId   String   @map("empresa_id") @db.Uuid
-  nome        String
-  descricao   String?
-  isProtegido Boolean  @default(false) @map("is_protegido")
-  criadoEm    DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
-
-  empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  id           Int                @id @default(autoincrement())
+  empresaId    String             @map("empresa_id") @db.Uuid
+  nome         String
+  descricao    String?
+  isProtegido  Boolean            @default(false) @map("is_protegido")
+  criadoEm     DateTime           @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  empresa      Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   funcionarios FuncionarioCargo[]
 
-  @@map("tb_cargos")
   @@index([empresaId])
+  @@map("tb_cargos")
 }
 
 model FuncionarioCargo {
-  id              Int      @id @default(autoincrement())
-  empresaId       String   @map("empresa_id") @db.Uuid
-  funcionarioId   String   @map("funcionario_id") @db.Uuid
-  cargoId         Int      @map("cargo_id")
-  ativo           Boolean  @default(true)
-  dataAtribuicao  DateTime @default(now()) @map("data_atribuicao") @db.Timestamptz(6)
-  dataRemocao     DateTime? @map("data_remocao") @db.Timestamptz(6)
-  atribuidoPor    String?  @map("atribuido_por") @db.Uuid
-  removidoPor     String?  @map("removido_por") @db.Uuid
+  id             Int       @id @default(autoincrement())
+  empresaId      String    @map("empresa_id") @db.Uuid
+  funcionarioId  String    @map("funcionario_id") @db.Uuid
+  cargoId        Int       @map("cargo_id")
+  ativo          Boolean   @default(true)
+  dataAtribuicao DateTime  @default(now()) @map("data_atribuicao") @db.Timestamptz(6)
+  dataRemocao    DateTime? @map("data_remocao") @db.Timestamptz(6)
+  atribuidoPor   String?   @map("atribuido_por") @db.Uuid
+  removidoPor    String?   @map("removido_por") @db.Uuid
+  cargo          Cargo     @relation(fields: [cargoId], references: [id])
+  empresa        Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  funcionario    Usuario   @relation(fields: [funcionarioId], references: [id])
 
-  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  funcionario     Usuario  @relation(fields: [funcionarioId], references: [id])
-  cargo           Cargo    @relation(fields: [cargoId], references: [id])
-
-  @@map("tb_funcionario_cargos")
   @@index([empresaId])
   @@index([funcionarioId])
   @@index([cargoId])
+  @@map("tb_funcionario_cargos")
 }
 
 model ProfessorCurso {
-  id         Int      @id @default(autoincrement())
-  empresaId  String   @map("empresa_id") @db.Uuid
-  funcionarioId String @map("funcionario_id") @db.Uuid
-  cursoId    Int      @map("curso_id")
-  ativo      Boolean  @default(true)
-  criadoEm   DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  id            Int      @id @default(autoincrement())
+  empresaId     String   @map("empresa_id") @db.Uuid
+  funcionarioId String   @map("funcionario_id") @db.Uuid
+  cursoId       Int      @map("curso_id")
+  ativo         Boolean  @default(true)
+  criadoEm      DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  curso         Curso    @relation(fields: [cursoId], references: [id])
+  empresa       Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  funcionario   Usuario  @relation(fields: [funcionarioId], references: [id])
 
-  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  funcionario Usuario  @relation(fields: [funcionarioId], references: [id])
-  curso      Curso    @relation(fields: [cursoId], references: [id])
-
-  @@map("tb_professor_cursos")
   @@index([empresaId])
   @@index([funcionarioId])
   @@index([cursoId])
+  @@map("tb_professor_cursos")
 }
 
 model TurmaAula {
-  id              Int      @id @default(autoincrement())
-  empresaId       String   @map("empresa_id") @db.Uuid
-  turmaId         Int      @map("turma_id")
-  aulaId          Int      @map("aula_id")
-  dataRealizacao  DateTime? @map("data_realizacao") @db.Timestamptz(6)
-  marcadaPor      String?  @map("marcada_por") @db.Uuid
-  desmarcadaPor   String?  @map("desmarcada_por") @db.Uuid
-  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  concluida       Boolean  @default(false)
+  id             Int       @id @default(autoincrement())
+  empresaId      String    @map("empresa_id") @db.Uuid
+  turmaId        Int       @map("turma_id")
+  aulaId         Int       @map("aula_id")
+  dataRealizacao DateTime? @map("data_realizacao") @db.Timestamptz(6)
+  marcadaPor     String?   @map("marcada_por") @db.Uuid
+  desmarcadaPor  String?   @map("desmarcada_por") @db.Uuid
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  concluida      Boolean   @default(false)
+  aula           Aula      @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  empresa        Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  turma          Turma     @relation(fields: [turmaId], references: [id], onDelete: Cascade)
 
-  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  turma           Turma    @relation(fields: [turmaId], references: [id], onDelete: Cascade)
-  aula            Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
-
-  @@map("tb_turma_aulas")
   @@index([empresaId])
   @@index([turmaId])
   @@index([aulaId])
   @@index([dataRealizacao])
+  @@map("tb_turma_aulas")
 }
-
-// ============================================
-// ENUMS
-// ============================================
 
 enum TipoUsuario {
   super_admin

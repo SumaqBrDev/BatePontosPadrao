@@ -19,7 +19,14 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
   if (allowedRoles && usuario && !allowedRoles.includes(usuario.tipo)) {
-    return <Navigate to={usuario.tipo === 'super_admin' || usuario.tipo === 'administrador' ? '/admin' : '/dashboard'} replace />;
+    // Redirecionar para a área apropriada baseada no role do usuário
+    if (usuario.tipo === 'super_admin') {
+      return <Navigate to="/super" replace />;
+    }
+    if (usuario.tipo === 'administrador') {
+      return <Navigate to="/admin" replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <Outlet />;
