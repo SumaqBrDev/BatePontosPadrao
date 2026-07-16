@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001',
+  baseURL: (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api',
   timeout: 10000,
 });
 
@@ -31,7 +31,7 @@ api.interceptors.response.use(
       }
 
       try {
-        const { data } = await axios.post('/api/auth/refresh', { refreshToken });
+        const { data } = await axios.post((import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/auth/refresh', { refreshToken });
         localStorage.setItem('accessToken', data.dados.accessToken);
         originalRequest.headers.Authorization = `Bearer ${data.dados.accessToken}`;
         return api(originalRequest);
