@@ -9,7 +9,7 @@ import {
 const router = Router();
 
 // Rotas públicas (ou com autenticação opcional)
-router.get('/config', obterConfigPublica);
+router.get('/empresa/config', obterConfigPublica);
 
 // Rotas de admin (autenticação + role administrador)
 router.get('/admin/empresa', autenticar, exigirAdmin, obterMinhaEmpresa);

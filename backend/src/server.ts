@@ -85,7 +85,7 @@ app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth',    authRoutes);
 app.use('/api/ponto',   pontoRoutes);
 app.use('/api/admin',   adminRoutes);
-app.use('/api/empresa', empresaRoutes);
+app.use('/api', empresaRoutes);
 
 // ── Health Check ───────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {
