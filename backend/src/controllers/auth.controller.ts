@@ -89,8 +89,10 @@ export async function login(req: Request, res: Response) {
         email: usuario.email,
         tipo: usuario.tipo,
         trocarSenha: usuario.trocarSenha,
-        empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
-        empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
+        ...(usuario.tipo !== 'super_admin' && {
+          empresaId: usuario.empresaId,
+          empresaSlug: usuario.empresa?.slug ?? null,
+        }),
       },
     },
   });
