@@ -8,11 +8,11 @@ async function main() {
 
   // 1. Create Empresa
   const empresa = await prisma.empresa.upsert({
-    where: { slug: 'jumper-pomerode' },
+    where: { slug: 'bate-pontos-app' },
     update: {},
     create: {
-      nome: 'Jumper Pomerode',
-      slug: 'jumper-pomerode',
+      nome: 'BatePontosApp',
+      slug: 'bate-pontos-app',
       ativo: true,
       logoUrl: null,
       corPrimaria: '#a6d63d'
@@ -78,7 +78,7 @@ async function main() {
       empresaId: empresa.id,
       nomeCompleto: 'João da Silva',
       cpf: '11111111111',
-      email: 'joao@jumper.com',
+      email: 'joao@batepontos.com',
       senhaHash: colaboradorHash,
       tipo: 'colaborador',
       ativo: true,
@@ -94,7 +94,7 @@ async function main() {
       empresaId: empresa.id,
       nomeCompleto: 'Maria Santos',
       cpf: '22222222222',
-      email: 'maria@jumper.com',
+      email: 'maria@batepontos.com',
       senhaHash: colaboradorHash,
       tipo: 'colaborador',
       ativo: true,
@@ -107,8 +107,8 @@ async function main() {
   console.log('\n--- Credenciales ---');
   console.log('Super Admin: superadmin@batepontos.com / SuperAdmin@2025');
   console.log('Admin Empresa: admin@escola.com.br / Admin@2025');
-  console.log('Colaborador 1: joao@jumper.com / Colab@2025');
-  console.log('Colaborador 2: maria@jumper.com / Colab@2025');
+  console.log('Colaborador 1: joao@batepontos.com / Colab@2025');
+  console.log('Colaborador 2: maria@batepontos.com / Colab@2025');
 }
 
 main()

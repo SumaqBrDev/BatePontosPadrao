@@ -37,7 +37,7 @@ export default function LoginPage() {
       })
       .catch(() => {
         // Fallback
-        setBranding({ nome: 'Empresa', slug: 'default', logoUrl: null, corPrimaria: '#a6d63d' });
+        setBranding({ nome: 'BatePontosApp', slug: 'bate-pontos-app', logoUrl: null, corPrimaria: '#a6d63d' });
       });
   }, []);
 
@@ -59,7 +59,7 @@ export default function LoginPage() {
       const stored = localStorage.getItem('usuario');
       if (stored) {
         const user = JSON.parse(stored);
-        navigate(user.tipo === 'super_admin' ? '/super-admin' : user.tipo === 'administrador' ? '/admin' : '/dashboard', { replace: true });
+        navigate(user.tipo === 'administrador' || user.tipo === 'super_admin' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: unknown) {
       const responseData = (err as { response?: { data?: { codigo?: string; mensagem?: string } } })?.response?.data;
