@@ -15,7 +15,7 @@ const BOTOES: { tipo: TipoMarcacao; label: string; icone: React.ReactNode }[] = 
 ];
 
 const STATUS_COLOR: Record<string, string> = {
-  verde:      'text-[#a6d63d]',
+  verde:      'text-primary',
   amarelo:    'text-amber-400',
   vermelho:   'text-red-400',
   incompleto: 'text-slate-500',
@@ -64,7 +64,7 @@ export default function DashboardColaborador() {
 
   useEffect(() => { buscarHoje(); }, [buscarHoje]);
 
-  const showToast = (msg: string, cor = '[#a6d63d]') => {
+  const showToast = (msg: string, cor = 'primary') => {
     setToast({ msg, cor });
     setTimeout(() => setToast(null), 3500);
   };
@@ -118,7 +118,8 @@ export default function DashboardColaborador() {
     <div className="min-h-screen bg-[#0a0a0a] text-white pb-8">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold bg-[#161616] border-[#a6d63d]/30 text-[#a6d63d] shadow-xl`}>
+        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold bg-[#161616] border-primary text-primary shadow-xl`}
+          style={{ borderColor: 'var(--color-primary-border)', color: 'var(--color-primary)' }}>
           {toast.msg}
         </div>
       )}
@@ -127,7 +128,8 @@ export default function DashboardColaborador() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="size-9 rounded-lg bg-[#a6d63d]/20 flex items-center justify-center font-black text-[#a6d63d] text-sm">
+            <div className="size-9 rounded-lg flex items-center justify-center font-black text-sm"
+              style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
               {usuario?.nome.slice(0, 2).toUpperCase()}
             </div>
             <div>
@@ -136,7 +138,7 @@ export default function DashboardColaborador() {
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={() => navigate('/trocar-senha')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-[#a6d63d] transition-colors">
+            <button onClick={() => navigate('/trocar-senha')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-primary transition-colors">
               <Settings size={18} />
             </button>
             <button onClick={logout} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-red-400 transition-colors">
@@ -151,8 +153,10 @@ export default function DashboardColaborador() {
         <div className="bg-[#161616] rounded-2xl p-8 border border-white/5 flex flex-col items-center text-center">
           <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.3em] mb-3 capitalize">{hoje}</p>
           <p className="text-6xl font-black tracking-tighter mb-5">{hora}</p>
-          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-[#a6d63d]/10 text-[#a6d63d] rounded-full">
-            <span className="size-1.5 rounded-full bg-[#a6d63d] animate-pulse" /> Servidor: São Paulo
+          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-full"
+            style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
+            <span className="size-1.5 rounded-full animate-pulse"
+              style={{ backgroundColor: 'var(--color-primary)' }} /> Servidor: São Paulo
           </div>
         </div>
 
@@ -170,11 +174,19 @@ export default function DashboardColaborador() {
                 disabled={marcado || !eProximo || !!loading}
                 className={`flex flex-col items-center gap-3 p-6 rounded-2xl transition-all active:scale-95 font-black text-[10px] uppercase tracking-widest
                   ${marcado
-                    ? 'bg-[#a6d63d]/10 border border-[#a6d63d]/20 text-[#a6d63d] cursor-default'
+                    ? 'border cursor-default'
                     : eProximo
-                      ? 'bg-[#a6d63d] text-black shadow-xl shadow-[#a6d63d]/20 hover:brightness-110'
+                      ? 'text-black shadow-xl hover:brightness-110 border-0'
                       : 'bg-white/5 text-slate-700 cursor-not-allowed hidden'
                   } ${!eProximo && !marcado ? 'opacity-30' : ''}`}
+                style={marcado ? {
+                  backgroundColor: 'var(--color-primary-bg)',
+                  borderColor: 'var(--color-primary-border)',
+                  color: 'var(--color-primary)',
+                } : eProximo ? {
+                  backgroundColor: 'var(--color-primary)',
+                  boxShadow: '0 10px 15px -3px color-mix(in srgb, var(--color-primary) 20%, transparent)',
+                } : {}}
               >
                 {isLoading_
                   ? <div className="w-7 h-7 border-2 border-current border-t-transparent rounded-full animate-spin" />
@@ -212,9 +224,10 @@ export default function DashboardColaborador() {
               </div>
             ))}
             {registro.totalTrabalhado && (
-              <div className="flex justify-between px-5 py-3 bg-[#a6d63d]/5 border-t border-[#a6d63d]/10 text-sm font-black">
-                <span className="text-[#a6d63d]">Total Trabalhado</span>
-                <span className="text-[#a6d63d]">{registro.totalTrabalhado}</span>
+              <div className="flex justify-between px-5 py-3 border-t text-sm font-black"
+                style={{ backgroundColor: 'var(--color-primary-bg)', borderColor: 'var(--color-primary-border)' }}>
+                <span style={{ color: 'var(--color-primary)' }}>Total Trabalhado</span>
+                <span style={{ color: 'var(--color-primary)' }}>{registro.totalTrabalhado}</span>
               </div>
             )}
           </div>
@@ -224,15 +237,16 @@ export default function DashboardColaborador() {
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-[#161616]/95 backdrop-blur border-t border-white/5 pb-6 pt-3 z-40">
         <div className="max-w-md mx-auto flex items-center justify-around px-8">
-          <button onClick={() => navigate('/dashboard')} className="flex flex-col items-center gap-1 text-[#a6d63d]">
+          <button onClick={() => navigate('/dashboard')} className="flex flex-col items-center gap-1"
+            style={{ color: 'var(--color-primary)' }}>
             <Fingerprint size={20} />
             <span className="text-[9px] font-black uppercase tracking-widest">Ponto</span>
           </button>
-          <button onClick={() => navigate('/espelho')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-[#a6d63d] transition-colors">
+          <button onClick={() => navigate('/espelho')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-primary transition-colors">
             <CalendarDays size={20} />
             <span className="text-[9px] font-black uppercase tracking-widest">Espelho</span>
           </button>
-          <button onClick={() => navigate('/trocar-senha')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-[#a6d63d] transition-colors">
+          <button onClick={() => navigate('/trocar-senha')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-primary transition-colors">
             <Settings size={20} />
             <span className="text-[9px] font-black uppercase tracking-widest">Conta</span>
           </button>

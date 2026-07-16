@@ -2,6 +2,12 @@
 
 @theme {
   --color-primary: var(--color-primary, #a6d63d);
+  --color-primary-rgb: var(--color-primary-rgb, 166, 214, 61);
+  --color-primary-bg: var(--color-primary-bg, rgba(166, 214, 61, 0.15));
+  --color-primary-hover: var(--color-primary-hover, rgba(166, 214, 61, 0.85));
+  --color-primary-ring: var(--color-primary-ring, rgba(166, 214, 61, 0.5));
+  --color-primary-text: var(--color-primary-text, #000000);
+  --color-primary-border: var(--color-primary-border, rgba(166, 214, 61, 0.3));
   --color-background-dark: #0a0a0a;
   --color-surface-dark: #161616;
 }
@@ -9,6 +15,11 @@
 :root {
   --color-primary: #a6d63d;
   --color-primary-rgb: 166, 214, 61;
+  --color-primary-bg: rgba(166, 214, 61, 0.15);
+  --color-primary-hover: rgba(166, 214, 61, 0.85);
+  --color-primary-ring: rgba(166, 214, 61, 0.5);
+  --color-primary-text: #000000;
+  --color-primary-border: rgba(166, 214, 61, 0.3);
 }
 
 * {
@@ -27,3 +38,8 @@ body {
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: var(--color-surface-dark); }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-primary) 25%, transparent); border-radius: 4px; }
+
+/* Tailwind v4 placeholder for CSS variable based accent */
+@utility accent-primary {
+  accent-color: var(--color-primary);
+}

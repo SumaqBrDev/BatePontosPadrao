@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { ArrowLeft, Save, Palette, Globe, Clock } from 'lucide-react';
+import { ArrowLeft, Save, Palette, Globe, Clock, Upload, Trash2 } from 'lucide-react';
 
 interface EmpresaConfig {
   id: string;
@@ -16,14 +16,18 @@ interface EmpresaConfig {
   fusoHorario: string;
 }
 
+const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+
 export default function EmpresaConfigPage() {
   const navigate = useNavigate();
-  const { usuario } = useAuth();
+  const { usuario, loadEmpresaBranding } = useAuth();
   const [config, setConfig] = useState<EmpresaConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [erro, setErro] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form fields
   const [nome, setNome] = useState('');
@@ -51,6 +55,48 @@ export default function EmpresaConfigPage() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const processFile = (file: File) => {
+    setErro('');
+
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setErro('Formato de imagem não suportado. Use JPEG, PNG, GIF, WebP ou SVG.');
+      return;
+    }
+
+    if (file.size > MAX_LOGO_SIZE_BYTES) {
+      setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo permitido: 2MB.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setLogoUrl(dataUrl);
+    };
+    reader.onerror = () => {
+      setErro('Erro ao ler o arquivo. Tente novamente.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+    // Reset input so the same file can be re-selected
+    e.target.value = '';
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (file) processFile(file);
+  };
+
+  const removerLogo = () => {
+    setLogoUrl('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const salvar = async () => {
     try {
       setErro('');
@@ -64,6 +110,7 @@ export default function EmpresaConfigPage() {
         tempoAlmocoMaximo: tempoAlmoco,
       });
       setSuccess(true);
+      await loadEmpresaBranding();
       setTimeout(() => setSuccess(false), 3000);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
@@ -85,7 +132,7 @@ export default function EmpresaConfigPage() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={() => navigate('/admin')} className="text-[#a6d63d] hover:scale-110 transition-transform">
+            <button onClick={() => navigate('/admin')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
             <h1 className="font-black text-base uppercase tracking-widest">Config. da Empresa</h1>
@@ -93,7 +140,8 @@ export default function EmpresaConfigPage() {
           <button
             onClick={salvar}
             disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 bg-[#a6d63d] text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 disabled:opacity-60"
+            className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 disabled:opacity-60"
+            style={{ backgroundColor: 'var(--color-primary)' }}
           >
             {saving ? (
               <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -107,13 +155,19 @@ export default function EmpresaConfigPage() {
       <main className="max-w-2xl mx-auto p-4 pt-6 space-y-6">
         {loading ? (
           <div className="flex justify-center py-16">
-            <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <>
             {/* Success/Error */}
             {success && (
-              <div className="p-3 bg-[#a6d63d]/10 border border-[#a6d63d]/20 rounded-xl text-[#a6d63d] text-xs font-bold">
+              <div className="p-3 rounded-xl text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--color-primary-bg)',
+                  borderColor: 'var(--color-primary-border)',
+                  color: 'var(--color-primary)',
+                  borderWidth: 1,
+                }}>
                 ✅ Configurações salvas com sucesso!
               </div>
             )}
@@ -126,13 +180,13 @@ export default function EmpresaConfigPage() {
             {/* Live Preview Card */}
             {config && (
               <div
-                className="rounded-2xl border border-white/10 p-6 transition-all"
+                className="rounded-2xl border p-6 transition-all"
                 style={{
-                  backgroundColor: corPrimaria + '15',
-                  borderColor: corPrimaria + '30',
+                  backgroundColor: 'var(--color-primary-bg)',
+                  borderColor: 'var(--color-primary-border)',
                 }}
               >
-                <p className="text-[9px] font-black uppercase tracking-widest mb-3" style={{ color: corPrimaria }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-3" style={{ color: 'var(--color-primary)' }}>
                   🎨 Pré-visualização
                 </p>
                 <div className="flex items-center gap-4">
@@ -146,7 +200,8 @@ export default function EmpresaConfigPage() {
                       }}
                     />
                   ) : (
-                    <div className="h-10 w-10 rounded-lg flex items-center justify-center text-black font-black text-xs" style={{ backgroundColor: corPrimaria }}>
+                    <div className="h-10 w-10 rounded-lg flex items-center justify-center text-black font-black text-xs"
+                      style={{ backgroundColor: 'var(--color-primary)' }}>
                       {nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </div>
                   )}
@@ -167,6 +222,7 @@ export default function EmpresaConfigPage() {
                 Marca & Aparência
               </div>
 
+              {/* Company Name */}
               <div>
                 <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
                   Nome da Empresa
@@ -175,22 +231,76 @@ export default function EmpresaConfigPage() {
                   value={nome}
                   onChange={e => setNome(e.target.value)}
                   placeholder="Nome da empresa"
-                  className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+                  className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
+                  onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+                  onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
                 />
               </div>
 
+              {/* Logo Upload + URL */}
               <div>
                 <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                  URL da Logo
+                  Logo da Empresa
                 </label>
-                <input
-                  value={logoUrl}
-                  onChange={e => setLogoUrl(e.target.value)}
-                  placeholder="https://exemplo.com/logo.png"
-                  className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
-                />
+
+                {/* File Upload / Dropzone */}
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full px-4 py-6 bg-[#0a0a0a] border-2 border-dashed border-white/10 rounded-xl text-sm text-slate-500 text-center cursor-pointer hover:border-primary transition-all mb-3"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  <Upload size={24} className="mx-auto mb-2 opacity-50" />
+                  <p className="font-bold text-xs">Clique ou arraste uma imagem para enviar</p>
+                  <p className="text-[9px] text-slate-700 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 2MB</p>
+                </div>
+
+                {/* URL Input */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-black text-slate-600 uppercase tracking-widest flex-shrink-0">OU URL:</span>
+                  <input
+                    value={logoUrl}
+                    onChange={e => setLogoUrl(e.target.value)}
+                    placeholder="https://exemplo.com/logo.png"
+                    className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
+                    onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+                    onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                  />
+                </div>
+
+                {/* Logo Preview + Remove */}
+                {logoUrl && (
+                  <div className="mt-3 flex items-center gap-3 p-3 rounded-xl bg-[#0a0a0a] border border-white/5">
+                    <img
+                      src={logoUrl}
+                      alt="Logo preview"
+                      className="h-10 w-auto max-w-[80px] rounded-lg object-contain bg-white/5"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.opacity = '0.3';
+                      }}
+                    />
+                    <span className="text-[10px] text-slate-500 flex-1 truncate">
+                      {logoUrl.startsWith('data:') ? '📎 Imagem carregada' : '🔗 ' + logoUrl}
+                    </span>
+                    <button
+                      onClick={removerLogo}
+                      className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                      title="Remover logo"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
               </div>
 
+              {/* Primary Color */}
               <div>
                 <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
                   Cor Primária
@@ -206,7 +316,9 @@ export default function EmpresaConfigPage() {
                     value={corPrimaria}
                     onChange={e => setCorPrimaria(e.target.value)}
                     placeholder="#a6d63d"
-                    className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all font-mono"
+                    className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono"
+                    onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+                    onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
                   />
                   <div
                     className="size-10 rounded-xl border border-white/10 flex-shrink-0"
@@ -235,7 +347,7 @@ export default function EmpresaConfigPage() {
                     step={30}
                     value={cargaHoraria}
                     onChange={e => setCargaHoraria(Number(e.target.value))}
-                    className="flex-1 accent-[#a6d63d]"
+                    className="flex-1 accent-primary"
                   />
                   <span className="text-sm font-black text-white min-w-[70px] text-right">
                     {formatMinutes(cargaHoraria)}
@@ -259,7 +371,7 @@ export default function EmpresaConfigPage() {
                     step={15}
                     value={tempoAlmoco}
                     onChange={e => setTempoAlmoco(Number(e.target.value))}
-                    className="flex-1 accent-[#a6d63d]"
+                    className="flex-1 accent-primary"
                   />
                   <span className="text-sm font-black text-white min-w-[70px] text-right">
                     {tempoAlmoco === 0 ? 'Sem pausa' : `${tempoAlmoco}min`}
@@ -281,7 +393,7 @@ export default function EmpresaConfigPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Slug</span>
-                  <span className="font-mono text-[#a6d63d]">{config?.slug}</span>
+                  <span className="font-mono text-primary">{config?.slug}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Fuso Horário</span>

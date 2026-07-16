@@ -79,7 +79,9 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
                     e.currentTarget.value = val;
                   }
                 } : {})}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
+                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
               />
               {errors[id as keyof NovoUsuarioForm] && (
                 <p className="mt-1 text-xs text-red-400">{errors[id as keyof NovoUsuarioForm]?.message}</p>
@@ -91,7 +93,9 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
             <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Perfil</label>
             <select
               {...register('tipo')}
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white focus:border-[#a6d63d]/50 outline-none transition-all"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none transition-all"
+              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
             >
               <option value="colaborador">Colaborador</option>
               <option value="administrador">Administrador</option>
@@ -101,7 +105,8 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-[#a6d63d] text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
+            className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
+            style={{ backgroundColor: 'var(--color-primary)' }}
           >
             {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><UserPlus size={16} /> Criar Usuário</>}
           </button>
@@ -163,7 +168,9 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
             <input
               {...register('nomeCompleto')}
               type="text"
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
+              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
             />
             {errors.nomeCompleto && <p className="mt-1 text-xs text-red-400">{errors.nomeCompleto.message}</p>}
           </div>
@@ -173,7 +180,9 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
             <input
               {...register('email')}
               type="email"
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none transition-all"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
+              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
             />
             {errors.email && <p className="mt-1 text-xs text-red-400">{errors.email.message}</p>}
           </div>
@@ -182,7 +191,9 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
             <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Perfil</label>
             <select
               {...register('tipo')}
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white focus:border-[#a6d63d]/50 outline-none transition-all"
+              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none transition-all"
+              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
             >
               <option value="colaborador">Colaborador</option>
               <option value="administrador">Administrador</option>
@@ -192,7 +203,8 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-[#a6d63d] text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
+            className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
+            style={{ backgroundColor: 'var(--color-primary)' }}
           >
             {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><UserPlus size={16} /> Salvar Alterações</>}
           </button>
@@ -234,9 +246,10 @@ function ModalResetSenha({ usuario, onClose }: { usuario: Usuario; onClose: () =
         <div className="p-6 space-y-4">
           {success ? (
             <div className="text-center space-y-3 py-4">
-              <p className="text-[#a6d63d] font-black text-sm">✅ Senha redefinida com sucesso!</p>
+              <p className="font-black text-sm" style={{ color: 'var(--color-primary)' }}>✅ Senha redefinida com sucesso!</p>
               <p className="text-slate-500 text-xs">{usuario.nomeCompleto} deverá trocar a senha no próximo acesso.</p>
-              <button onClick={onClose} className="w-full py-3 bg-[#a6d63d] text-black font-black rounded-xl text-sm hover:brightness-110">Fechar</button>
+              <button onClick={onClose} className="w-full py-3 text-black font-black rounded-xl text-sm hover:brightness-110"
+                style={{ backgroundColor: 'var(--color-primary)' }}>Fechar</button>
             </div>
           ) : (
             <>
@@ -247,12 +260,15 @@ function ModalResetSenha({ usuario, onClose }: { usuario: Usuario; onClose: () =
                 value={novaSenha}
                 onChange={e => setNovaSenha(e.target.value)}
                 placeholder="Nova senha (mín. 8 caracteres)"
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 focus:border-[#a6d63d]/50 outline-none"
+                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none"
+                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
               />
               <button
                 onClick={resetar}
                 disabled={loading}
-                className="w-full py-3.5 bg-[#a6d63d] text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 disabled:opacity-60 flex items-center justify-center gap-2"
+                className="w-full py-3.5 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 disabled:opacity-60 flex items-center justify-center gap-2"
+                style={{ backgroundColor: 'var(--color-primary)' }}
               >
                 {loading ? <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><KeyRound size={14} /> Redefinir</>}
               </button>
@@ -306,14 +322,15 @@ export default function GestaoUsuariosPage() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={() => navigate(-1)} className="text-[#a6d63d] hover:scale-110 transition-transform">
+            <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
             <h1 className="font-black text-base uppercase tracking-widest">Equipe</h1>
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#a6d63d] text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95"
+            className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95"
+            style={{ backgroundColor: 'var(--color-primary)' }}
           >
             <UserPlus size={14} /> Novo
           </button>
@@ -328,7 +345,9 @@ export default function GestaoUsuariosPage() {
             value={busca}
             onChange={e => setBusca(e.target.value)}
             placeholder="Buscar colaborador..."
-            className="w-full pl-11 pr-4 py-3.5 bg-[#161616] border border-white/5 rounded-xl text-sm focus:border-[#a6d63d]/30 outline-none transition-all"
+            className="w-full pl-11 pr-4 py-3.5 bg-[#161616] border border-white/5 rounded-xl text-sm outline-none transition-all"
+            onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
+            onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.05)'; }}
           />
         </div>
 
@@ -340,7 +359,7 @@ export default function GestaoUsuariosPage() {
         {/* List */}
         {loading ? (
           <div className="flex justify-center py-16">
-            <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <div className="space-y-3">
@@ -348,7 +367,10 @@ export default function GestaoUsuariosPage() {
               <div key={u.id} className={`bg-[#161616] rounded-2xl border p-4 transition-all ${u.ativo ? 'border-white/5' : 'border-white/5 opacity-60'}`}>
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <div className={`size-10 rounded-full flex items-center justify-center font-black text-sm ${u.ativo ? 'bg-[#a6d63d]/10 text-[#a6d63d]' : 'bg-slate-800 text-slate-500'}`}>
+                    <div className={`size-10 rounded-full flex items-center justify-center font-black text-sm ${
+                      u.ativo ? 'text-primary' : 'bg-slate-800 text-slate-500'
+                    }`}
+                      style={u.ativo ? { backgroundColor: 'var(--color-primary-bg)' } : {}}>
                       {u.nomeCompleto.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </div>
                     <div>
@@ -360,8 +382,13 @@ export default function GestaoUsuariosPage() {
                     <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
                       u.tipo === 'administrador'
                         ? 'bg-purple-500/10 border-purple-500/20 text-purple-400'
-                        : 'bg-[#a6d63d]/10 border-[#a6d63d]/20 text-[#a6d63d]'
-                    }`}>
+                        : 'text-primary border-primary'
+                    }`}
+                      style={u.tipo !== 'administrador' ? {
+                        backgroundColor: 'var(--color-primary-bg)',
+                        borderColor: 'var(--color-primary-border)',
+                        color: 'var(--color-primary)',
+                      } : {}}>
                       {u.tipo === 'administrador' ? 'Admin' : 'Colab'}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
@@ -378,13 +405,17 @@ export default function GestaoUsuariosPage() {
                 <div className="flex items-center gap-2 pt-3 border-t border-white/5">
                   <button
                     onClick={() => setResetTarget(u)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-[#a6d63d]/10 hover:text-[#a6d63d] border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)'; e.currentTarget.style.color = 'var(--color-primary)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = 'inherit'; }}
                   >
                     <KeyRound size={11} /> Senha
                   </button>
                   <button
                     onClick={() => setEditTarget(u)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-[#a6d63d]/10 hover:text-[#a6d63d] border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all"
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)'; e.currentTarget.style.color = 'var(--color-primary)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = 'inherit'; }}
                   >
                     <UserPlus size={11} /> Editar
                   </button>
@@ -393,8 +424,13 @@ export default function GestaoUsuariosPage() {
                     className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
                       u.ativo
                         ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                        : 'bg-[#a6d63d]/10 border-[#a6d63d]/20 text-[#a6d63d] hover:bg-[#a6d63d]/20'
+                        : ''
                     }`}
+                    style={!u.ativo ? {
+                      backgroundColor: 'var(--color-primary-bg)',
+                      borderColor: 'var(--color-primary-border)',
+                      color: 'var(--color-primary)',
+                    } : {}}
                   >
                     {u.ativo ? <><ToggleLeft size={11} /> Desativar</> : <><ToggleRight size={11} /> Ativar</>}
                   </button>

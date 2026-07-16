@@ -25,7 +25,7 @@ interface EditForm {
 }
 
 const STATUS_CONFIG = {
-  verde:      { dot: 'bg-[#a6d63d]',  label: 'OK' },
+  verde:      { dot: 'bg-primary',  label: 'OK' },
   amarelo:    { dot: 'bg-amber-400',  label: 'Parcial' },
   vermelho:   { dot: 'bg-red-500',    label: 'Irregular' },
   incompleto: { dot: 'bg-slate-600',  label: 'Pendente' },
@@ -252,8 +252,9 @@ export default function EspelhoPage() {
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold shadow-xl ${
-          toast.tipo === 'ok' ? 'bg-[#161616] border-[#a6d63d]/30 text-[#a6d63d]' : 'bg-[#161616] border-red-500/30 text-red-400'
-        }`}>
+          toast.tipo === 'ok' ? 'bg-[#161616] text-primary' : 'bg-[#161616] border-red-500/30 text-red-400'
+        }`}
+          style={toast.tipo === 'ok' ? { borderColor: 'var(--color-primary-border)', color: 'var(--color-primary)' } : {}}>
           {toast.msg}
         </div>
       )}
@@ -262,7 +263,7 @@ export default function EspelhoPage() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={() => navigate(-1)} className="text-[#a6d63d] hover:scale-110 transition-transform">
+            <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
             <h1 className="font-black text-base uppercase tracking-widest">Espelho de Ponto</h1>
@@ -279,7 +280,20 @@ export default function EspelhoPage() {
             <button
               onClick={exportarExcel}
               disabled={registros.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-[#a6d63d]/10 border border-[#a6d63d]/20 text-[#a6d63d] rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#a6d63d] hover:text-black transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{
+                backgroundColor: 'var(--color-primary-bg)',
+                borderColor: 'var(--color-primary-border)',
+                color: 'var(--color-primary)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--color-primary)';
+                e.currentTarget.style.color = 'var(--color-primary-text)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)';
+                e.currentTarget.style.color = 'var(--color-primary)';
+              }}
             >
               <Download size={14} /> Excel
             </button>
@@ -290,9 +304,10 @@ export default function EspelhoPage() {
       {/* Add Day Panel */}
       {showAddDia && (
         <div className="max-w-3xl mx-auto px-4 pt-4">
-          <div className="bg-[#161616] border border-[#a6d63d]/20 rounded-2xl p-5">
+          <div className="bg-[#161616] rounded-2xl p-5"
+            style={{ borderColor: 'var(--color-primary-border)', borderWidth: '1px' }}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-black uppercase tracking-widest text-[#a6d63d]">Adicionar Dia Faltante</h3>
+              <h3 className="text-sm font-black uppercase tracking-widest" style={{ color: 'var(--color-primary)' }}>Adicionar Dia Faltante</h3>
               <button onClick={() => setShowAddDia(false)} className="text-slate-500 hover:text-white transition-colors">
                 <X size={16} />
               </button>
@@ -305,9 +320,9 @@ export default function EspelhoPage() {
                 const dow = dt.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' });
                 return (
                   <button key={d} onClick={() => adicionarDia(d)} disabled={addDiaLoading}
-                    className="flex flex-col items-center p-3 bg-white/5 hover:bg-[#a6d63d]/10 hover:border-[#a6d63d]/30 border border-white/10 rounded-xl transition-all disabled:opacity-50 group">
-                    <span className="text-[9px] text-slate-500 font-black uppercase group-hover:text-[#a6d63d]/70">{dow}</span>
-                    <span className="text-sm font-black text-white group-hover:text-[#a6d63d]">{label}</span>
+                    className="flex flex-col items-center p-3 bg-white/5 border border-white/10 rounded-xl transition-all disabled:opacity-50 group hover:bg-primary hover:border-transparent">
+                    <span className="text-[9px] text-slate-500 font-black uppercase group-hover:text-primary-text">{dow}</span>
+                    <span className="text-sm font-black text-white group-hover:text-primary-text">{label}</span>
                   </button>
                 );
               })}
@@ -319,12 +334,12 @@ export default function EspelhoPage() {
       <main className="max-w-3xl mx-auto p-4 space-y-5 pt-6">
         {/* Month Navigator */}
         <div className="flex items-center justify-between bg-[#161616] rounded-2xl border border-white/5 px-6 py-4">
-          <button onClick={() => navMes(-1)} className="text-slate-500 hover:text-[#a6d63d] transition-colors p-1">
+          <button onClick={() => navMes(-1)} className="text-slate-500 hover:text-primary transition-colors p-1">
             <ChevronLeft size={20} />
           </button>
           <span className="font-black text-sm uppercase tracking-widest capitalize">{periodoLabel}</span>
           <button onClick={() => navMes(+1)} disabled={mes === mesAtual && ano === anoAtual}
-            className="text-slate-500 hover:text-[#a6d63d] transition-colors p-1 disabled:opacity-30">
+            className="text-slate-500 hover:text-primary transition-colors p-1 disabled:opacity-30">
             <ChevronRight size={20} />
           </button>
         </div>
@@ -332,7 +347,7 @@ export default function EspelhoPage() {
         {/* Summary Pills */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: 'Completos',   value: completos,   color: 'text-[#a6d63d] bg-[#a6d63d]/10 border-[#a6d63d]/20' },
+            { label: 'Completos',   value: completos,   color: 'text-primary bg-primary/10 border-primary' },
             { label: 'Parciais',    value: incompletos, color: 'text-amber-400 bg-amber-400/10 border-amber-400/20' },
             { label: 'Irregulares', value: problemas,   color: 'text-red-400 bg-red-500/10 border-red-500/20' },
           ].map(c => (
@@ -347,7 +362,7 @@ export default function EspelhoPage() {
         <div className="bg-[#161616] rounded-2xl border border-white/5 overflow-hidden">
           {loading ? (
             <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
           ) : registros.length === 0 ? (
             <div className="text-center py-16 text-slate-600">
@@ -362,11 +377,17 @@ export default function EspelhoPage() {
                 return (
                   <div key={r.id}>
                     {/* Row */}
-                    <div className={`px-4 py-3 flex items-center justify-between gap-4 ${isEditing ? 'bg-[#a6d63d]/5 border-l-2 border-[#a6d63d]' : 'hover:bg-white/5'} transition-colors`}>
+                    <div className={`px-4 py-3 flex items-center justify-between gap-4 transition-colors`}
+                      style={isEditing ? {
+                        backgroundColor: 'var(--color-primary-bg)',
+                        borderLeft: '2px solid var(--color-primary)',
+                      } : {}}
+                      onMouseEnter={(e) => { if (!isEditing) e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; }}
+                      onMouseLeave={(e) => { if (!isEditing) e.currentTarget.style.backgroundColor = 'transparent'; }}>
                       {/* Date + Status with colored bar */}
                       <div className="flex items-center gap-3 min-w-[130px]">
                         <div className={`w-1 self-stretch rounded-full min-h-[36px] flex-shrink-0 ${
-                          r.status === 'verde'    ? 'bg-[#a6d63d]' :
+                          r.status === 'verde'    ? 'bg-primary' :
                           r.status === 'amarelo'  ? 'bg-amber-400' :
                           r.status === 'vermelho' ? 'bg-red-500' :
                           'bg-slate-600'
@@ -375,12 +396,12 @@ export default function EspelhoPage() {
                           <p className="text-sm font-black text-white">{fmtData(r.dataRegistro)}</p>
                           <span className="inline-flex items-center gap-1 mt-0.5 text-[8px] font-black uppercase tracking-widest">
                             <span className={
-                              r.status === 'verde'    ? 'text-[#a6d63d]' :
+                              r.status === 'verde'    ? 'text-primary' :
                               r.status === 'amarelo'  ? 'text-amber-400' :
                               r.status === 'vermelho' ? 'text-red-400' :
                               'text-slate-500'
                             }>{cfg.label}</span>
-                            {r.editado && <span className="ml-1 text-[#a6d63d]/40">✎</span>}
+                            {r.editado && <span className="ml-1" style={{ color: 'var(--color-primary)' }}>✎</span>}
                           </span>
                         </div>
                       </div>
@@ -412,7 +433,13 @@ export default function EspelhoPage() {
                       ) : (
                         <button
                           onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
-                          className={`p-2 rounded-lg transition-all ${isEditing ? 'text-[#a6d63d] bg-[#a6d63d]/10' : 'text-slate-600 hover:text-[#a6d63d] hover:bg-white/5'}`}
+                          className="p-2 rounded-lg transition-all"
+                          style={isEditing ? {
+                            color: 'var(--color-primary)',
+                            backgroundColor: 'var(--color-primary-bg)',
+                          } : { color: 'rgb(71 85 105)' }}
+                          onMouseEnter={(e) => { if (!isEditing) { e.currentTarget.style.color = 'var(--color-primary)'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; }}}
+                          onMouseLeave={(e) => { if (!isEditing) { e.currentTarget.style.color = 'rgb(71 85 105)'; e.currentTarget.style.backgroundColor = 'transparent'; }}}
                           title={isEditing ? 'Cancelar edição' : 'Editar horários'}
                         >
                           {isEditing ? <X size={15} /> : <Pencil size={15} />}
@@ -422,8 +449,14 @@ export default function EspelhoPage() {
 
                     {/* Inline Edit Form */}
                     {isEditing && (
-                      <div className="px-4 pb-4 bg-[#a6d63d]/5 border-l-2 border-[#a6d63d]">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-[#a6d63d] pt-3 mb-3">Editar Horários — {fmtData(r.dataRegistro)}</p>
+                      <div style={{
+                        padding: '0 16px 16px',
+                        backgroundColor: 'var(--color-primary-bg)',
+                        borderLeft: '2px solid var(--color-primary)',
+                      }}>
+                        <p className="text-[9px] font-black uppercase tracking-widest pt-3 mb-3" style={{ color: 'var(--color-primary)' }}>
+                          Editar Horários — {fmtData(r.dataRegistro)}
+                        </p>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                           {fieldConfig.map(f => (
                             <div key={f.key}>
@@ -434,7 +467,9 @@ export default function EspelhoPage() {
                                 onChange={e => setEditForm(prev => ({ ...prev, [f.key]: maskTime(e.target.value) }))}
                                 placeholder="HH:MM"
                                 maxLength={5}
-                                className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm font-bold placeholder:text-slate-700 focus:border-[#a6d63d]/50 focus:ring-1 focus:ring-[#a6d63d]/20 outline-none transition-all text-center tracking-widest"
+                                className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm font-bold placeholder:text-slate-700 outline-none transition-all text-center tracking-widest"
+                                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; e.target.style.boxShadow = '0 0 0 1px var(--color-primary-ring)'; }}
+                                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; e.target.style.boxShadow = 'none'; }}
                               />
                             </div>
                           ))}
@@ -446,7 +481,9 @@ export default function EspelhoPage() {
                             value={editForm.justificativa}
                             onChange={e => setEditForm(prev => ({ ...prev, justificativa: e.target.value }))}
                             placeholder="Descreva o motivo da edição..."
-                            className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm placeholder:text-slate-700 focus:border-[#a6d63d]/50 focus:ring-1 focus:ring-[#a6d63d]/20 outline-none transition-all"
+                            className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm placeholder:text-slate-700 outline-none transition-all"
+                            onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; e.target.style.boxShadow = '0 0 0 1px var(--color-primary-ring)'; }}
+                            onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; e.target.style.boxShadow = 'none'; }}
                           />
                         </div>
                         <div className="flex gap-2 justify-end">
@@ -457,7 +494,8 @@ export default function EspelhoPage() {
                           <button
                             onClick={() => salvarEdicao(r.id)}
                             disabled={editLoading}
-                            className="flex items-center gap-2 px-5 py-2 bg-[#a6d63d] text-black font-black text-xs uppercase tracking-widest rounded-xl hover:brightness-110 transition-all disabled:opacity-60"
+                            className="flex items-center gap-2 px-5 py-2 text-black font-black text-xs uppercase tracking-widest rounded-xl hover:brightness-110 transition-all disabled:opacity-60"
+                            style={{ backgroundColor: 'var(--color-primary)' }}
                           >
                             {editLoading ? <div className="w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
                             Salvar

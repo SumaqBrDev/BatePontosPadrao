@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { applyPalette } from '../utils/palette';
 
 export interface UsuarioLogado {
   id: string;
@@ -35,31 +36,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [empresaBranding, setEmpresaBranding] = useState<EmpresaBranding | null>(null);
 
-  // Aplica branding CSS variables no :root
+  // Aplica full palette de cores via CSS custom properties
   const aplicarBranding = useCallback((branding: EmpresaBranding) => {
+    applyPalette(branding.corPrimaria);
     const root = document.documentElement;
-    root.style.setProperty('--color-primary', branding.corPrimaria);
-    root.style.setProperty('--color-primary-rgb', hexToRgb(branding.corPrimaria));
     if (branding.logoUrl) {
       root.style.setProperty('--logo-url', `url(${branding.logoUrl})`);
     }
   }, []);
 
-  const hexToRgb = (hex: string): string => {
-    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-    return result
-      ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}`
-      : '166, 214, 61';
-  };
-
   const loadEmpresaBranding = useCallback(async () => {
     try {
       const { data } = await api.get('/empresa/config');
+      const corPrimaria = data.dados.corPrimaria || '#a6d63d';
       const branding: EmpresaBranding = {
         nome: data.dados.nome,
         slug: data.dados.slug,
         logoUrl: data.dados.logoUrl,
-        corPrimaria: data.dados.corPrimaria || '#a6d63d',
+        corPrimaria,
       };
       setEmpresaBranding(branding);
       aplicarBranding(branding);

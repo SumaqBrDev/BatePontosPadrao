@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useAuth } from '../contexts/AuthContext';
 import type { EmpresaBranding } from '../contexts/AuthContext';
 import api from '../services/api';
+import { applyPalette } from '../utils/palette';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 const schema = z.object({
@@ -26,14 +27,15 @@ export default function LoginPage() {
   useEffect(() => {
     api.get('/empresa/config')
       .then(({ data }) => {
+        const corPrimaria = data.dados.corPrimaria || '#a6d63d';
         const b: EmpresaBranding = {
           nome: data.dados.nome,
           slug: data.dados.slug,
           logoUrl: data.dados.logoUrl,
-          corPrimaria: data.dados.corPrimaria || '#a6d63d',
+          corPrimaria,
         };
         setBranding(b);
-        document.documentElement.style.setProperty('--color-primary', b.corPrimaria);
+        applyPalette(b.corPrimaria);
       })
       .catch(() => {
         // Fallback

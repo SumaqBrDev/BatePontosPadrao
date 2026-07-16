@@ -78,7 +78,7 @@ export default function DashboardAdmin() {
               <h1 className="font-black text-lg tracking-tight">
                 {empresaInfo?.nome || 'AdminPortal'}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border text-[10px] hidden sm:inline"
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border"
                 style={{ backgroundColor: primaria + '20', color: primaria, borderColor: primaria + '40' }}>
                 Administrador
               </span>

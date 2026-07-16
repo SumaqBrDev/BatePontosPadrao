@@ -35,7 +35,7 @@ interface Dados {
 }
 
 const STATUS_CONFIG = {
-  verde:      { dot: 'bg-[#a6d63d]', cls: 'bg-[#a6d63d]/10 border-[#a6d63d]/20 text-[#a6d63d]', label: 'Completo' },
+  verde:      { dot: 'bg-primary', cls: 'bg-primary text-primary border-primary', label: 'Completo' },
   amarelo:    { dot: 'bg-amber-400', cls: 'bg-amber-400/10 border-amber-400/20 text-amber-400', label: 'Incompleto' },
   vermelho:   { dot: 'bg-red-500',   cls: 'bg-red-500/10 border-red-500/20 text-red-400',       label: 'Irregular' },
   incompleto: { dot: 'bg-slate-600', cls: 'bg-white/5 border-white/10 text-slate-500',           label: 'Pendente' },
@@ -149,8 +149,9 @@ export default function RelatorioDetalhadoPage() {
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold shadow-xl ${
-          toast.tipo === 'ok' ? 'bg-[#161616] border-[#a6d63d]/30 text-[#a6d63d]' : 'bg-[#161616] border-red-500/30 text-red-400'
-        }`}>
+          toast.tipo === 'ok' ? 'bg-[#161616] text-primary' : 'bg-[#161616] border-red-500/30 text-red-400'
+        }`}
+          style={toast.tipo === 'ok' ? { borderColor: 'var(--color-primary-border)', color: 'var(--color-primary)' } : {}}>
           {toast.msg}
         </div>
       )}
@@ -158,7 +159,7 @@ export default function RelatorioDetalhadoPage() {
       <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={() => navigate(-1)} className="text-[#a6d63d] hover:scale-110 transition-transform">
+            <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
             <div>
@@ -182,7 +183,21 @@ export default function RelatorioDetalhadoPage() {
             <button
               onClick={exportarExcel}
               disabled={!dados || dados.registros.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-[#a6d63d]/10 border border-[#a6d63d]/20 text-[#a6d63d] rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#a6d63d] hover:text-black transition-all disabled:opacity-40"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-40"
+              style={{
+                backgroundColor: 'var(--color-primary-bg)',
+                borderColor: 'var(--color-primary-border)',
+                color: 'var(--color-primary)',
+                borderWidth: 1,
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--color-primary)';
+                e.currentTarget.style.color = 'var(--color-primary-text)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)';
+                e.currentTarget.style.color = 'var(--color-primary)';
+              }}
             >
               <Download size={14} /> Excel
             </button>
@@ -194,13 +209,19 @@ export default function RelatorioDetalhadoPage() {
         {/* Employee Card */}
         {dados && (
           <div className="bg-[#161616] rounded-2xl border border-white/5 p-5 flex items-center gap-4">
-            <div className="size-14 rounded-full bg-[#a6d63d]/10 flex items-center justify-center font-black text-[#a6d63d] text-lg">
+            <div className="size-14 rounded-full flex items-center justify-center font-black text-lg"
+              style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
               {dados.usuario.nomeCompleto.split(' ').map(n => n[0]).slice(0, 2).join('')}
             </div>
             <div>
               <p className="font-black text-base">{dados.usuario.nomeCompleto}</p>
               <p className="text-xs text-slate-500">{dados.usuario.email}</p>
-              <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest bg-[#a6d63d]/10 border border-[#a6d63d]/20 text-[#a6d63d]">
+              <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border"
+                style={{
+                  backgroundColor: 'var(--color-primary-bg)',
+                  borderColor: 'var(--color-primary-border)',
+                  color: 'var(--color-primary)',
+                }}>
                 {dados.usuario.tipo}
               </span>
             </div>
@@ -209,11 +230,11 @@ export default function RelatorioDetalhadoPage() {
 
         {/* Month Nav */}
         <div className="flex items-center justify-between bg-[#161616] rounded-2xl border border-white/5 px-6 py-4">
-          <button onClick={() => navMes(-1)} className="text-slate-500 hover:text-[#a6d63d] transition-colors p-1">
+          <button onClick={() => navMes(-1)} className="text-slate-500 hover:text-primary transition-colors p-1">
             <ChevronLeft size={20} />
           </button>
           <span className="font-black text-sm uppercase tracking-widest capitalize">{periodoLabel}</span>
-          <button onClick={() => navMes(+1)} disabled={mes === mesAtual && ano === anoAtual} className="text-slate-500 hover:text-[#a6d63d] transition-colors p-1 disabled:opacity-30">
+          <button onClick={() => navMes(+1)} disabled={mes === mesAtual && ano === anoAtual} className="text-slate-500 hover:text-primary transition-colors p-1 disabled:opacity-30">
             <ChevronRight size={20} />
           </button>
         </div>
@@ -221,11 +242,16 @@ export default function RelatorioDetalhadoPage() {
         {/* Summary Pills */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: 'Completos',   value: completos,   c: 'text-[#a6d63d] bg-[#a6d63d]/10 border-[#a6d63d]/20' },
+            { label: 'Completos',   value: completos,   c: 'text-primary bg-primary border-primary' },
             { label: 'Parciais',    value: incompletos, c: 'text-amber-400 bg-amber-400/10 border-amber-400/20' },
             { label: 'Irregulares', value: problemas,   c: 'text-red-400 bg-red-500/10 border-red-500/20' },
           ].map(p => (
-            <div key={p.label} className={`flex flex-col items-center p-4 rounded-xl border ${p.c}`}>
+            <div key={p.label} className={`flex flex-col items-center p-4 rounded-xl border ${p.c}`}
+              style={p.label === 'Completos' ? {
+                backgroundColor: 'var(--color-primary-bg)',
+                borderColor: 'var(--color-primary-border)',
+                color: 'var(--color-primary)',
+              } : {}}>
               <span className="text-2xl font-black italic">{p.value}</span>
               <span className="text-[9px] font-black uppercase tracking-widest opacity-70 mt-1">{p.label}</span>
             </div>
@@ -236,7 +262,7 @@ export default function RelatorioDetalhadoPage() {
         <div className="bg-[#161616] rounded-2xl border border-white/5 overflow-hidden">
           {loading ? (
             <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-[#a6d63d] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
           ) : !dados || dados.registros.length === 0 ? (
             <div className="text-center py-16 text-slate-600 font-black">Nenhum registro em {periodoLabel}.</div>
@@ -267,7 +293,8 @@ export default function RelatorioDetalhadoPage() {
                         >
                           <td className="p-4 pl-6 text-sm font-bold capitalize">
                             {fmtData(r.dataRegistro)}
-                            {r.editado && <span className="ml-2 text-[8px] font-black text-[#a6d63d]/60 uppercase tracking-widest">editado</span>}
+                            {r.editado && <span className="ml-2 text-[8px] font-black uppercase tracking-widest"
+                              style={{ color: 'var(--color-primary)' }}>editado</span>}
                           </td>
                           <td className="p-3 text-center text-sm font-medium">{fmt(r.horaEntrada)}</td>
                           <td className="p-3 text-center text-sm font-medium">{fmt(r.saidaAlmoco)}</td>
@@ -275,16 +302,27 @@ export default function RelatorioDetalhadoPage() {
                           <td className="p-3 text-center text-sm font-medium">{fmt(r.horaSaida)}</td>
                           <td className="p-3 text-center text-sm font-black">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</td>
                           <td className="p-4 pr-6 text-center">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${cfg?.cls}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border`}
+                              style={r.status === 'verde' ? {
+                                backgroundColor: 'var(--color-primary-bg)',
+                                borderColor: 'var(--color-primary-border)',
+                                color: 'var(--color-primary)',
+                              } : {
+                                backgroundColor: cfg?.cls?.split(' ')[0] || 'rgba(255,255,255,0.05)',
+                                borderColor: cfg?.cls?.split(' ')[1] || 'rgba(255,255,255,0.1)',
+                                color: cfg?.cls?.split(' ')[2] || 'rgb(100 116 139)',
+                              }}>
                               <span className={`size-1.5 rounded-full ${cfg?.dot}`} />
                               {cfg?.label}
                             </span>
                           </td>
                         </tr>
                         {expandedRow === r.id && hasHistorico && (
-                          <tr key={`${r.id}-hist`} className="bg-[#a6d63d]/5">
+                          <tr key={`${r.id}-hist`}
+                            style={{ backgroundColor: 'var(--color-primary-bg)' }}>
                             <td colSpan={7} className="px-6 py-3">
-                              <p className="text-[9px] font-black uppercase tracking-widest text-[#a6d63d] mb-2">Histórico de Edições</p>
+                              <p className="text-[9px] font-black uppercase tracking-widest mb-2"
+                                style={{ color: 'var(--color-primary)' }}>Histórico de Edições</p>
                               {r.historicos!.map((h, i) => (
                                 <div key={i} className="text-xs text-slate-400 mb-1">
                                   <span className="text-slate-500 mr-2">{new Date(h.dataEdicao).toLocaleString('pt-BR')}</span>

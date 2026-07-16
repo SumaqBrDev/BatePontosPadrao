@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const atualizarConfigSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').optional(),
-  logoUrl: z.string().url('URL inválida.').optional().nullable(),
+  logoUrl: z.string().max(5000000, 'Logo muito grande (máx 5MB).').optional().nullable(),
   corPrimaria: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #RRGGBB.').optional().nullable(),
   cargaHorariaDiaria: z.number().int().min(1, 'Carga horária deve ser positiva.').optional(),
   tempoAlmocoMaximo: z.number().int().min(0, 'Tempo de almoço não pode ser negativo.').optional(),
