@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette } from 'lucide-react';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette, BookOpen, GraduationCap, Briefcase } from 'lucide-react';
 
 interface ResumoItem {
   id: string;
@@ -159,6 +159,60 @@ export default function DashboardAdmin() {
               </div>
             </div>
             <ChevronRight size={20} className="text-slate-500" />
+          </div>
+        </div>
+
+        {/* Gestão Pedagógica */}
+        <div>
+          <h3 className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-4 px-1">
+            Gestão Pedagógica
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div
+              onClick={() => navigate('/admin/cursos')}
+              className="p-5 bg-[#161616] rounded-2xl border border-white/5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-all active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl" style={{ backgroundColor: primaria + '20' }}>
+                  <BookOpen size={22} style={{ color: primaria }} />
+                </div>
+                <div>
+                  <p className="font-black uppercase tracking-tight text-sm text-white">Cursos</p>
+                  <p className="text-[10px] font-bold text-slate-500">Cadastro e aulas</p>
+                </div>
+              </div>
+              <ChevronRight size={20} className="text-slate-500" />
+            </div>
+            <div
+              onClick={() => navigate('/admin/turmas')}
+              className="p-5 bg-[#161616] rounded-2xl border border-white/5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-all active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl" style={{ backgroundColor: primaria + '20' }}>
+                  <GraduationCap size={22} style={{ color: primaria }} />
+                </div>
+                <div>
+                  <p className="font-black uppercase tracking-tight text-sm text-white">Turmas</p>
+                  <p className="text-[10px] font-bold text-slate-500">Agrupamento de alunos</p>
+                </div>
+              </div>
+              <ChevronRight size={20} className="text-slate-500" />
+            </div>
+            <div
+              onClick={() => navigate('/admin/cargos')}
+              className="p-5 bg-[#161616] rounded-2xl border border-white/5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-all active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl" style={{ backgroundColor: primaria + '20' }}>
+                  <Briefcase size={22} style={{ color: primaria }} />
+                </div>
+                <div>
+                  <p className="font-black uppercase tracking-tight text-sm text-white">Cargos</p>
+                  <p className="text-[10px] font-bold text-slate-500">Funções da equipe</p>
+                </div>
+              </div>
+              <ChevronRight size={20} className="text-slate-500" />
+            </div>
           </div>
         </div>
 

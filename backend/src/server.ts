@@ -84,11 +84,20 @@ app.use('/api', limiter);
 app.use('/api/auth/login', loginLimiter);
 
 // ── Routes ─────────────────────────────────────────────────────────────
+console.log('Mounting routes...');
+console.log('authRoutes:', typeof authRoutes);
+console.log('pontoRoutes:', typeof pontoRoutes);
+console.log('adminRoutes:', typeof adminRoutes);
+console.log('empresaRoutes:', typeof empresaRoutes);
+console.log('superAdminRoutes:', typeof superAdminRoutes);
+
 app.use('/api/auth',    authRoutes);
 app.use('/api/ponto',   pontoRoutes);
 app.use('/api/admin',   adminRoutes);
 app.use('/api', empresaRoutes);
 app.use('/api/super', superAdminRoutes);
+
+console.log('Routes mounted successfully');
 
 // ── Health Check ───────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {

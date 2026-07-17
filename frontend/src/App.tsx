@@ -13,10 +13,14 @@ import GestaoUsuariosPage   from './pages/GestaoUsuariosPage';
 import RelatorioDetalhadoPage from './pages/RelatorioDetalhadoPage';
 import EmpresaConfigPage from './pages/EmpresaConfigPage';
 
-// Lazy loaded Super Admin pages
+// Lazy loaded pages
 const SuperAdminDashboard = lazy(() => import('./pages/SuperAdminDashboard'));
 const SuperAdminEmpresaForm = lazy(() => import('./pages/SuperAdminEmpresaForm'));
 const SuperAdminEmpresaDetail = lazy(() => import('./pages/SuperAdminEmpresaDetail'));
+const CursosPage = lazy(() => import('./pages/CursosPage'));
+const TurmasPage = lazy(() => import('./pages/TurmasPage'));
+const AulasPage = lazy(() => import('./pages/AulasPage'));
+const CargosPage = lazy(() => import('./pages/CargosPage'));
 
 function Spinner() {
   return (
@@ -41,12 +45,16 @@ export default function App() {
             <Route path="/trocar-senha" element={<TrocaSenhaPage />} />
           </Route>
 
-          {/* Rotas exclusivas do Administrador (inclui super_admin) */}
-          <Route element={<ProtectedRoute allowedRoles={['administrador', 'super_admin']} />}>
+          {/* Rotas exclusivas do Administrador */}
+          <Route element={<ProtectedRoute allowedRoles={['administrador']} />}>
             <Route path="/admin"              element={<DashboardAdmin />} />
             <Route path="/admin/usuarios"     element={<GestaoUsuariosPage />} />
             <Route path="/admin/relatorio"    element={<RelatorioDetalhadoPage />} />
             <Route path="/admin/empresa/config" element={<EmpresaConfigPage />} />
+            <Route path="/admin/cursos"       element={<Suspense fallback={<Spinner />}><CursosPage /></Suspense>} />
+            <Route path="/admin/cursos/:id"   element={<Suspense fallback={<Spinner />}><AulasPage /></Suspense>} />
+            <Route path="/admin/turmas"       element={<Suspense fallback={<Spinner />}><TurmasPage /></Suspense>} />
+            <Route path="/admin/cargos"       element={<Suspense fallback={<Spinner />}><CargosPage /></Suspense>} />
           </Route>
 
           {/* Rotas do Super Admin */}

@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // Atualiza estado baseado no tipo atual
       setAuthState(prev => {
-        if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR') {
+        if (prev.status === 'AUTH_ADMIN') {
           return { ...prev, empresaBranding: branding };
         }
         return prev;
@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         corPrimaria: '#a6d63d',
       };
       setAuthState(prev => {
-        if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR') {
+        if (prev.status === 'AUTH_ADMIN') {
           return { ...prev, empresaBranding: fallback };
         }
         return prev;
@@ -141,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loadEmpresaBranding();
       } else {
         setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
-        loadEmpresaBranding();
+        // Colaborador não precisa de branding — endpoint /admin/empresa exige admin
       }
     }
   }, [authState, loadEmpresaBranding, resetarBranding]);
@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loadEmpresaBranding();
     } else {
       setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
-      loadEmpresaBranding();
+      // Colaborador não precisa de branding — endpoint /admin/empresa exige admin
     }
   }, [loadEmpresaBranding, resetarBranding]);
 
