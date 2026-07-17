@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { ArrowLeft, Plus, BookOpen, ChevronRight, Pencil, Trash2, X, Save, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Plus, BookOpen, ChevronRight, Pencil, X, Save } from 'lucide-react';
 
 interface Curso {
   id: number;
