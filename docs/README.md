@@ -1,136 +1,51 @@
-# Bate Pontos Padrão - Documentação do Projeto
+# Documentação Técnica - Bate Pontos Padrão
 
-Sistema completo de registro e gestão de ponto eletrônico (Full Stack) para a Jumper Escola.
-
----
-
-## 📋 Visão Geral
-
-| Item | Descrição |
-|------|-----------|
-| **Nome do Projeto** | Bate Pontos Padrão (Bate Pontos Jumper) |
-| **Tipo** | Aplicação Web Full Stack |
-| **Stack** | React + TypeScript + Vite (Frontend) / Node.js + Express + TypeScript (Backend) |
-| **Banco de Dados** | PostgreSQL + Prisma ORM |
-| **Autenticação** | JWT (Access + Refresh Tokens) |
-| **Deploy** | Netlify (Frontend) + Servidor Ubuntu/PM2 (Backend) |
+Índice central da documentação técnica do projeto.
 
 ---
 
-## 🏗️ Arquitetura
+## 📚 Documentos Disponíveis
 
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│    Frontend     │────▶│     Backend     │────▶│   PostgreSQL    │
-│  (React + Vite) │     │  (Node/Express) │     │   (Prisma ORM)  │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
-        │                       │                       │
-        ▼                       ▼                       ▼
-   Netlify/Static          Ubuntu Server            PostgreSQL
-   Hosting                 + PM2 + Nginx            Database
-```
+| Documento | Status | Descrição |
+|---|---|---|
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | ✅ Completo | Arquitetura detalhada: padrões, fluxos, decisões (ADRs), controllers, routes, pages, middlewares, utils |
+| [`DATABASE.md`](DATABASE.md) | 📋 Planejado | Schema Prisma completo: modelos, enums, índices, relações, RLS, migrações |
+| [`API.md`](API.md) | 📋 Planejado | Endpoints REST: auth, ponto, admin, superadmin, empresa, pedagogico — payloads, códigos de erro, exemplos |
+| [`FRONTEND.md`](FRONTEND.md) | 📋 Planejado | Componentes, rotas, contextos (AuthContext state machine), hooks, serviços (api.ts), palette dinâmica, lazy loading |
+| [`DEPLOY.md`](DEPLOY.md) | 📋 Planejado | Guia produção: Ubuntu + Nginx + PM2 + SSL (Certbot) + Netlify, variáveis de ambiente, troubleshooting |
+| [`DEVELOPMENT.md`](DEVELOPMENT.md) | 📋 Planejado | Padrões de código, git flow (conventional commits), scripts, debugging, TypeScript strict, ESLint |
 
 ---
 
-## 📁 Estrutura do Projeto
+## 🗂️ Documentos Legados (Root)
 
-```
-BatePontosPadrao/
-├── backend/                    # API Node.js + Express
-│   ├── src/
-│   │   ├── controllers/        # Lógica de negócio
-│   │   ├── middlewares/        # Auth, error handling
-│   │   ├── routes/             # Endpoints da API
-│   │   └── utils/              # Prisma, errors helpers
-│   ├── prisma/
-│   │   ├── schema.prisma       # Schema do banco
-│   │   └── migrations/         # Histórico de migrações
-│   └── package.json
-├── frontend/                   # SPA React + Vite
-│   ├── src/
-│   │   ├── components/         # Componentes reutilizáveis
-│   │   ├── contexts/           # AuthContext, etc.
-│   │   ├── pages/              # Telas (Login, Dashboard, etc.)
-│   │   └── services/           # API client (Axios)
-│   └── package.json
-└── docs/                       # Esta documentação
-```
+| Arquivo | Status | Notas |
+|---|---|---|
+| `../ARCHITECTURE.md` | 🔄 Referência | Aponta para `docs/ARCHITECTURE.md` |
+| `../DEPLOYMENT_UBUNTU.md` | 📦 Legado | Será migrado para `docs/DEPLOY.md` |
+| `../DEPLOYMENT_GCP.md` | 📦 Legado | Será migrado para `docs/DEPLOY.md` |
 
 ---
 
-## 🚀 Como Executar Localmente
+## 🔗 Links Rápidos
 
-### Pré-requisitos
-- Node.js 20+
-- PostgreSQL 15+
-- npm ou yarn
-
-### Backend
-```bash
-cd backend
-cp .env.example .env          # Configure DATABASE_URL
-npm install
-npx prisma generate
-npx prisma db push
-npm run db:seed   # Opcional: seed de dados
-npm run dev
-```
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
+- **Repositório:** https://github.com/SumaqBrDev/BatePontosPadrao
+- **Frontend (Netlify):** Configurar após deploy
+- **Backend API:** Configurar após deploy
+- **Health Check:** `GET /api/health` (retorna `{ status: 'ok', timestamp, env }`)
+- **Prisma Studio (local):** `cd backend && npx prisma studio`
 
 ---
 
-## 📚 Documentação Disponível
+## 📋 Próximos Passos (Roadmap Docs)
 
-| Documento | Descrição |
-|-----------|-----------|
-| [Arquitetura](ARCHITECTURE.md) | Detalhes técnicos da arquitetura |
-| [Banco de Dados](DATABASE.md) | Schema Prisma, modelos, relacionamentos |
-| [API Backend](API.md) | Endpoints, autenticação, validações |
-| [Frontend](FRONTEND.md) | Componentes, rotas, estado, serviços |
-| [Deploy](DEPLOY.md) | Deploy em produção (Netlify + Ubuntu/PM2) |
-| [Desenvolvimento](DEVELOPMENT.md) | Padrões de código, scripts, debugging |
+1. **DATABASE.md** — Extrair do `prisma/schema.prisma` com diagramas mermaid
+2. **API.md** — Documentar 5 route files + 7 controllers com exemplos curl
+3. **FRONTEND.md** — Mapear 15 pages, AuthContext state machine, palette.ts, ProtectedRoute
+4. **DEPLOY.md** — Consolidar DEPLOYMENT_UBUNTU.md + DEPLOYMENT_GCP.md + Netlify config
+5. **DEVELOPMENT.md** — Padrões, commit conventions, scripts, debugging tips
 
 ---
 
-## 👥 Papéis de Usuário
-
-| Tipo | Permissões |
-|------|------------|
-| `super_admin` | Acesso total, multi-empresa |
-| `administrador` | Gestão da empresa, usuários, relatórios |
-| `colaborador` | Registro de ponto, espelho próprio |
-
----
-
-## 🔐 Funcionalidades Principais
-
-- **Autenticação JWT** com refresh token rotation
-- **Registro de ponto** com sequência: Entrada → Almoço → Retorno → Saída
-- **Validação de jornada** configurável por empresa
-- **Espelho de ponto** para colaborador e admin
-- **Relatórios detalhados** e exportação Excel
-- **Gestão de usuários** (CRUD, cargos, status)
-- **Auditoria** de edições manuais de ponto
-- **Multi-empresa** (isolamento por `empresaId`)
-- **Tema claro/escuro** + responsivo (Tailwind CSS)
-
----
-
-## 🔗 Links Úteis
-
-- **Frontend (Netlify):** [Configurar após deploy]
-- **Backend API:** [Configurar após deploy]
-- **Documentação API (Swagger):** `/api/docs` (se configurado)
-- **Prisma Studio:** `npx prisma studio` (local)
-
----
-
-## 📄 Licença
-
-Projeto privado - Jumper Escola / StratAi Consulting
+> **Nota:** Esta documentação vive no repositório e é versionada junto com o código.  
+> Para stakeholders não técnicos, consulte o [`README.md`](../README.md) na raiz.
