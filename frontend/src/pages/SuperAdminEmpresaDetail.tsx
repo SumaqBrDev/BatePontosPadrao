@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { ArrowLeft, Save, UserPlus, X, ToggleLeft, ToggleRight, Trash2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Save, UserPlus, X, ToggleLeft, ToggleRight, Trash2, AlertTriangle, RotateCcw, Skull } from 'lucide-react';
 
 interface AdminItem {
   id: string;
@@ -186,6 +186,10 @@ export default function SuperAdminEmpresaDetail() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  // Hard delete confirmation
+  const [showHardDeleteConfirm, setShowHardDeleteConfirm] = useState(false);
+  const [hardDeleteLoading, setHardDeleteLoading] = useState(false);
+
   const carregar = useCallback(async () => {
     if (!id) return;
     try {
@@ -264,6 +268,34 @@ export default function SuperAdminEmpresaDetail() {
     }
   };
 
+  const reativarEmpresa = async () => {
+    if (!id) return;
+    try {
+      setErro('');
+      await api.patch(`/super/empresas/${id}`, { ativo: true });
+      carregar();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao reativar empresa.');
+    }
+  };
+
+  const excluirEmpresa = async () => {
+    if (!id) return;
+    try {
+      setErro('');
+      setHardDeleteLoading(true);
+      await api.delete(`/super/empresas/${id}/permanente`);
+      navigate('/super');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao excluir empresa.');
+      setShowHardDeleteConfirm(false);
+    } finally {
+      setHardDeleteLoading(false);
+    }
+  };
+
   const cor = empresa?.corPrimaria || 'var(--color-primary)';
 
   if (loading) {
@@ -332,6 +364,41 @@ export default function SuperAdminEmpresaDetail() {
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <><Trash2 size={14} /> Desativar</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Hard Delete Confirmation */}
+      {showHardDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm bg-[#161616] rounded-2xl border border-red-500/20 shadow-2xl p-6 text-center space-y-4">
+            <Skull size={40} className="mx-auto text-red-400" />
+            <h2 className="font-black text-lg uppercase tracking-widest text-red-400">Excluir Permanentemente?</h2>
+            <p className="text-sm text-slate-400">
+              <strong className="text-red-400">Esta ação é irreversível.</strong>
+              Todos os dados de <strong className="text-white">{empresa.nome}</strong> serão
+              excluídos permanentemente: colaboradores, registros de ponto, cursos, turmas,
+              aulas, configurações. Não será possível recuperar.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowHardDeleteConfirm(false)}
+                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={excluirEmpresa}
+                disabled={hardDeleteLoading}
+                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-red-500 text-white hover:brightness-110 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {hardDeleteLoading ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <><Skull size={14} /> Excluir Tudo</>
                 )}
               </button>
             </div>
@@ -566,15 +633,32 @@ export default function SuperAdminEmpresaDetail() {
             <AlertTriangle size={16} /> Zona de Perigo
           </h2>
           <p className="text-xs text-slate-500">
-            Desativar a empresa removerá o acesso de todos os colaboradores. Esta ação não pode ser desfeita.
+            Gerencie o ciclo de vida da empresa: desative para bloquear acesso ou exclua
+            permanentemente todos os dados.
           </p>
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            disabled={!empresa.ativo}
-            className="flex items-center gap-2 px-5 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/20 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <Trash2 size={14} /> Desativar Empresa
-          </button>
+          <div className="flex flex-wrap gap-3">
+            {empresa.ativo ? (
+              <button
+                onClick={() => setShowDeleteConfirm(true)}
+                className="flex items-center gap-2 px-5 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/20 transition-all"
+              >
+                <Trash2 size={14} /> Desativar Empresa
+              </button>
+            ) : (
+              <button
+                onClick={reativarEmpresa}
+                className="flex items-center gap-2 px-5 py-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-emerald-400 hover:bg-emerald-500/20 transition-all"
+              >
+                <RotateCcw size={14} /> Reativar Empresa
+              </button>
+            )}
+            <button
+              onClick={() => setShowHardDeleteConfirm(true)}
+              className="flex items-center gap-2 px-5 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/20 transition-all"
+            >
+              <Skull size={14} /> Excluir Permanentemente
+            </button>
+          </div>
         </div>
       </main>
     </div>

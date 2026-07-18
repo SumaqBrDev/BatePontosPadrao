@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { Building2, Plus, Users2, Hash, ChevronRight, ShieldCheck } from 'lucide-react';
+import { Building2, Plus, Users2, Hash, ChevronRight, ShieldCheck, LogOut } from 'lucide-react';
 
 interface EmpresaResumo {
   id: string;
@@ -17,7 +17,7 @@ interface EmpresaResumo {
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
-  const { usuario } = useAuth();
+  const { usuario, logout } = useAuth();
   const [empresas, setEmpresas] = useState<EmpresaResumo[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -50,13 +50,22 @@ export default function SuperAdminDashboard() {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => navigate('/super/empresas/nova')}
-            className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
-            <Plus size={14} /> Nova Empresa
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate('/super/empresas/nova')}
+              className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95"
+              style={{ backgroundColor: 'var(--color-primary)' }}
+            >
+              <Plus size={14} /> Nova Empresa
+            </button>
+            <button
+              onClick={logout}
+              className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-red-400 transition-colors"
+              title="Encerrar sessão"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
       </header>
 

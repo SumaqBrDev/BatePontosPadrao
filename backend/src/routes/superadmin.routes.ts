@@ -5,6 +5,7 @@ import {
   obterEmpresa,
   atualizarEmpresa,
   desativarEmpresa,
+  excluirEmpresa,
   listarAdmins,
   criarAdmin,
   atualizarAdmin,
@@ -23,6 +24,7 @@ router.post('/empresas', criarEmpresa);
 router.get('/empresas/:id', obterEmpresa);
 router.patch('/empresas/:id', atualizarEmpresa);
 router.delete('/empresas/:id', desativarEmpresa);
+router.delete('/empresas/:id/permanente', excluirEmpresa);
 
 // Admins por empresa
 router.get('/empresas/:id/admins', listarAdmins);

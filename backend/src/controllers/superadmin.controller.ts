@@ -243,6 +243,43 @@ export async function desativarEmpresa(req: Request, res: Response) {
   return res.json({ sucesso: true, mensagem: 'Empresa desativada com sucesso.' });
 }
 
+// DELETE /api/super/empresas/:id/permanente (hard delete — cascade)
+export async function excluirEmpresa(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const empresa = await prisma.empresa.findUnique({ where: { id } });
+  if (!empresa) throw new NotFoundError('Empresa');
+
+  // Remove em cascata: Sessões → Histórico → Registros → FK intermediárias → Usuários → Config → Empresa
+  // As cascatas do schema Prisma cuidam da maioria, limpamos sessões manualmente
+  const usuarios = await prisma.usuario.findMany({
+    where: { empresaId: id },
+    select: { id: true },
+  });
+  const userIds = usuarios.map((u) => u.id);
+
+  if (userIds.length > 0) {
+    await prisma.sessao.deleteMany({ where: { usuarioId: { in: userIds } } });
+    await prisma.historicoEdicao.deleteMany({ where: { ponto: { usuarioId: { in: userIds } } } });
+    await prisma.registroPonto.deleteMany({ where: { usuarioId: { in: userIds } } });
+  }
+
+  // Remove a empresa (cascade: usuarios, config, cursos, turmas, aulas, cargos, etc.)
+  await prisma.turmaAula.deleteMany({ where: { empresaId: id } });
+  await prisma.funcionarioCargo.deleteMany({ where: { empresaId: id } });
+  await prisma.professorCurso.deleteMany({ where: { empresaId: id } });
+  await prisma.turma.deleteMany({ where: { empresaId: id } });
+  await prisma.aula.deleteMany({ where: { empresaId: id } });
+  await prisma.curso.deleteMany({ where: { empresaId: id } });
+  await prisma.cargo.deleteMany({ where: { empresaId: id } });
+  await prisma.configuracaoEmpresa.deleteMany({ where: { empresaId: id } });
+  await prisma.usuario.deleteMany({ where: { empresaId: id } });
+
+  await prisma.empresa.delete({ where: { id } });
+
+  return res.json({ sucesso: true, mensagem: 'Empresa excluída permanentemente.' });
+}
+
 // GET /api/super/empresas/:id/admins
 export async function listarAdmins(req: Request, res: Response) {
   const { id } = req.params;
