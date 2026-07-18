@@ -192,8 +192,19 @@ export default function SuperAdminEmpresaDetail() {
       setErro('');
       setLoading(true);
       const { data } = await api.get(`/super/empresas/${id}`);
-      const emp = data.dados.empresa as EmpresaFull;
-      const adm = data.dados.admins as AdminItem[];
+      const d = data.dados;
+      const emp: EmpresaFull = {
+        id: d.id,
+        nome: d.nome,
+        slug: d.slug,
+        ativo: d.ativo,
+        logoUrl: d.logoUrl,
+        corPrimaria: d.corPrimaria,
+        cargaHorariaDiaria: d.configuracoes?.cargaHorariaDiaria ?? 480,
+        tempoAlmocoMaximo: d.configuracoes?.tempoAlmocoMaximo ?? 60,
+        fusoHorario: d.configuracoes?.fusoHorario ?? 'America/Sao_Paulo',
+      };
+      const adm = d.admins as AdminItem[];
       setEmpresa(emp);
       setAdmins(adm);
       setEditNome(emp.nome);
