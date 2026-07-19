@@ -14,6 +14,10 @@ export interface UsuarioLogado {
   trialEndsAt?: string | null;
   daysRemaining?: number | null;
   currentPeriodEnd?: string | null;
+  currentPeriodStart?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  canceledAt?: string | null;
+  periodEnd?: string | null;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string | null;
 }
@@ -82,9 +86,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data } = await api.get('/stripe/status');
       if (data.sucesso && data.dados) {
+        // Update the usuario object with subscription data
         setAuthState(prev => {
-          if ('subscriptionStatus' in prev) {
-            return { ...prev, subscriptionStatus: data.dados };
+          if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR' || prev.status === 'AUTH_SUPER_ADMIN') {
+            return {
+              ...prev,
+              usuario: {
+                ...prev.usuario,
+                subscriptionStatus: data.dados.status,
+                trialEndsAt: data.dados.trialEndsAt,
+                daysRemaining: data.dados.daysRemaining,
+                currentPeriodEnd: data.dados.currentPeriodEnd,
+                stripeCustomerId: data.dados.stripeCustomerId,
+                stripeSubscriptionId: data.dados.stripeSubscriptionId,
+              },
+            };
           }
           return prev;
         });

@@ -2,22 +2,18 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Building2, 
-  Mail, 
   Calendar, 
   CreditCard, 
   AlertCircle, 
   CheckCircle, 
-  Loader2, 
   ChevronLeft, 
   ChevronRight, 
   Download, 
   Filter, 
   X,
-  ExternalLink,
   Clock,
   DollarSign,
   TrendingDown,
-  Users,
   Eye
 } from 'lucide-react';
 import api from '../services/api';
@@ -95,7 +91,6 @@ export default function FinancialDashboardPage() {
   const [empresas, setEmpresas] = useState<EmpresaFinanceira[]>([]);
   const [metrics, setMetrics] = useState<FinancialMetrics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingMetrics, setLoadingMetrics] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -139,19 +134,6 @@ export default function FinancialDashboardPage() {
     }
   }, [page, pageSize, filters, sortConfig]);
 
-  const loadMetrics = useCallback(async () => {
-    try {
-      const { data } = await api.get('/super/empresas/financiero/metrics');
-      if (data.sucesso && data.dados) {
-        setMetrics(data.dados);
-      }
-    } catch {
-      // Silencioso
-    } finally {
-      setLoadingMetrics(false);
-    }
-  }, []);
-
   const loadTimeline = useCallback(async (empresaId: string) => {
     setTimelineLoading(true);
     try {
@@ -163,6 +145,17 @@ export default function FinancialDashboardPage() {
       setTimeline([]);
     } finally {
       setTimelineLoading(false);
+    }
+  }, []);
+
+  const loadMetrics = useCallback(async () => {
+    try {
+      const { data } = await api.get('/super/empresas/financiero/metrics');
+      if (data.sucesso && data.dados) {
+        setMetrics(data.dados);
+      }
+    } catch {
+      // Silencioso
     }
   }, []);
 

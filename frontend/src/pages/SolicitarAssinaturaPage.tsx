@@ -256,6 +256,6 @@ export default function SolicitarAssinaturaPage() {
             </button>
           </p>
         </div>
-      </div    </div>
+      </div>    </div>
   );
 }

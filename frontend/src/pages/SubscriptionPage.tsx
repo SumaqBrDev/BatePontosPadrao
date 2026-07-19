@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, RotateCcw, ExternalLink, RefreshCw } from 'lucide-react';
+import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, RotateCcw, ExternalLink } from 'lucide-react';
 import api from '../services/api';
 
 interface SubscriptionStatus {
@@ -9,11 +9,11 @@ interface SubscriptionStatus {
   trialEndsAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
-  cancelAtPeriodEnd: boolean;
+  cancelAtPeriodEnd: boolean | null;
   canceledAt: string | null;
   daysRemaining: number | null;
   periodEnd: string | null;
-  stripeCustomerId: string;
+  stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
 }
 
@@ -34,17 +34,6 @@ const formatDate = (dateStr: string | null): string => {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  });
-};
-
-const formatDateTime = (dateStr: string | null): string => {
-  if (!dateStr) return '—';
-  return new Date(dateStr).toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   });
 };
 
@@ -77,7 +66,18 @@ export default function SubscriptionPage() {
 
   useEffect(() => {
     if (usuario?.subscriptionStatus && !loading) {
-      setStatus(usuario.subscriptionStatus);
+      setStatus({
+        status: usuario.subscriptionStatus ?? null,
+        trialEndsAt: usuario.trialEndsAt ?? null,
+        daysRemaining: usuario.daysRemaining ?? null,
+        currentPeriodEnd: usuario.currentPeriodEnd ?? null,
+        stripeCustomerId: usuario.stripeCustomerId ?? null,
+        stripeSubscriptionId: usuario.stripeSubscriptionId ?? null,
+        currentPeriodStart: usuario.currentPeriodStart ?? null,
+        cancelAtPeriodEnd: usuario.cancelAtPeriodEnd ?? null,
+        canceledAt: usuario.canceledAt ?? null,
+        periodEnd: usuario.periodEnd ?? null,
+      });
     }
   }, [usuario, loading]);
 
@@ -177,7 +177,7 @@ export default function SubscriptionPage() {
             <RotateCcw size={22} />
           </button>
           <h1 className="font-black text-sm uppercase tracking-widest">Assinatura</h1>
-          <div size={22} />
+          <div className="size-5" />
         </div>
       </header>
 

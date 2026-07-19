@@ -35,8 +35,6 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
     const trialEndsAt = usuario.trialEndsAt ? new Date(usuario.trialEndsAt) : null;
     const now = new Date();
     const isTrialExpired = status === 'trialing' && trialEndsAt && trialEndsAt <= now;
-    const isPaymentIssue = ['past_due', 'incomplete', 'incomplete_expired', 'unpaid'].includes(status || '');
-    const isCanceled = status === 'canceled';
     
     // Permitir acesso se: trial ativo, status active, ou past_due (grace period)
     const hasAccess = !status || status === 'active' || (status === 'trialing' && !isTrialExpired) || status === 'past_due';
