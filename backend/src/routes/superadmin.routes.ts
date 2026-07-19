@@ -10,6 +10,10 @@ import {
   criarAdmin,
   atualizarAdmin,
   desativarAdmin,
+  listarEmpresasFinanceiro,
+  exportarEmpresasFinanceiro,
+  obterMetricasFinanceiras,
+  obterTimelineEmpresa,
 } from '../controllers/superadmin.controller';
 import { autenticar, exigirSuperAdmin } from '../middlewares/auth';
 
@@ -31,5 +35,11 @@ router.get('/empresas/:id/admins', listarAdmins);
 router.post('/empresas/:id/admins', criarAdmin);
 router.patch('/empresas/:id/admins/:userId', atualizarAdmin);
 router.delete('/empresas/:id/admins/:userId', desativarAdmin);
+
+// Financial Dashboard (Super Admin only)
+router.get('/empresas/financiero', listarEmpresasFinanceiro);
+router.get('/empresas/financiero/export', exportarEmpresasFinanceiro);
+router.get('/empresas/financiero/metrics', obterMetricasFinanceiras);
+router.get('/empresas/financiero/:id/timeline', obterTimelineEmpresa);
 
 export default router;

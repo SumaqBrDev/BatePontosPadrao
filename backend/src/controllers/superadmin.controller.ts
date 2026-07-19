@@ -374,3 +374,352 @@ export async function desativarAdmin(req: Request, res: Response) {
 
   return res.json({ sucesso: true, mensagem: 'Administrador desativado com sucesso.' });
 }
+
+// ============================================
+// SUPERADMIN FINANCIAL DASHBOARD
+// ============================================
+
+// GET /api/super/empresas/financiero
+// Paginated companies table with subscription info
+export async function listarEmpresasFinanceiro(req: Request, res: Response) {
+  const {
+    page = '1',
+    limit = '20',
+    status,
+    trialEndFrom,
+    trialEndTo,
+    periodEndFrom,
+    periodEndTo,
+    search,
+  } = req.query;
+
+  const pageNum = Math.max(1, parseInt(page as string, 10));
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10)));
+  const skip = (pageNum - 1) * limitNum;
+
+  // Build where clause for assinaturas
+  const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
+  
+  if (status) {
+    assinaturaWhere.status = status as any;
+  }
+  
+  if (trialEndFrom || trialEndTo) {
+    assinaturaWhere.trialEndsAt = {};
+    if (trialEndFrom) (assinaturaWhere.trialEndsAt as any).gte = new Date(trialEndFrom as string);
+    if (trialEndTo) (assinaturaWhere.trialEndsAt as any).lte = new Date(trialEndTo as string);
+  }
+
+  if (periodEndFrom || periodEndTo) {
+    assinaturaWhere.currentPeriodEnd = {};
+    if (periodEndFrom) (assinaturaWhere.currentPeriodEnd as any).gte = new Date(periodEndFrom as string);
+    if (periodEndTo) (assinaturaWhere.currentPeriodEnd as any).lte = new Date(periodEndTo as string);
+  }
+
+  // Get assinaturas with empresa info
+  const [assinaturas, total] = await Promise.all([
+    prisma.assinatura.findMany({
+      where: assinaturaWhere,
+      include: {
+        empresa: {
+          select: {
+            id: true,
+            nome: true,
+            slug: true,
+            stripeCustomerId: true,
+            trialEndsAt: true,
+            usuarios: {
+              where: { tipo: 'administrador', deletedAt: null },
+              select: { email: true, nomeCompleto: true },
+              take: 1,
+            },
+          },
+        },
+      },
+      orderBy: { criadoEm: 'desc' },
+      skip,
+      take: limitNum,
+    }),
+    prisma.assinatura.count({ where: assinaturaWhere }),
+  ]);
+
+  const dados = assinaturas.map((a) => ({
+    empresaId: a.empresa.id,
+    empresaNome: a.empresa.nome,
+    empresaSlug: a.empresa.slug,
+    adminEmail: a.empresa.usuarios[0]?.email ?? null,
+    adminNome: a.empresa.usuarios[0]?.nomeCompleto ?? null,
+    stripeCustomerId: a.stripeCustomerId,
+    stripeSubscriptionId: a.stripeSubscriptionId,
+    status: a.status,
+    trialEndsAt: a.trialEndsAt,
+    currentPeriodStart: a.currentPeriodStart,
+    currentPeriodEnd: a.currentPeriodEnd,
+    cancelAtPeriodEnd: a.cancelAtPeriodEnd,
+    canceledAt: a.canceledAt,
+    // Computed
+    daysRemaining: a.trialEndsAt
+      ? Math.max(0, Math.ceil((a.trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+      : a.currentPeriodEnd
+      ? Math.max(0, Math.ceil((a.currentPeriodEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+      : null,
+    nextChargeDate: a.currentPeriodEnd ?? a.trialEndsAt,
+    lastPaymentDate: null, // Could be fetched from Stripe invoice history
+    customerPortalUrl: a.stripeCustomerId
+      ? `https://billing.stripe.com/p/login/${a.stripeCustomerId}`
+      : null,
+    stripeDashboardUrl: a.stripeSubscriptionId
+      ? `https://dashboard.stripe.com/subscriptions/${a.stripeSubscriptionId}`
+      : null,
+  }));
+
+  return res.json({
+    sucesso: true,
+    dados,
+    paginacao: {
+      page: pageNum,
+      limit: limitNum,
+      total,
+      totalPages: Math.ceil(total / limitNum),
+    },
+  });
+}
+
+// GET /api/super/empresas/financiero/export
+// CSV export of financial report
+export async function exportarRelatorioFinanceiro(req: Request, res: Response) {
+  const { status, trialEndFrom, trialEndTo, periodEndFrom, periodEndTo } = req.query;
+
+  const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
+  if (status) assinaturaWhere.status = status as any;
+  if (trialEndFrom || trialEndTo) {
+    assinaturaWhere.trialEndsAt = {};
+    if (trialEndFrom) (assinaturaWhere.trialEndsAt as any).gte = new Date(trialEndFrom as string);
+    if (trialEndTo) (assinaturaWhere.trialEndsAt as any).lte = new Date(trialEndTo as string);
+  }
+  if (periodEndFrom || periodEndTo) {
+    assinaturaWhere.currentPeriodEnd = {};
+    if (periodEndFrom) (assinaturaWhere.currentPeriodEnd as any).gte = new Date(periodEndFrom as string);
+    if (periodEndTo) (assinaturaWhere.currentPeriodEnd as any).lte = new Date(periodEndTo as string);
+  }
+
+  const assinaturas = await prisma.assinatura.findMany({
+    where: assinaturaWhere,
+    include: {
+      empresa: {
+        select: {
+          id: true,
+          nome: true,
+          slug: true,
+          stripeCustomerId: true,
+          trialEndsAt: true,
+          usuarios: {
+            where: { tipo: 'administrador', deletedAt: null },
+            select: { email: true, nomeCompleto: true },
+            take: 1,
+          },
+        },
+      },
+    },
+    orderBy: { criadoEm: 'desc' },
+  });
+
+  const csvHeader = [
+    'empresa_id',
+    'empresa_nome',
+    'empresa_slug',
+    'admin_nome',
+    'admin_email',
+    'stripe_customer_id',
+    'stripe_subscription_id',
+    'status',
+    'trial_ends_at',
+    'current_period_start',
+    'current_period_end',
+    'cancel_at_period_end',
+    'canceled_at',
+    'amount_paid_brl', // Would need to fetch from Stripe invoices
+  ].join(',');
+
+  const csvRows = assinaturas.map((a) => [
+    a.empresa.id,
+    `"${a.empresa.nome.replace(/\"/g, '\\"')}"`, // Escape quotes
+    a.empresa.slug,
+    a.empresa.usuarios[0]?.nomeCompleto ?? '',
+    a.empresa.usuarios[0]?.email ?? '',
+    a.stripeCustomerId ?? '',
+    a.stripeSubscriptionId ?? '',
+    a.status,
+    a.trialEndsAt?.toISOString() ?? '',
+    a.currentPeriodStart?.toISOString() ?? '',
+    a.currentPeriodEnd?.toISOString() ?? '',
+    a.cancelAtPeriodEnd ? 'true' : 'false',
+    a.canceledAt?.toISOString() ?? '',
+    '60.00', // Fixed plan price
+  ].join(','));
+
+  const csv = [csvHeader, ...csvRows].join('\n');
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="relatorio-financeiro-${new Date().toISOString().split('T')[0]}.csv"`);
+  return res.send(csv);
+}
+
+// GET /api/super/empresas/financiero/metrics
+// Aggregated metrics: MRR, churn, trials
+export async function obterMetricasFinanceiras(req: Request, res: Response) {
+  const now = new Date();
+  const firstDayThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const firstDayLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastDayLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+
+  // Get all assinaturas
+  const [
+    allAssinaturas,
+    activeAssinaturas,
+    trialAssinaturas,
+    pastDueAssinaturas,
+    canceledThisMonth,
+    canceledLastMonth,
+  ] = await Promise.all([
+    prisma.assinatura.findMany({
+      select: { status: true, currentPeriodEnd: true, trialEndsAt: true, criadoEm: true },
+    }),
+    prisma.assinatura.count({ where: { status: 'active' } }),
+    prisma.assinatura.count({ where: { status: 'trialing' } }),
+    prisma.assinatura.count({ where: { status: 'past_due' } }),
+    prisma.assinatura.count({
+      where: {
+        status: 'canceled',
+        canceledAt: { gte: firstDayThisMonth, lte: now },
+      },
+    }),
+    prisma.assinatura.count({
+      where: {
+        status: 'canceled',
+        canceledAt: { gte: firstDayLastMonth, lte: lastDayLastMonth },
+      },
+    }),
+  ]);
+
+  // MRR: active subscriptions * 60 BRL
+  const mrr = activeAssinaturas * 60;
+
+  // Churn rate
+  const activeStartOfMonth = activeAssinaturas + canceledThisMonth; // Approximation
+  const churnRate = activeStartOfMonth > 0 ? (canceledThisMonth / activeStartOfMonth) * 100 : 0;
+
+  // Active trials
+  const activeTrials = allAssinaturas.filter(a => a.status === 'trialing' && a.trialEndsAt && a.trialEndsAt > now).length;
+
+  // Expired trials without payment (trialing but trialEndsAt < now)
+  const expiredTrialsNoPayment = allAssinaturas.filter(
+    a => a.status === 'trialing' && a.trialEndsAt && a.trialEndsAt < now
+  ).length;
+
+  // Trials ending in next 7 days
+  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const trialsEndingSoon = allAssinaturas.filter(
+    a => a.status === 'trialing' && a.trialEndsAt && a.trialEndsAt > now && a.trialEndsAt <= sevenDaysFromNow
+  ).length;
+
+  // Total companies
+  const totalEmpresas = await prisma.empresa.count();
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      mrr: mrr,
+      mrrFormatted: `R$ ${mrr.toFixed(2).replace('.', ',')}`,
+      activeSubscriptions: activeAssinaturas,
+      churnRate: parseFloat(churnRate.toFixed(2)),
+      churnRateFormatted: `${churnRate.toFixed(2)}%`,
+      activeTrials,
+      expiredTrialsNoPayment,
+      trialsEndingSoon,
+      pastDueSubscriptions: pastDueAssinaturas,
+      totalEmpresas,
+      canceledThisMonth,
+      canceledLastMonth,
+      // Status breakdown
+      statusBreakdown: allAssinaturas.reduce((acc, a) => {
+        acc[a.status] = (acc[a.status] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>),
+    },
+  });
+}
+
+// GET /api/super/empresas/financiero/:id/timeline
+// Stripe event timeline for a company
+export async function obterTimelineEmpresa(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const empresa = await prisma.empresa.findUnique({
+    where: { id },
+    select: { id: true, nome: true, stripeCustomerId: true },
+  });
+
+  if (!empresa) {
+    throw new NotFoundError('Empresa');
+  }
+
+  // Get Stripe events from our log
+  const stripeEvents = await prisma.stripeEvent.findMany({
+    where: {
+      payload: {
+        path: ['metadata', 'empresaId'],
+        equals: id,
+      },
+    },
+    orderBy: { processedAt: 'desc' },
+    take: 50,
+  });
+
+  // Map event types to friendly names
+  const eventMap: Record<string, string> = {
+    'invoice.payment_succeeded': 'payment_succeeded',
+    'invoice.payment_failed': 'payment_failed',
+    'customer.subscription.updated': 'subscription_updated',
+    'customer.subscription.deleted': 'canceled',
+    'customer.subscription.trial_will_end': 'trial_ending',
+    'checkout.session.completed': 'checkout_initiated',
+  };
+
+  const timeline = stripeEvents.map((e) => ({
+    id: e.id,
+    type: eventMap[e.type] || e.type,
+    rawType: e.type,
+    processedAt: e.processedAt,
+    payload: e.payload,
+    // Extract relevantFields ofuscar dados sensíveis
+    description: getEventDescription(e.type, e.payload),
+  }));
+
+  return res.json({
+    sucesso: true,
+    dados: {
+      empresa: { id: empresa.id, nome: empresa.nome, stripeCustomerId: empresa.stripeCustomerId },
+      timeline,
+    },
+  });
+}
+
+function getEventDescription(type: string, payload: any): string {
+  switch (type) {
+    case 'invoice.payment_succeeded':
+      return `Pagamento de R$ ${(payload.amount_paid / 100).toFixed(2).replace('.', ',')} confirmado`;
+    case 'invoice.payment_failed':
+      return `Pagamento de R$ ${(payload.amount_due / 100).toFixed(2).replace('.', ',')} falhou`;
+    case 'customer.subscription.updated':
+      return `Assinatura atualizada: ${payload.status}`;
+    case 'customer.subscription.deleted':
+      return 'Assinatura cancelada';
+    case 'customer.subscription.trial_will_end':
+      return 'Período de teste acabando em 3 dias';
+    case 'checkout.session.completed':
+      return 'Checkout iniciado';
+    default:
+      return type;
+  }
+}

@@ -14,6 +14,8 @@ model Empresa {
   ativo           Boolean              @default(true)
   logoUrl         String?              @map("logo_url")
   corPrimaria     String?              @map("cor_primaria")
+  stripeCustomerId  String?            @unique @map("stripe_customer_id")
+  trialEndsAt       DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
   criadoEm        DateTime             @default(now()) @map("criado_em") @db.Timestamptz(6)
   atualizadoEm    DateTime             @updatedAt @map("atualizado_em") @db.Timestamptz(6)
   aulas           Aula[]
@@ -25,8 +27,10 @@ model Empresa {
   turmaAulas      TurmaAula[]
   turmas          Turma[]
   usuarios        Usuario[]
+  assinatura      Assinatura?
 
   @@index([slug])
+  @@index([stripeCustomerId])
   @@map("tb_empresas")
 }
 
@@ -272,4 +276,47 @@ enum StatusPonto {
   incompleto
 
   @@map("tp_status_ponto")
+}
+
+enum StatusAssinatura {
+  trialing
+  active
+  past_due
+  canceled
+  incomplete
+  incomplete_expired
+  unpaid
+
+  @@map("tp_status_assinatura")
+}
+
+model Assinatura {
+  id                String    @id @default(uuid()) @db.Uuid
+  empresaId         String    @unique @map("empresa_id") @db.Uuid
+  stripeCustomerId  String    @map("stripe_customer_id")
+  stripeSubscriptionId String? @unique @map("stripe_subscription_id")
+  status            StatusAssinatura @default(trialing) @map("tp_status_assinatura")
+  trialEndsAt       DateTime? @map("trial_ends_at") @db.Timestamptz(6)
+  currentPeriodStart DateTime? @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime? @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean   @default(false) @map("cancel_at_period_end")
+  canceledAt         DateTime? @map("canceled_at") @db.Timestamptz(6)
+  criadoEm          DateTime  @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  
+  empresa           Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  
+  @@index([stripeCustomerId])
+  @@index([stripeSubscriptionId])
+  @@map("tb_assinaturas")
+}
+
+model StripeEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  stripeEventId   String   @unique @map("stripe_event_id")
+  type            String
+  processedAt     DateTime @default(now()) @map("processado_em") @db.Timestamptz(6)
+  payload         Json
+  
+  @@map("tb_stripe_events")
 }

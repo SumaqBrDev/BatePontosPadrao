@@ -10,6 +10,12 @@ export interface UsuarioLogado {
   trocarSenha: boolean;
   empresaId: string | null;
   empresaSlug?: string | null;
+  subscriptionStatus?: string;
+  trialEndsAt?: string | null;
+  daysRemaining?: number | null;
+  currentPeriodEnd?: string | null;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string | null;
 }
 
 export interface EmpresaBranding {
@@ -35,6 +41,7 @@ interface AuthContextType {
   login: (email: string, senha: string) => Promise<void>;
   logout: () => Promise<void>;
   loadEmpresaBranding: () => Promise<void>;
+  loadSubscriptionStatus: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -69,6 +76,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement;
     root.style.removeProperty('--logo-url');
   }, []);
+
+  const loadSubscriptionStatus = useCallback(async () => {
+    if (!usuario || usuario.tipo !== 'administrador') return;
+    try {
+      const { data } = await api.get('/stripe/status');
+      if (data.sucesso && data.dados) {
+        setAuthState(prev => {
+          if ('subscriptionStatus' in prev) {
+            return { ...prev, subscriptionStatus: data.dados };
+          }
+          return prev;
+        });
+      }
+    } catch {
+      // Silencioso
+    }
+  }, [usuario]);
 
   const loadEmpresaBranding = useCallback(async () => {
     try {
@@ -160,11 +184,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else if (user.tipo === 'administrador') {
       setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
       loadEmpresaBranding();
+      loadSubscriptionStatus();
     } else {
       setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
       // Colaborador não precisa de branding — endpoint /admin/empresa exige admin
     }
-  }, [loadEmpresaBranding, resetarBranding]);
+  }, [loadEmpresaBranding, loadSubscriptionStatus, resetarBranding]);
 
   const logout = useCallback(async () => {
     try {
@@ -185,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
       loadEmpresaBranding,
+      loadSubscriptionStatus,
     }}>
       {children}
     </AuthContext.Provider>

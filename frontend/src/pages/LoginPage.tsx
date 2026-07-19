@@ -160,6 +160,19 @@ export default function LoginPage() {
         <p className="text-center text-slate-600 text-[10px] font-black uppercase tracking-[0.2em] mt-8">
           © 2024 BatePontosApp
         </p>
+
+        {/* Link Solicitar Assinatura */}
+        <div className="mt-6 text-center">
+          <p className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mb-2">
+            Não tem empresa ainda?
+          </p>
+          <button
+            onClick={() => navigate('/solicitar-assinatura')}
+            className="inline-flex items-center gap-1.5 text-primary hover:underline font-bold text-sm"
+          >
+            Solicitar assinatura · 15 dias grátis
+          </button>
+        </div>
       </div>
     </div>
   );

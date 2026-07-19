@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette, BookOpen, GraduationCap, Briefcase } from 'lucide-react';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette, BookOpen, GraduationCap, Briefcase, CreditCard, Calendar, AlertCircle, Loader2 } from 'lucide-react';
 
 interface ResumoItem {
   id: string;
@@ -23,23 +23,36 @@ interface EmpresaInfo {
 }
 
 export default function DashboardAdmin() {
-  const { logout, empresaBranding } = useAuth();
+  const { logout, empresaBranding, loadSubscriptionStatus } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [empresaInfo, setEmpresaInfo] = useState<EmpresaInfo | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<{
+    status: string;
+    daysRemaining: number | null;
+    trialEndsAt: string | null;
+  } | null>(null);
 
   const primaria = empresaInfo?.corPrimaria || empresaBranding?.corPrimaria || '#a6d63d';
 
   const carregar = useCallback(async () => {
     try {
-      const [relRes, empRes] = await Promise.all([
+      const [relRes, empRes, subRes] = await Promise.all([
         api.get('/admin/relatorio/geral'),
         api.get('/admin/empresa').catch(() => null),
+        api.get('/stripe/status').catch(() => null),
       ]);
       setRelatorio(relRes.data.dados);
       if (empRes?.data?.dados) {
         setEmpresaInfo(empRes.data.dados);
+      }
+      if (subRes?.data?.sucesso && subRes.data.dados) {
+        setSubscriptionStatus({
+          status: subRes.data.dados.status,
+          daysRemaining: subRes.data.dados.daysRemaining,
+          trialEndsAt: subRes.data.dados.trialEndsAt,
+        });
       }
     } finally {
       setLoading(false);
@@ -161,6 +174,94 @@ export default function DashboardAdmin() {
             <ChevronRight size={20} className="text-slate-500" />
           </div>
         </div>
+
+        {/* Subscription Status Banner */}
+        {subscriptionStatus && (
+          subscriptionStatus.status === 'trialing' && subscriptionStatus.daysRemaining !== null && subscriptionStatus.daysRemaining > 0 && (
+            <div key="trial-banner" className="mb-8 p-5 rounded-2xl flex items-center justify-between" style={{
+              backgroundColor: 'rgba(251, 191, 36, 0.1)',
+              borderColor: 'rgba(251, 191, 36, 0.3)',
+              borderWidth: 1,
+              borderStyle: 'solid'
+            }}>
+              <div className="flex items-center gap-3">
+                <Calendar size={24} className="text-amber-400" />
+                <div>
+                  <p className="font-black text-sm">Trial ativo</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">
+                    {subscriptionStatus.daysRemaining} dia{subscriptionStatus.daysRemaining !== 1 ? 's' : ''} restante{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate('/admin/assinatura')}
+                className="px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--color-primary)',
+                  boxShadow: '0 4px 6px -1px color-mix(in srgb, var(--color-primary) 20%, transparent)'
+                }}
+              >
+                Assinar R$ 60/mês
+              </button>
+            </div>
+          ) : subscriptionStatus.status === 'trialing' && subscriptionStatus.daysRemaining !== null && subscriptionStatus.daysRemaining <= 0 && (
+            <div key="trial-expired" className="mb-8 p-5 rounded-2xl flex items-center justify-between" style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'rgba(239, 68, 68, 0.3)',
+              borderWidth: 1,
+              borderStyle: 'solid'
+            }}>
+              <div className="flex items-center gap-3">
+                <AlertCircle size={24} className="text-red-400" />
+                <div>
+                  <p className="font-black text-sm text-red-400">Trial expirado</p>
+                  <p className="text-[10px] text-slate-500">Seus 15 dias grátis acabaram. Assine para continuar.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate('/admin/assinatura')}
+                className="px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--color-primary)',
+                  boxShadow: '0 4px 6px -1px color-mix(in srgb, var(--color-primary) 20%, transparent)'
+                }}
+              >
+                Assinar R$ 60/mês
+              </button>
+            </div>
+          ) : ['canceled', 'incomplete', 'incomplete_expired', 'unpaid', 'past_due'].includes(subscriptionStatus.status) && (
+            <div key="payment-issue" className="mb-8 p-5 rounded-2xl flex items-center justify-between" style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderColor: 'rgba(239, 68, 68, 0.3)',
+              borderWidth: 1,
+              borderStyle: 'solid'
+            }}>
+              <div className="flex items-center gap-3">
+                <AlertCircle size={24} className="text-red-400" />
+                <div>
+                  <p className="font-black text-sm text-red-400">
+                    {subscriptionStatus.status === 'canceled' ? 'Assinatura cancelada' : 'Pagamento pendente'}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {subscriptionStatus.status === 'canceled'
+                      ? 'Sua assinatura foi cancelada. Renove para reativar.'
+                      : 'Pagamento falhou. Regularize para manter acesso.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate('/admin/assinatura')}
+                className="px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--color-primary)',
+                  boxShadow: '0 4px 6px -1px color-mix(in srgb, var(--color-primary) 20%, transparent)'
+                }}
+              >
+                {subscriptionStatus.status === 'canceled' ? 'Reativar' : 'Regularizar pagamento'}
+              </button>
+            </div>
+          )}
+        }
 
         {/* Gestão Pedagógica */}
         <div>

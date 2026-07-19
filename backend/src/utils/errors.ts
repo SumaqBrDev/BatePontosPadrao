@@ -24,8 +24,12 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message: string = 'Acesso negado.') {
-    super(message, 403, 'FORBIDDEN');
+  public readonly data?: any;
+
+  constructor(message: string = 'Acesso negado.', code: string = 'FORBIDDEN', data?: any) {
+    super(message, 403, code);
+    this.data = data;
+    Object.setPrototypeOf(this, ForbiddenError.prototype);
   }
 }
 

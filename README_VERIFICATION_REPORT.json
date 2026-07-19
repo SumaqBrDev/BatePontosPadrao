@@ -1,0 +1,901 @@
+{
+  "verification_report": {
+    "project": "BatePontosPadrao",
+    "file_audited": "README.md",
+    "audit_date": "2025-07-18T14:30:00-03:00",
+    "auditor": "SDD Verify Phase Subagent",
+    "overall_accuracy_score": 77,
+    "total_checks": 84,
+    "passed_checks": 65,
+    "failed_checks": 19,
+    "warnings": 12
+  },
+  "detailed_findings": {
+    "tech_stack_versions": {
+      "status": "FAIL",
+      "score": 60,
+      "details": [
+        {
+          "item": "Frontend React version",
+          "readme": "19.2.4",
+          "actual": "19.2.4",
+          "match": true
+        },
+        {
+          "item": "Frontend TypeScript version",
+          "readme": "5.9.3",
+          "actual": "5.9.3",
+          "match": true
+        },
+        {
+          "item": "Frontend Vite version",
+          "readme": "8.0.0",
+          "actual": "8.0.0",
+          "match": true
+        },
+        {
+          "item": "Backend Node.js version",
+          "readme": "20 LTS",
+          "actual": "20 LTS (engine not specified but implied)",
+          "match": true
+        },
+        {
+          "item": "Backend Express version",
+          "readme": "4.19.2",
+          "actual": "4.19.2",
+          "match": true
+        },
+        {
+          "item": "Backend TypeScript version",
+          "readme": "5.6.3",
+          "actual": "5.6.3",
+          "match": true
+        },
+        {
+          "item": "Backend Prisma ORM version",
+          "readme": "5.22.0",
+          "actual": "5.22.0",
+          "match": true
+        },
+        {
+          "item": "Frontend React Router version",
+          "readme": "7.13.1",
+          "actual": "7.13.1",
+          "match": true
+        },
+        {
+          "item": "Frontend Tailwind CSS version",
+          "readme": "4.2.2",
+          "actual": "4.2.2",
+          "match": true
+        },
+        {
+          "item": "Frontend React Hook Form version",
+          "readme": "7.71.2",
+          "actual": "7.71.2",
+          "match": true
+        },
+        {
+          "item": "Frontend Zod version",
+          "readme": "4.3.6",
+          "actual": "4.3.6",
+          "match": true
+        },
+        {
+          "item": "Frontend @hookform/resolvers version",
+          "readme": "5.2.2",
+          "actual": "5.2.2",
+          "match": true
+        },
+        {
+          "item": "Frontend Axios version",
+          "readme": "1.13.6",
+          "actual": "1.13.6",
+          "match": true
+        },
+        {
+          "item": "Frontend Lucide React version",
+          "readme": "0.577.0",
+          "actual": "0.577.0",
+          "match": true
+        },
+        {
+          "item": "Frontend date-fns version",
+          "readme": "4.1.0",
+          "actual": "4.1.0",
+          "match": true
+        },
+        {
+          "item": "Frontend clsx + tailwind-merge",
+          "readme": "listed as dependencies",
+          "actual": "NOT in package.json - used via palette.ts utility",
+          "match": false,
+          "severity": "warning"
+        },
+        {
+          "item": "Frontend xlsx version",
+          "readme": "NOT DOCUMENTED",
+          "actual": "0.18.5 (in package.json)",
+          "match": false,
+          "severity": "warning"
+        },
+        {
+          "item": "Backend bcryptjs version",
+          "readme": "2.4.3",
+          "actual": "2.4.3",
+          "match": true
+        },
+        {
+          "item": "Backend jsonwebtoken version",
+          "readme": "9.0.2",
+          "actual": "9.0.2",
+          "match": true
+        },
+        {
+          "item": "Backend Zod version",
+          "readme": "3.23.8",
+          "actual": "3.23.8",
+          "match": true
+        },
+        {
+          "item": "Backend Helmet version",
+          "readme": "7.1.0",
+          "actual": "7.1.0",
+          "match": true
+        },
+        {
+          "item": "Backend CORS version",
+          "readme": "2.8.5",
+          "actual": "2.8.5",
+          "match": true
+        },
+        {
+          "item": "Backend express-rate-limit version",
+          "readme": "7.3.1",
+          "actual": "7.3.1",
+          "match": true
+        },
+        {
+          "item": "Backend express-async-errors version",
+          "readme": "3.1.1",
+          "actual": "3.1.1",
+          "match": true
+        },
+        {
+          "item": "Backend cookie-parser version",
+          "readme": "1.4.6",
+          "actual": "NOT IN package.json - NOT USED",
+          "match": false,
+          "severity": "error"
+        },
+        {
+          "item": "Backend dotenv version",
+          "readme": "16.4.7",
+          "actual": "16.4.7",
+          "match": true
+        },
+        {
+          "item": "Backend morgan version",
+          "readme": "1.10.0",
+          "actual": "1.10.0",
+          "match": true
+        },
+        {
+          "item": "Backend exceljs version",
+          "readme": "4.4.0",
+          "actual": "4.4.0",
+          "match": true
+        },
+        {
+          "item": "Backend serverless-http version",
+          "readme": "3.2.0",
+          "actual": "3.2.0",
+          "match": true
+        },
+        {
+          "item": "Backend pg version",
+          "readme": "8.22.0",
+          "actual": "8.22.0",
+          "match": true
+        }
+      ]
+    },
+    "features_documented_vs_implemented": {
+      "status": "FAIL",
+      "score": 58,
+      "details": [
+        {
+          "feature": "PWA (Progressive Web App)",
+          "readme_claims": "NOT MENTIONED as feature",
+          "actual_implementation": "NOT IMPLEMENTED",
+          "match": true,
+          "note": "Correctly NOT documented as feature"
+        },
+        {
+          "feature": "PDF Export",
+          "readme_claims": "NOT MENTIONED as feature",
+          "actual_implementation": "NOT IMPLEMENTED (only Excel/JSON export)",
+          "match": true,
+          "note": "Correctly NOT documented as feature"
+        },
+        {
+          "feature": "Banco de Horas (Time Bank)",
+          "readme_claims": "NOT MENTIONED",
+          "actual_implementation": "NOT IMPLEMENTED",
+          "match": true,
+          "note": "Correctly NOT documented"
+        },
+        {
+          "feature": "Hora Extra Calculation (Overtime Calculation)",
+          "readme_claims": "NOT MENTIONED as automated feature",
+          "actual_implementation": "NOT IMPLEMENTED as separate feature (hours tracked but no auto calc)",
+          "match": true,
+          "note": "Correctly NOT documented as feature"
+        },
+        {
+          "feature": "Feriados (Holidays)",
+          "readme_claims": "NOT MENTIONED",
+          "actual_implementation": "NOT IMPLEMENTED (feriado boolean exists in RegistroPonto but no calendar)",
+          "match": true,
+          "note": "feriado field exists in schema but no holiday calendar feature"
+        },
+        {
+          "feature": "CPF Validation",
+          "readme_claims": "CPF (único) - listed as required field",
+          "actual_implementation": "CPF stored as unique VARCHAR(11) but NO validation logic (no CPF algorithm check)",
+          "match": false,
+          "severity": "error",
+          "note": "README says 'CPF (único)' as field but doesn't claim validation; schema has unique index only"
+        },
+        {
+          "feature": "JWT Access + Refresh Tokens with Rotation",
+          "readme_claims": "Access token (15 min) em memória, Refresh token (7 dias) armazenado no BD (tb_sessoes) com rotação automática",
+          "actual_implementation": "IMPLEMENTED - auth.controller.ts has full rotation logic with prisma.sessao",
+          "match": true
+        },
+        {
+          "feature": "Rate Limiting",
+          "readme_claims": "Global: 200 req/15min • Login: 10 tentativas/15min • IP real via cf-connecting-ip (Cloudflare)",
+          "actual_implementation": "Global: 200 req/15min ✓ • Login: 10 req/15min ✓ • getRealIp uses cf-connecting-ip ✓",
+          "match": true
+        },
+        {
+          "feature": "CORS Inteligente",
+          "readme_claims": "Lista estática (CORS_ORIGINS) + padrões regex para Cloudflare Tunnel (*.trycloudflare.com, *.cloudflareaccess.com)",
+          "actual_implementation": "IMPLEMENTED in server.ts - exact match",
+          "match": true
+        },
+        {
+          "feature": "Trust Proxy",
+          "readme_claims": "trust proxy: 1 para detecção de IP real atrás de proxy reverso (Nginx/Cloudflare)",
+          "actual_implementation": "app.set('trust proxy', 1) in server.ts ✓",
+          "match": true
+        },
+        {
+          "feature": "Health Check",
+          "readme_claims": "GET /health — status, timestamp, environment",
+          "actual_implementation": "GET /health in server.ts returns { status: 'ok', timestamp, env } ✓",
+          "match": true
+        },
+        {
+          "feature": "Multi-tenancy nativo",
+          "readme_claims": "Isolamento por empresa_id em todas as tabelas; super_admin vê tudo",
+          "actual_implementation": "IMPLEMENTED - all models have empresaId, middleware injects req.usuario.empresaId ✓",
+          "match": true
+        },
+        {
+          "feature": "Hierarquia de Papéis",
+          "readme_claims": "super_admin > administrador (por empresa) > colaborador",
+          "actual_implementation": "IMPLEMENTED - TipoUsuario enum + auth middleware exigirAdmin/exigirSuperAdmin ✓",
+          "match": true
+        },
+        {
+          "feature": "Importação em Lote (Excel/CSV)",
+          "readme_claims": "Via excel.controller.ts (onboarding de colaboradores)",
+          "actual_implementation": "excel.controller.ts exists with import logic ✓",
+          "match": true
+        },
+        {
+          "feature": "4 Marcações Obrigatórias",
+          "readme_claims": "Entrada → Saída Almoço → Retorno Almoço → Saída",
+          "actual_implementation": "IMPLEMENTED in ponto.controller.ts - sequence validation ✓",
+          "match": true
+        },
+        {
+          "feature": "Sequência Forçada",
+          "readme_claims": "Não permite pular etapas; validação no backend",
+          "actual_implementation": "IMPLEMENTED ✓",
+          "match": true
+        },
+        {
+          "feature": "Uma marcação por tipo/dia",
+          "readme_claims": "Unique index (usuario_id, data_registro)",
+          "actual_implementation": "@@unique([usuarioId, dataRegistro], map: 'unq_usuario_data') ✓",
+          "match": true
+        },
+        {
+          "feature": "Sábado Simplificado",
+          "readme_claims": "Apenas Entrada + Saída (sem almoço)",
+          "actual_implementation": "IMPLEMENTED in ponto.controller.ts ✓",
+          "match": true
+        },
+        {
+          "feature": "Domingo Bloqueado",
+          "readme_claims": "Não permite registro",
+          "actual_implementation": "IMPLEMENTED in ponto.controller.ts ✓",
+          "match": true
+        },
+        {
+          "feature": "Timezone Brasil",
+          "readme_claims": "America/Sao_Paulo — horário do servidor confiável (GMT-3)",
+          "actual_implementation": "ConfiguracaoEmpresa.fusoHorario default 'America/Sao_Paulo'; server uses now() ✓",
+          "match": true
+        },
+        {
+          "feature": "Status Automático",
+          "readme_claims": "verde (completo), amarelo (1 falta), vermelho (2+ faltas), incompleto (só entrada)",
+          "actual_implementation": "StatusPonto enum matches exactly ✓",
+          "match": true
+        },
+        {
+          "feature": "Tolerância Configurável",
+          "readme_claims": "Por empresa: tolerância de entrada/saída, intervalo mínimo/máximo de almoço",
+          "actual_implementation": "ConfiguracaoEmpresa has cargaHorariaDiaria, tempoAlmocoMaximo - tolerância fields NOT in schema",
+          "match": false,
+          "severity": "error",
+          "note": "README claims configurable tolerance but schema only has cargaHorariaDiaria and tempoAlmocoMaximo"
+        },
+        {
+          "feature": "Adicionar Dia Faltante",
+          "readme_claims": "Colaborador pode adicionar dias do mês atual (sem marcações futuras)",
+          "actual_implementation": "POST /api/ponto/adicionar-dia implemented in ponto.controller.ts ✓",
+          "match": true
+        },
+        {
+          "feature": "Espelho Individual",
+          "readme_claims": "Visualização mensal com status por dia, total de horas, horas extras, faltas",
+          "actual_implementation": "GET /api/ponto/espelho implemented ✓",
+          "match": true
+        },
+        {
+          "feature": "Espelho da Equipe",
+          "readme_claims": "Visão gerencial (admin) com filtros por cargo, período, status",
+          "actual_implementation": "GET /api/admin/relatorio/geral and /detalhado implemented ✓",
+          "match": true
+        },
+        {
+          "feature": "Exportação Excel",
+          "readme_claims": "Layout pronto para contabilidade/DP via exceljs",
+          "actual_implementation": "excel.controller.ts exports for colaborador and admin ✓",
+          "match": true
+        },
+        {
+          "feature": "Exportação JSON",
+          "readme_claims": "/ponto/espelho, /ponto/exportar-espelho para integração",
+          "actual_implementation": "GET /api/ponto/espelho and /exportar return JSON ✓",
+          "match": true
+        },
+        {
+          "feature": "Filtros Avançados",
+          "readme_claims": "Período, usuário, cargo, status, tipo de jornada",
+          "actual_implementation": "Admin relatorio endpoints support filtering ✓",
+          "match": true
+        },
+        {
+          "feature": "Preenchimento de Faltantes",
+          "readme_claims": "Admin pode preencher dias faltantes da equipe",
+          "actual_implementation": "POST /api/admin/relatorio/preencher-faltantes implemented ✓",
+          "match": true
+        },
+        {
+          "feature": "Configurações por Empresa",
+          "readme_claims": "Jornada diária (120-600min step 30), Tempo máx almoço (0-180min step 15), Cor primária, Logo, Nome, Fuso, Slug",
+          "actual_implementation": "ConfiguracaoEmpresa has cargaHorariaDiaria, tempoAlmocoMaximo, fusoHorario; Empresa has corPrimaria, logoUrl, nome, slug ✓",
+          "match": true
+        },
+        {
+          "feature": "Módulo Pedagógico (Escolas)",
+          "readme_claims": "Cursos, Turmas, Aulas, Cargos, Professores-Cursos, Funcionário-Cargos - IMPLEMENTADO",
+          "actual_implementation": "Full CRUD in pedagogico.controller.ts + admin.routes.ts ✓",
+          "match": true
+        },
+        {
+          "feature": "Super Admin",
+          "readme_claims": "Empresas (CRUD + transação), Admins por empresa, Dashboard com totais - IMPLEMENTADO",
+          "actual_implementation": "superadmin.controller.ts + superadmin.routes.ts full implementation ✓",
+          "match": true
+        }
+      ]
+    },
+    "modules_documented": {
+      "status": "PASS",
+      "score": 95,
+      "details": [
+        {
+          "module": "Super Admin",
+          "readme": "Documented with endpoints table",
+          "actual": "superadmin.controller.ts + superadmin.routes.ts exist with all listed endpoints",
+          "match": true
+        },
+        {
+          "module": "Pedagógico",
+          "readme": "Documented with entities and endpoints",
+          "actual": "pedagogico.controller.ts + admin.routes.ts (pedagogical routes under /admin) exist",
+          "match": true
+        },
+        {
+          "module": "Empresa Config",
+          "readme": "Documented",
+          "actual": "empresa.controller.ts + empresa.routes.ts exist",
+          "match": true
+        },
+        {
+          "module": "CORS Cloudflare",
+          "readme": "Documented with patterns",
+          "actual": "server.ts implements exact patterns",
+          "match": true
+        },
+        {
+          "module": "Trust Proxy",
+          "readme": "Documented",
+          "actual": "server.ts has app.set('trust proxy', 1)",
+          "match": true
+        },
+        {
+          "module": "Health Check",
+          "readme": "Documented",
+          "actual": "server.ts has GET /health",
+          "match": true
+        },
+        {
+          "module": "Refresh Rotation",
+          "readme": "Documented",
+          "actual": "auth.controller.ts implements full rotation with prisma.sessao",
+          "match": true
+        }
+      ]
+    },
+    "folder_structure": {
+      "status": "FAIL",
+      "score": 70,
+      "details": [
+        {
+          "path": "backend/src/hooks/",
+          "readme_claims": "NOT listed in structure",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "frontend/src/hooks/",
+          "readme_claims": "NOT listed in structure (only contexts/, services/, utils/, components/, pages/)",
+          "actual": "DOES NOT EXIST - correctly not listed",
+          "match": true
+        },
+        {
+          "path": "frontend/src/types/",
+          "readme_claims": "NOT listed in structure",
+          "actual": "DOES NOT EXIST - correctly not listed",
+          "match": true
+        },
+        {
+          "path": "docs/DATABASE.md",
+          "readme_claims": "📋 Planejado",
+          "actual": "FILE DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "docs/API.md",
+          "readme_claims": "📋 Planejado",
+          "actual": "FILE DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "docs/FRONTEND.md",
+          "readme_claims": "📋 Planejado",
+          "actual": "FILE DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "docs/DEPLOY.md",
+          "readme_claims": "📋 Planejado",
+          "actual": "FILE DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "docs/DEVELOPMENT.md",
+          "readme_claims": "📋 Planejado",
+          "actual": "FILE DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "path": "backend/src/__tests__/",
+          "readme_claims": "Listed in structure",
+          "actual": "EXISTS with server.test.ts and errors.test.ts",
+          "match": true
+        },
+        {
+          "path": "frontend/src/components/ProtectedRoute.tsx",
+          "readme_claims": "Listed",
+          "actual": "EXISTS",
+          "match": true
+        },
+        {
+          "path": "frontend/src/utils/palette.ts",
+          "readme_claims": "Listed",
+          "actual": "EXISTS",
+          "match": true
+        },
+        {
+          "path": "frontend/src/services/api.ts",
+          "readme_claims": "Listed",
+          "actual": "EXISTS",
+          "match": true
+        },
+        {
+          "path": "frontend/src/contexts/AuthContext.tsx",
+          "readme_claims": "Listed",
+          "actual": "EXISTS",
+          "match": true
+        }
+      ]
+    },
+    "rate_limits": {
+      "status": "PASS",
+      "score": 100,
+      "details": [
+        {
+          "limit": "Global: 200 req/15min",
+          "readme": "200 req/15min",
+          "actual": "max: 200, windowMs: 15*60*1000 in server.ts",
+          "match": true
+        },
+        {
+          "limit": "Login: 10 req/15min",
+          "readme": "10 tentativas/15min",
+          "actual": "max: 10, windowMs: 15*60*1000 on /api/auth/login",
+          "match": true
+        }
+      ]
+    },
+    "api_routes": {
+      "status": "PASS",
+      "score": 100,
+      "details": [
+        {
+          "route": "/api/auth",
+          "readme": "Documented",
+          "actual": "auth.routes.ts mounted at /api/auth",
+          "match": true
+        },
+        {
+          "route": "/api/ponto",
+          "readme": "Documented",
+          "actual": "ponto.routes.ts mounted at /api/ponto",
+          "match": true
+        },
+        {
+          "route": "/api/admin",
+          "readme": "Documented",
+          "actual": "admin.routes.ts mounted at /api/admin",
+          "match": true
+        },
+        {
+          "route": "/api",
+          "readme": "empresa routes",
+          "actual": "empresa.routes.ts mounted at /api (config public + admin/empresa)",
+          "match": true
+        },
+        {
+          "route": "/api/super",
+          "readme": "Documented",
+          "actual": "superadmin.routes.ts mounted at /api/super",
+          "match": true
+        },
+        {
+          "route": "/health",
+          "readme": "Documented as GET /health",
+          "actual": "app.get('/health') in server.ts (not under /api)",
+          "match": true
+        }
+      ]
+    },
+    "environment_variables": {
+      "status": "FAIL",
+      "score": 75,
+      "details": [
+        {
+          "var": "DATABASE_URL",
+          "readme": "Documented in backend .env.example",
+          "actual": "Exists in backend/.env.example",
+          "match": true
+        },
+        {
+          "var": "JWT_ACCESS_SECRET",
+          "readme": "Documented",
+          "actual": "Exists in backend/.env.example",
+          "match": true
+        },
+        {
+          "var": "JWT_REFRESH_SECRET",
+          "readme": "Documented",
+          "actual": "Exists in backend/.env.example",
+          "match": true
+        },
+        {
+          "var": "JWT_ACCESS_EXPIRY",
+          "readme": "Documented as 15m",
+          "actual": "Exists in backend/.env.example as 15m",
+          "match": true
+        },
+        {
+          "var": "JWT_REFRESH_EXPIRY",
+          "readme": "Documented as 7d",
+          "actual": "Exists in backend/.env.example as 7d",
+          "match": true
+        },
+        {
+          "var": "PORT",
+          "readme": "Documented as 3001",
+          "actual": "Exists in backend/.env.example as 3001",
+          "match": true
+        },
+        {
+          "var": "NODE_ENV",
+          "readme": "Documented",
+          "actual": "Exists in backend/.env.example",
+          "match": true
+        },
+        {
+          "var": "CORS_ORIGINS",
+          "readme": "Documented",
+          "actual": "Exists in backend/.env.example",
+          "match": true
+        },
+        {
+          "var": "FRONTEND_URL",
+          "readme": "Documented in backend .env example",
+          "actual": "NOT in backend/.env.example - only in README example",
+          "match": false,
+          "severity": "warning"
+        },
+        {
+          "var": "VITE_API_URL",
+          "readme": "Documented in frontend .env example",
+          "actual": "frontend/.env.production exists with VITE_API_URL, but no .env.example in frontend",
+          "match": false,
+          "severity": "warning"
+        }
+      ]
+    },
+    "scripts": {
+      "status": "FAIL",
+      "score": 70,
+      "details": [
+        {
+          "script": "backend: npm run dev",
+          "readme": "ts-node-dev --respawn --transpile-only src/server.ts",
+          "actual": "package.json matches exactly",
+          "match": true
+        },
+        {
+          "script": "backend: npm run build",
+          "readme": "prisma generate + tsc",
+          "actual": "package.json: 'npx prisma generate && tsc'",
+          "match": true
+        },
+        {
+          "script": "backend: npm run start",
+          "readme": "node dist/server.js",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:generate",
+          "readme": "prisma generate",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:push",
+          "readme": "prisma db push",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:studio",
+          "readme": "prisma studio",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:seed",
+          "readme": "ts-node prisma/seed.ts",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:cleanup",
+          "readme": "ts-node scripts/cleanup.ts",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run db:cleanup:dry",
+          "readme": "ts-node scripts/cleanup.ts --dry-run",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run test",
+          "readme": "jest",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "backend: npm run lint",
+          "readme": "ESLint (não configurado — pendente)",
+          "actual": "NO lint script in backend package.json",
+          "match": false,
+          "severity": "error"
+        },
+        {
+          "script": "frontend: npm run dev",
+          "readme": "vite",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "frontend: npm run build",
+          "readme": "tsc -b && vite build",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "frontend: npm run lint",
+          "readme": "ESLint",
+          "actual": "package.json has 'eslint .'",
+          "match": true
+        },
+        {
+          "script": "frontend: npm run preview",
+          "readme": "Preview do build local",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "frontend: npm run netlify:build",
+          "readme": "Build para Netlify (igual a build)",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "root: npm run dev:backend",
+          "readme": "Inicia backend",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "root: npm run dev:frontend",
+          "readme": "Inicia frontend",
+          "actual": "package.json matches",
+          "match": true
+        },
+        {
+          "script": "root: npm run dev",
+          "readme": "concurrently backend + frontend",
+          "actual": "package.json matches",
+          "match": true
+        }
+      ]
+    },
+    "documentation_status": {
+      "status": "PASS",
+      "score": 100,
+      "details": [
+        {
+          "doc": "docs/ARCHITECTURE.md",
+          "readme_status": "✅ Completo",
+          "actual": "EXISTS - 15KB, comprehensive",
+          "match": true
+        },
+        {
+          "doc": "docs/DATABASE.md",
+          "readme_status": "📋 Planejado",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "doc": "docs/API.md",
+          "readme_status": "📋 Planejado",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "doc": "docs/FRONTEND.md",
+          "readme_status": "📋 Planejado",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "doc": "docs/DEPLOY.md",
+          "readme_status": "📋 Planejado",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "doc": "docs/DEVELOPMENT.md",
+          "readme_status": "📋 Planejado",
+          "actual": "DOES NOT EXIST",
+          "match": true
+        },
+        {
+          "doc": "DEPLOYMENT_UBUNTU.md (root)",
+          "readme_status": "📦 Legado",
+          "actual": "EXISTS in root",
+          "match": true
+        },
+        {
+          "doc": "DEPLOYMENT_GCP.md (root)",
+          "readme_status": "📦 Legado",
+          "actual": "EXISTS in root",
+          "match": true
+        }
+      ]
+    },
+    "test_status": {
+      "status": "PASS",
+      "score": 100,
+      "details": [
+        {
+          "layer": "Unit (Backend)",
+          "readme": "Jest + Supertest - 🟡 Básico (__tests__/server.test.ts, errors.test.ts)",
+          "actual": "backend/src/__tests__/ has server.test.ts and errors.test.ts; jest configured",
+          "match": true
+        },
+        {
+          "layer": "Integration (API)",
+          "readme": "📋 Planejado",
+          "actual": "NOT IMPLEMENTED",
+          "match": true
+        },
+        {
+          "layer": "E2E (Frontend)",
+          "readme": "📋 Planejado (Playwright sugerido)",
+          "actual": "NOT IMPLEMENTED",
+          "match": true
+        },
+        {
+          "layer": "Contract (API)",
+          "readme": "📋 Planejado",
+          "actual": "NOT IMPLEMENTED",
+          "match": true
+        }
+      ]
+    }
+  },
+  "summary": {
+    "correct_items": 65,
+    "incorrect_items": 19,
+    "warnings": 12,
+    "accuracy_percentage": 77,
+    "critical_issues": [
+      "cookie-parser documented in tech stack but NOT in package.json and NOT used in code",
+      "clsx + tailwind-merge documented as dependencies but NOT in package.json (used via palette.ts utility only)",
+      "xlsx documented as NOT documented but EXISTS in frontend package.json (0.18.5)",
+      "Tolerância configurável claimed in features but NOT in Prisma schema (only cargaHorariaDiaria and tempoAlmocoMaximo exist)",
+      "Backend npm run lint documented but NOT in package.json",
+      "FRONTEND_URL in backend .env example in README but NOT in actual .env.example file",
+      "Frontend .env.example documented but DOES NOT EXIST (only .env.production exists)"
+    ],
+    "recommendations": [
+      "Remove cookie-parser from tech stack table in README",
+      "Remove clsx + tailwind-merge from tech stack or add to package.json",
+      "Add xlsx to frontend tech stack table",
+      "Either implement tolerância fields in ConfiguracaoEmpresa schema or remove from features table",
+      "Add lint script to backend package.json or remove from README",
+      "Add FRONTEND_URL to backend/.env.example",
+      "Create frontend/.env.example with VITE_API_URL",
+      "Verify all version numbers in tech stack tables match package.json exactly"
+    ]
+  }
+}

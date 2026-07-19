@@ -11,7 +11,9 @@ import pontoRoutes from './routes/ponto.routes';
 import adminRoutes from './routes/admin.routes';
 import empresaRoutes from './routes/empresa.routes';
 import superAdminRoutes from './routes/superadmin.routes';
+import stripeRoutes from './routes/stripe.routes';
 import { errorHandler } from './middlewares/errorHandler';
+import { exigirAssinaturaAtiva } from './middlewares/assinatura';
 
 const app = express();
 
@@ -41,6 +43,9 @@ app.use(cors({
 }));
 
 // ── Request Parsing ───────────────────────────────────────────────────
+// Raw body parser for Stripe webhook (must be before express.json)
+app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
@@ -94,6 +99,7 @@ console.log('superAdminRoutes:', typeof superAdminRoutes);
 app.use('/api/auth',    authRoutes);
 app.use('/api/ponto',   pontoRoutes);
 app.use('/api/admin',   adminRoutes);
+app.use('/api/stripe', stripeRoutes);
 app.use('/api', empresaRoutes);
 app.use('/api/super', superAdminRoutes);
 

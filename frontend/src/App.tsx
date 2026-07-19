@@ -22,6 +22,11 @@ const TurmasPage = lazy(() => import('./pages/TurmasPage'));
 const AulasPage = lazy(() => import('./pages/AulasPage'));
 const CargosPage = lazy(() => import('./pages/CargosPage'));
 
+// Stripe pages (lazy loaded)
+const SolicitarAssinaturaPage = lazy(() => import('./pages/SolicitarAssinaturaPage'));
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
+const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
+
 function Spinner() {
   return (
     <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
@@ -62,6 +67,15 @@ export default function App() {
             <Route path="/super" element={<Suspense fallback={<Spinner />}><SuperAdminDashboard /></Suspense>} />
             <Route path="/super/empresas/nova" element={<Suspense fallback={<Spinner />}><SuperAdminEmpresaForm /></Suspense>} />
             <Route path="/super/empresas/:id" element={<Suspense fallback={<Spinner />}><SuperAdminEmpresaDetail /></Suspense>} />
+            <Route path="/super/financiero" element={<Suspense fallback={<Spinner />}><FinancialDashboardPage /></Suspense>} />
+          </Route>
+
+          {/* Rotas Públicas - Stripe */}
+          <Route path="/solicitar-assinatura" element={<Suspense fallback={<Spinner />}><SolicitarAssinaturaPage /></Suspense>} />
+
+          {/* Rotas Admin - Assinatura */}
+          <Route element={<ProtectedRoute allowedRoles={['administrador']} />}>
+            <Route path="/admin/assinatura" element={<Suspense fallback={<Spinner />}><SubscriptionPage /></Suspense>} />
           </Route>
 
           {/* Redirecionamentos */}
