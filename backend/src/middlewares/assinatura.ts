@@ -21,7 +21,6 @@ import { ForbiddenError, UnauthorizedError } from '../utils/errors';
  * - /api/auth/* (login, logout, refresh, password)
  * - /api/public/* (solicitar-assinatura)
  * - /api/super/* (super admin)
- * - /admin/assinatura (página de gerenciar assinatura)
  */
 export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: NextFunction) {
   // Verificar se usuário está autenticado
@@ -48,7 +47,6 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
     '/api/auth/refresh',
     '/api/auth/password',
     '/api/auth/admin/reset-password',
-    '/admin/assinatura', // Frontend route
   ];
 
   // Verificar se a rota está na allowlist

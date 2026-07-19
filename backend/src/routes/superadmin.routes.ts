@@ -11,7 +11,7 @@ import {
   atualizarAdmin,
   desativarAdmin,
   listarEmpresasFinanceiro,
-  exportarEmpresasFinanceiro,
+  exportarRelatorioFinanceiro,
   obterMetricasFinanceiras,
   obterTimelineEmpresa,
 } from '../controllers/superadmin.controller';
@@ -38,7 +38,7 @@ router.delete('/empresas/:id/admins/:userId', desativarAdmin);
 
 // Financial Dashboard (Super Admin only)
 router.get('/empresas/financiero', listarEmpresasFinanceiro);
-router.get('/empresas/financiero/export', exportarEmpresasFinanceiro);
+router.get('/empresas/financiero/export', exportarRelatorioFinanceiro);
 router.get('/empresas/financiero/metrics', obterMetricasFinanceiras);
 router.get('/empresas/financiero/:id/timeline', obterTimelineEmpresa);
 

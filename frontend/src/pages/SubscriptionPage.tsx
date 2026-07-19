@@ -50,8 +50,8 @@ const formatDateTime = (dateStr: string | null): string => {
 
 export default function SubscriptionPage() {
   const navigate = useNavigate();
-  const { usuario, loadSubscriptionStatus, subscriptionStatus } = useAuth();
-  const [status, setStatus] = useState<SubscriptionStatus | null>(subscriptionStatus);
+  const { usuario, loadSubscriptionStatus } = useAuth();
+  const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -76,10 +76,10 @@ export default function SubscriptionPage() {
   }, [loadStatus]);
 
   useEffect(() => {
-    if (subscriptionStatus && !loading) {
-      setStatus(subscriptionStatus);
+    if (usuario?.subscriptionStatus && !loading) {
+      setStatus(usuario.subscriptionStatus);
     }
-  }, [subscriptionStatus, loading]);
+  }, [usuario, loading]);
 
   const handleCheckout = async () => {
     setActionLoading('checkout');

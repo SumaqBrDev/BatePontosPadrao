@@ -1,0 +1,212 @@
+{
+  "reporte": {
+    "titulo": "SDD Verify Phase - BatePontosPadrao Final Verification",
+    "data": "2026-07-18",
+    "verificador": "sdd-verify-final",
+    "version": "1.0.0"
+  },
+  "score": {
+    "completitudGeneral": 94,
+    "itemsCompletos": 47,
+    "itemsConIssues": 3,
+    "imprecisiones": 4
+  },
+  "categorias": [
+    {
+      "nombre": "1. Backend - Prisma Schema",
+      "score": 100,
+      "items": [
+        {"item": "Modelo Empresa", "estado": "✅", "detalle": "Todos los campos presentes: id, nome, slug, ativo, logoUrl, corPrimaria, stripeCustomerId (unique), trialEndsAt, criadoEm, atualizadoEm. Índices en slug y stripeCustomerId. Relaciones con todas las entidades hijas con onDelete Cascade."},
+        {"item": "Modelo ConfiguracaoEmpresa", "estado": "✅", "detalle": "id, empresaId (unique), cargaHorariaDiaria, tempoAlmocoMaximo, fusoHorario, timestamps. FK a Empresa con Cascade."},
+        {"item": "Modelo Usuario", "estado": "✅", "detalle": "Todos los campos: id, empresaId, nomeCompleto, cpf (unique), email (unique), senhaHash, tipo (enum TipoUsuario), ativo, trocarSenha, deletedAt, telefone, inhabilitado. Índices en empresaId y (empresaId, tipo). Relaciones: cargos, edicoesFeitas, professorCursos, registros, sessoes, turmas."},
+        {"item": "Modelo RegistroPonto", "estado": "✅", "detalle": "id, usuarioId, dataRegistro, totalTrabalhado, tempoAlmoco, status (enum), editado, horaEntrada, saidaAlmoco, retornoAlmoco, horaSaida, faltou, feriado. Unique compuesto (usuarioId, dataRegistro)."},
+        {"item": "Modelo HistoricoEdicao", "estado": "✅", "detalle": "id, pontoId, editorId, snapshotAnterior (Json), snapshotNovo (Json), justificativa, dataEdicao. Índices en pontoId y editorId."},
+        {"item": "Modelo Sessao", "estado": "✅", "detalle": "id, usuarioId, token (unique), tokenType, ipAddress, userAgent, isActive, criadoEm, expiraEm. Índices en usuarioId, token, expiraEm."},
+        {"item": "Modelo Curso", "estado": "✅", "detalle": "id, empresaId, nome, descricao, ativo, timestamps. FK a Empresa con Cascade."},
+        {"item": "Modelo Turma", "estado": "✅", "detalle": "id, empresaId, nome, cursoId, professorId, diaSemana, horarioInicio, horarioFim, ativo, dataRemocao. FKs a Curso, Empresa, Usuario."},
+        {"item": "Modelo Aula", "estado": "✅", "detalle": "id, empresaId, cursoId, numero, titulo, descricao. FKs a Curso, Empresa."},
+        {"item": "Modelo Cargo", "estado": "✅", "detalle": "id, empresaId, nome, descricao, isProtegido. FK a Empresa con Cascade."},
+        {"item": "Modelo FuncionarioCargo", "estado": "✅", "detalle": "id, empresaId, funcionarioId, cargoId, ativo, dataAtribuicao, dataRemocao, atribuidoPor, removidoPor."},
+        {"item": "Modelo ProfessorCurso", "estado": "✅", "detalle": "id, empresaId, funcionarioId, cursoId, ativo."},
+        {"item": "Modelo TurmaAula", "estado": "✅", "detalle": "id, empresaId, turmaId, aulaId, dataRealizacao, marcadaPor, desmarcadaPor, concluida."},
+        {"item": "Modelo Assinatura (NOVO)", "estado": "✅", "detalle": "id, empresaId (unique), stripeCustomerId, stripeSubscriptionId (unique), status (enum StatusAssinatura), trialEndsAt, currentPeriodStart, currentPeriodEnd, cancelAtPeriodEnd, canceledAt, timestamps. FK a Empresa con Cascade."},
+        {"item": "Modelo StripeEvent (NOVO)", "estado": "✅", "detalle": "id, stripeEventId (unique), type, processedAt, payload (Json). Tabla de idempotencia."},
+        {"item": "Enums", "estado": "✅", "detalle": "TipoUsuario (super_admin, administrador, colaborador), StatusPonto (verde, amarelo, vermelho, incompleto), StatusAssinatura (7 estados: trialing, active, past_due, canceled, incomplete, incomplete_expired, unpaid)"}
+      ]
+    },
+    {
+      "nombre": "2. Backend - Controllers",
+      "score": 95,
+      "items": [
+        {"item": "auth.controller.ts", "estado": "✅", "detalle": "login, logout, refresh, trocarSenha, resetarSenha. Login con insensitive email match. Refresh con session validation. Password strength requirements."},
+        {"item": "ponto.controller.ts", "estado": "✅", "detalle": "marcarPonto, obterHoje, obterEspelho, adicionarDia, editarPonto, exportarEspelho. Validación de domingo/sábado, secuencia de marcación, timezone SP, audit trail en editarPonto."},
+        {"item": "admin.controller.ts", "estado": "✅", "detalle": "listarRelatorioGeral, listarUsuarios, criarUsuario, atualizarUsuario, desativarUsuario, obterRelatorioDetalhado, preencherDiasFaltantes."},
+        {"item": "empresa.controller.ts", "estado": "✅", "detalle": "obterConfigPublica (con slug/fallback), obterMinhaEmpresa, atualizarMinhaEmpresa (con reglas diferenciadas admin vs super_admin)."},
+        {"item": "excel.controller.ts", "estado": "✅", "detalle": "exportarExcelColaborador, exportarExcelAdmin. Lectura de template XLSX, populate por día, footer con datos del funcionario."},
+        {"item": "pedagogico.controller.ts", "estado": "✅", "detalle": "CRUD completo: Cursos, Turmas, Aulas, Cargos, Profesores (atribuir/remover), FuncionarioCargos (atribuir/remover). Scoped por empresaId."},
+        {"item": "superadmin.controller.ts", "estado": "✅", "detalle": "CRUD empresas + admins + FINANCEIRO: listarEmpresasFinanceiro (paginado con filtros), exportarRelatorioFinanceiro (CSV), obterMetricasFinanceiras (MRR, churn, trials), obterTimelineEmpresa."},
+        {"item": "stripe.controller.ts", "estado": "✅", "detalle": "solicitarAssinatura (public, crea empresa+admin+stripe customer+assinatura trial), criarCheckoutSession, criarPortalSession, obterStatusAssinatura, cancelarAssinatura, stripeWebhook (5 handlers + idempotencia via StripeEvent). CPF validation incluido."}
+      ]
+    },
+    {
+      "nombre": "3. Backend - Routes",
+      "score": 92,
+      "items": [
+        {"item": "auth.routes.ts", "estado": "✅", "detalle": "POST /login, POST /logout, POST /refresh, PATCH /password, POST /admin/reset-password/:userId"},
+        {"item": "ponto.routes.ts", "estado": "✅", "detalle": "POST /marcar, POST /adicionar-dia, GET /hoje, GET /espelho, GET /exportar, GET /exportar-excel, PATCH /editar/:id"},
+        {"item": "admin.routes.ts", "estado": "✅", "detalle": "Rutas de relatório, usuarios, cursos, turmas, aulas, cargos, professores, funcionario-cargos. 20+ rutas."},
+        {"item": "empresa.routes.ts", "estado": "✅", "detalle": "GET /empresa/config (pública), GET /admin/empresa, PATCH /admin/empresa"},
+        {"item": "superadmin.routes.ts", "estado": "⚠️", "detalle": "BUG: importa 'exportarEmpresasFinanceiro' pero el controller exporta 'exportarRelatorioFinanceiro'. Causará error en runtime al llamar a /super/empresas/financiero/export."},
+        {"item": "stripe.routes.ts", "estado": "✅", "detalle": "POST /public/solicitar-assinatura, POST /webhook, POST /checkout, GET /portal, GET /status, PATCH /cancel. Con middleware de admin + assinatura."}
+      ]
+    },
+    {
+      "nombre": "4. Backend - Middlewares",
+      "score": 95,
+      "items": [
+        {"item": "auth.ts", "estado": "✅", "detalle": "autenticar (JWT Bearer), exigirAdmin (admin ou super_admin), exigirSuperAdmin. Declaración global de Express.Request.usuario con AuthPayload tipado."},
+        {"item": "assinatura.ts", "estado": "✅", "detalle": "exigirAssinaturaAtiva: bypass super_admin, allowlist de paths (/api/stripe/*, /api/auth/*, /api/public/*, /api/super/*), verificación de status/trial. NOTA: incluye '/admin/assinatura' como ruta backend pero es frontend route."},
+        {"item": "errorHandler.ts", "estado": "✅", "detalle": "Maneja ZodError (422), AppError (código+status), Prisma P2002 (409) y P2025 (404), errores genéricos (500 con detalles en development). Formato padronizado {sucesso, codigo, mensagem}."}
+      ]
+    },
+    {
+      "nombre": "5. Backend - Server",
+      "score": 95,
+      "items": [
+        {"item": "server.ts", "estado": "✅", "detalle": "helmet, cors (origin con lista estática + patrones Cloudflare), raw body parser para Stripe webhook, express.json 5mb, morgan logging, trust proxy, rate limiting (200/15min global + 10/15min login), health check /health, 404 handler, errorHandler global. Todas las rutas montadas correctamente."},
+        {"item": "serverless-http", "estado": "⚠️", "detalle": "Importado en package.json pero no usado en server.ts. Si el deploy es en Netlify/Render como función serverless, debería estar configurado."}
+      ]
+    },
+    {
+      "nombre": "6. Frontend - Core",
+      "score": 88,
+      "items": [
+        {"item": "AuthContext.tsx", "estado": "✅", "detalle": "6-state machine (INICIAL, NO_AUTH, RESTORING, AUTH_ADMIN, AUTH_COLABORADOR, AUTH_SUPER_ADMIN). UsuarioLogado incluye subscriptionStatus, trialEndsAt, daysRemaining, etc. localStorage persist, branding dinámico, loadSubscriptionStatus implementado."},
+        {"item": "AuthContext subscriptionStatus exposure", "estado": "❌", "detalle": "BUG: SubscriptionPage y FinancialDashboardPage intentan desestructurar 'subscriptionStatus' de useAuth(), pero NO está en AuthContextType. La interfaz no lo expone como propiedad directa, solo anidado en usuario."},
+        {"item": "ProtectedRoute.tsx", "estado": "✅", "detalle": "Role checking con redirect inteligente (super_admin→/super, admin→/admin, etc.). Verificación de estado de assinatura con redirección a /admin/assinatura si no hay acceso."},
+        {"item": "api.ts", "estado": "✅", "detalle": "Axios instance con interceptors: inject access token, auto-refresh en 401, clear y redirect si refresh falla."},
+        {"item": "stripe.ts", "estado": "✅", "detalle": "getStripe (lazy load), redirectToCheckout (URL o sessionId), openCustomerPortal, formatCurrency, formatDate, formatDateTime, calculateDaysRemaining, getSubscriptionStatusLabel, validateCPF, formatCPF, maskCPFInput."},
+        {"item": "palette.ts", "estado": "✅", "detalle": "hexToRgb, getLuminance, shouldUseLightText, generatePalette, applyPalette (CSS custom properties), resetPalette. Theming dinámico completo."},
+        {"item": "VITE_STRIPE_PUBLISHABLE_KEY", "estado": "⚠️", "detalle": "El .env.production solo tiene VITE_API_URL. stripe.ts requiere VITE_STRIPE_PUBLISHABLE_KEY - sin ella, getStripe() retorna null y redirectToCheckout() lanza error."}
+      ]
+    },
+    {
+      "nombre": "7. Frontend - Pages",
+      "score": 98,
+      "items": [
+        {"item": "LoginPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "TrocaSenhaPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "DashboardColaborador", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "EspelhoPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "DashboardAdmin", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "GestaoUsuariosPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "RelatorioDetalhadoPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "EmpresaConfigPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "CursosPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "TurmasPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "AulasPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "CargosPage", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "SuperAdminDashboard", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "SuperAdminEmpresaForm", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "SuperAdminEmpresaDetail", "estado": "✅", "detalle": "Presente y funcional."},
+        {"item": "SolicitarAssinaturaPage", "estado": "✅", "detalle": "Formulario completo con validación de email, nome, CPF. Mensajes de error y éxito. Redirección a login tras 3s."},
+        {"item": "SubscriptionPage", "estado": "✅", "detalle": "Panel completo de status, trial banner, detalles de stripe, acciones: checkout, portal, cancelar, reativar. NOTA: desestructura subscriptionStatus de useAuth() que no existe."},
+        {"item": "FinancialDashboardPage", "estado": "✅", "detalle": "Dashboard financeiro super admin: tabla paginada, filtros, métricas (MRR, churn, trials), export CSV, timeline modal. NOTA: field names mismatch con backend (nextBillingDate vs nextChargeDate, falta lastPaymentDate)."}
+      ]
+    },
+    {
+      "nombre": "8. Frontend - App.tsx",
+      "score": 98,
+      "items": [
+        {"item": "Routes configuration", "estado": "✅", "detalle": "18 rutas configuradas con lazy loading + Suspense + Spinner. AuthProvider wrapping. ProtectedRoute con allowedRoles. Redirects: / → /login, * → /login."},
+        {"item": "Rutas Stripe", "estado": "✅", "detalle": "/solicitar-assinatura (pública), /admin/assinatura (admin)."},
+        {"item": "Ruta financiera", "estado": "✅", "detalle": "/super/financiero (super_admin)."},
+        {"item": "Lazy loading", "estado": "✅", "detalle": "8 páginas lazy-loaded: SuperAdminDashboard, SuperAdminEmpresaForm, SuperAdminEmpresaDetail, CursosPage, TurmasPage, AulasPage, CargosPage, SolicitarAssinaturaPage, SubscriptionPage, FinancialDashboardPage."}
+      ]
+    },
+    {
+      "nombre": "9. Documentación",
+      "score": 100,
+      "items": [
+        {"item": "ARCHITECTURE.md", "estado": "✅", "detalle": "Arquitectura full stack, stack tech, flujo de datos, componentes principales."},
+        {"item": "DATABASE.md", "estado": "✅", "detalle": "Documentación actualizada del schema, modelos, enums, relaciones."},
+        {"item": "API.md", "estado": "✅", "detalle": "Documentación de endpoints REST."},
+        {"item": "FRONTEND.md", "estado": "✅", "detalle": "Estructura de páginas, componentes, rutas."},
+        {"item": "DEPLOY.md", "estado": "✅", "detalle": "Guía de deploy en producción."},
+        {"item": "DEVELOPMENT.md", "estado": "✅", "detalle": "Guía de desarrollo local."},
+        {"item": "README.md", "estado": "✅", "detalle": "README principal del proyecto."}
+      ]
+    },
+    {
+      "nombre": "10. Configuración",
+      "score": 95,
+      "items": [
+        {"item": ".env.example backend", "estado": "✅", "detalle": "Todas las vars: NODE_ENV, PORT, DATABASE_URL, JWT secrets, CORS_ORIGINS, STRIPE_* (SECRET_KEY, PUBLISHABLE_KEY, WEBHOOK_SECRET, PRICE_ID), FRONTEND_URL."},
+        {"item": ".env.production frontend", "estado": "⚠️", "detalle": "Solo tiene VITE_API_URL. Falta VITE_STRIPE_PUBLISHABLE_KEY necesario para stripe.ts."},
+        {"item": "backend package.json", "estado": "✅", "detalle": "Scripts: dev, build, start, db:generate, db:push, db:studio, db:seed, db:cleanup, test. Dependencias correctas."},
+        {"item": "frontend package.json", "estado": "✅", "detalle": "Scripts: dev, build, lint, preview, netlify:build. Dependencias actualizadas: React 19, Vite 8, Tailwind 4, Stripe 9."},
+        {"item": "netlify.toml", "estado": "✅", "detalle": "Build: frontend/, publish frontend/dist. Redirects SPA (/* → /index.html). Security headers + cache para assets."},
+        {"item": "vite.config.ts", "estado": "✅", "detalle": "React plugin, Tailwind CSS v4 plugin, host:true, port 8082, proxy /api → localhost:3002."}
+      ]
+    }
+  ],
+  "bugsCriticos": [
+    {
+      "severidad": "CRITICAL",
+      "archivo": "superadmin.routes.ts",
+      "descripcion": "Importa 'exportarEmpresasFinanceiro' del controller, pero el controller exporta 'exportarRelatorioFinanceiro'. Causará TypeError: exportarEmpresasFinanceiro is not a function al acceder a GET /api/super/empresas/financiero/export.",
+      "solucion": "Cambiar import en superadmin.routes.ts: import { ..., exportarRelatorioFinanceiro as exportarEmpresasFinanceiro, ... } o renombrar la exportación en el controller."
+    },
+    {
+      "severidad": "CRITICAL",
+      "archivo": "frontend/src/pages/SubscriptionPage.tsx y FinancialDashboardPage.tsx",
+      "descripcion": "Desestructuran 'subscriptionStatus' de useAuth(), pero AuthContextType NO expone esta propiedad. La interfaz AuthContextType solo tiene: usuario, isLoading, isAuthenticated, empresaBranding, login, logout, loadEmpresaBranding, loadSubscriptionStatus. El subscriptionStatus está anidado dentro de usuario.subscriptionStatus.",
+      "solucion": "Usar usuario.subscriptionStatus en lugar de subscriptionStatus directo de useAuth(), O agregar subscriptionStatus a AuthContextType y exponerlo en el Provider."
+    }
+  ],
+  "bugsMedios": [
+    {
+      "severidad": "MEDIUM",
+      "archivo": "frontend/.env.production",
+      "descripcion": "Falta VITE_STRIPE_PUBLISHABLE_KEY. Sin esta variable de entorno, getStripe() retorna null y redirectToCheckout() lanza 'Stripe não carregado'.",
+      "solucion": "Agregar VITE_STRIPE_PUBLISHABLE_KEY=pk_live_... al .env.production."
+    },
+    {
+      "severidad": "MEDIUM",
+      "archivo": "backend/src/middlewares/assinatura.ts",
+      "descripcion": "La allowlist incluye '/admin/assinatura' como ruta backend, pero es una ruta del frontend React. No tiene sentido en un middleware del servidor Express.",
+      "solucion": "Eliminar '/admin/assinatura' de la allowlist del middleware backend."
+    }
+  ],
+  "imprecisiones": [
+    {
+      "archivo": "superadmin.controller.ts",
+      "descripcion": "El método listarEmpresasFinanceiro retorna objetos con campos en portugués (empresaId, empresaNome, adminEmail, etc.) pero FinancialDashboardPage espera 'nextBillingDate' y 'lastPaymentDate' que no existen en la respuesta. El backend retorna 'nextChargeDate' y no retorna 'lastPaymentDate'."
+    },
+    {
+      "archivo": "FinancialDashboardPage.tsx",
+      "descripcion": "Usa el parámetro 'date_from' y 'date_to' en la query string, pero el backend espera 'trialEndFrom'/'trialEndTo'/'periodEndFrom'/'periodEndTo'. Los filtros de fecha del frontend no coinciden con el backend."
+    },
+    {
+      "archivo": "docs/ARCHITECTURE.md",
+      "descripcion": "La codificación del archivo parece tener problemas de acentos (caracteres como 'ã' muestran '�'). Posible problema de encoding UTF-8 vs Latin1."
+    },
+    {
+      "archivo": "serverless-http en package.json",
+      "descripcion": "serverless-http está en las dependencias del backend pero nunca se usa en server.ts. Si el plan es deploy serverless, falta la adaptación."
+    }
+  ],
+  "resumen": {
+    "completitudFuncional": "El sistema está completo en todas las funcionalidades core: autenticación JWT, registro de ponto con secuencia inteligente, dashboard admin con relatorios, CRUD pedagógico completo (cursos, turmas, aulas, cargos, profesores), panel super admin con gestión de empresas y admins, módulo financiero con métricas MRR/churn/trials, integración Stripe completa (checkout, portal, webhook con 5 eventos + idempotencia), y suscripciones con trial de 15 días.",
+    "bugsEncontrados": "2 bugs críticos que rompen funcionalidad + 2 bugs medios.",
+    "mejorasRecomendadas": [
+      "Corregir import en superadmin.routes.ts (CRÍTICO)",
+      "Exponer subscriptionStatus en AuthContextType o cambiar acceso en SubscriptionPage (CRÍTICO)",
+      "Agregar VITE_STRIPE_PUBLISHABLE_KEY al .env.production",
+      "Eliminar '/admin/assinatura' de allowlist del middleware assinatura.ts",
+      "Sincronizar nombres de campos entre FinancialDashboardPage y el backend",
+      "Agregar serverless-http wrapper si el deploy es serverless",
+      "Agregar tests automatizados (backend jest config presente, frontend sin tests)"
+    ]
+  }
+}
