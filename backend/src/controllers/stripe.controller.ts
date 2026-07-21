@@ -7,7 +7,11 @@ import { AuthPayload } from '../middlewares/auth';
 import { z } from 'zod';
 
 // Initialize Stripe
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+const stripeKey = process.env.STRIPE_SECRET_KEY || 'sk_test_dummy';
+if (!process.env.STRIPE_SECRET_KEY) {
+  console.warn('⚠️ AVISO: STRIPE_SECRET_KEY no está definida. La integración con Stripe fallará.');
+}
+const stripe = new Stripe(stripeKey, {
   apiVersion: '2026-06-24.dahlia',
   typescript: true,
 });
