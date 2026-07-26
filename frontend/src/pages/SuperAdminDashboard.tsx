@@ -9,7 +9,7 @@ interface EmpresaResumo {
   nome: string;
   slug: string;
   ativo: boolean;
-  totalUsuarios: number;
+  totalColaboradores: number;
   totalAdmins: number;
   corPrimaria: string | null;
   logoUrl: string | null;
@@ -133,7 +133,7 @@ export default function SuperAdminDashboard() {
                   <div className="grid grid-cols-2 gap-3 text-[10px]">
                     <div className="flex items-center gap-1.5 text-slate-500">
                       <Users2 size={13} />
-                      <span>{emp.totalUsuarios} colaborador{emp.totalUsuarios !== 1 ? 'es' : ''}</span>
+                      <span>{emp.totalColaboradores} colaborador{emp.totalColaboradores !== 1 ? 'es' : ''}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-slate-500">
                       <Hash size={13} />

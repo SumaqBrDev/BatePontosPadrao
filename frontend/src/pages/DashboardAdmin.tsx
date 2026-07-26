@@ -26,6 +26,7 @@ export default function DashboardAdmin() {
   const { logout, empresaBranding } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
+  const [totalColaboradores, setTotalColaboradores] = useState(0);
   const [loading, setLoading] = useState(true);
   const [empresaInfo, setEmpresaInfo] = useState<EmpresaInfo | null>(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState<{
@@ -44,6 +45,7 @@ export default function DashboardAdmin() {
         api.get('/stripe/status').catch(() => null),
       ]);
       setRelatorio(relRes.data.dados);
+      setTotalColaboradores(relRes.data.totalColaboradores ?? relRes.data.dados.length);
       if (empRes?.data?.dados) {
         setEmpresaInfo(empRes.data.dados);
       }
@@ -122,7 +124,7 @@ export default function DashboardAdmin() {
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: 'Colaboradores',  value: relatorio.length, icone: <Users size={18} />,         sub: 'ativos' },
+            { label: 'Colaboradores',  value: totalColaboradores, icone: <Users size={18} />,         sub: 'ativos' },
             { label: 'Dias Completos', value: totalCompletos,    icone: <TrendingUp size={18} />,    sub: 'este mês' },
             { label: 'Irregulares',    value: totalProblemas,    icone: <AlertTriangle size={18} />, sub: 'este mês' },
             { label: 'Período',        value: mesAtual,           icone: <Clock size={18} />,         sub: String(anoAtual) },

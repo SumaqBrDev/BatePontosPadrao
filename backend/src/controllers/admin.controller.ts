@@ -63,7 +63,16 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
     problemas:    u.registros.filter(r => r.status === 'vermelho').length,
   }));
 
-  return res.json({ sucesso: true, dados: relatorio, periodo: `${String(m + 1).padStart(2, '0')}/${a}` });
+  const totalColaboradores = usuarios.filter(u => u.tipo === 'colaborador').length;
+  const totalAdmins = usuarios.filter(u => u.tipo === 'administrador').length;
+
+  return res.json({
+    sucesso: true,
+    dados: relatorio,
+    periodo: `${String(m + 1).padStart(2, '0')}/${a}`,
+    totalColaboradores,
+    totalAdmins,
+  });
 }
 
 export async function listarUsuarios(req: Request, res: Response) {

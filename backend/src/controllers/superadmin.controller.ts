@@ -68,11 +68,16 @@ export async function listarEmpresas(req: Request, res: Response) {
     orderBy: { criadoEm: 'desc' },
   });
 
-  // Calcular totalAdmins para cada empresa
+  // Calcular totalColaboradores e totalAdmins para cada empresa
   const dados = await Promise.all(empresas.map(async (emp) => {
-    const totalAdmins = await prisma.usuario.count({
-      where: { empresaId: emp.id, tipo: 'administrador', deletedAt: null },
-    });
+    const [totalColaboradores, totalAdmins] = await Promise.all([
+      prisma.usuario.count({
+        where: { empresaId: emp.id, tipo: 'colaborador', deletedAt: null },
+      }),
+      prisma.usuario.count({
+        where: { empresaId: emp.id, tipo: 'administrador', deletedAt: null },
+      }),
+    ]);
     return {
       id: emp.id,
       nome: emp.nome,
@@ -81,7 +86,7 @@ export async function listarEmpresas(req: Request, res: Response) {
       corPrimaria: emp.corPrimaria,
       ativo: emp.ativo,
       criadoEm: emp.criadoEm,
-      totalUsuarios: emp._count.usuarios,
+      totalColaboradores,
       totalAdmins,
     };
   }));
