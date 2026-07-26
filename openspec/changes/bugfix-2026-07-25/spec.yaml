@@ -1,0 +1,194 @@
+# SDD Spec: Bugfix QA Report 2026-07-25
+change_name: bugfix-2026-07-25
+version: 1.0
+status: specified
+created: 2026-07-26T13:34-03:00
+project: BatePontosPadrao
+
+## Slice S1: auth_trocasenha
+### Bugs: QA-002 (Alta), QA-001 (Media)
+
+#### QA-002: trocarSenha enforcement not working
+**Spec**: When user has `trocarSenha: true` (first login), ALL routes except `/trocar-senha` and `/login` MUST redirect to `/trocar-senha` immediately.
+
+**Acceptance Criteria**:
+1. Admin with `trocarSenha=true` → login → redirect to `/trocar-senha` (NOT `/admin`)
+2. Colaborador with `trocarSenha=true` → login → redirect to `/trocar-senha` (NOT `/dashboard`)
+3. After password change → redirect to appropriate dashboard by role
+4. ProtectedRoute blocks ALL routes if `usuario.trocarSenha === true` (except super_admin which doesn't have this flag)
+5. AuthContext restoreSession redirects immediately if `user.trocarSenha === true`
+
+**Technical Implementation**:
+- `frontend/src/components/ProtectedRoute.tsx`: Add check at TOP of component, before role checks
+- `frontend/src/contexts/AuthContext.tsx`: In `restoreSession`, after setting user, if `user.trocarSenha` → navigate to `/trocar-senha`
+- `frontend/src/pages/LoginPage.tsx`: After login, check `user.trocarSenha` before role-based navigation
+- `frontend/src/pages/TrocaSenhaPage.tsx`: On success, navigate by role (admin→/admin, super_admin→/super, colab→/dashboard)
+
+#### QA-001: Login min 6 chars validation missing
+**Spec**: Frontend Login form MUST validate password length >= 6 BEFORE submitting request.
+
+**Acceptance Criteria**:
+1. Password field shows error "A senha deve ter ao menos 6 caracteres." when length < 6
+2. Form does NOT submit when password < 6 chars
+3. Error clears when password reaches 6 chars
+4. Zod schema enforces `.min(6, 'A senha deve ter ao menos 6 caracteres.')`
+
+**Technical Implementation**:
+- `frontend/src/pages/LoginPage.tsx`: Update `loginSchema` zod validation
+- Already partially done in WD (seen in diff) — verify and commit
+
+---
+
+## Slice S2: ponto_sabado_status
+### Bug: QA-006 (Alta)
+
+#### QA-006: Saturday jornada incomplete status
+**Spec**: Saturday with BOTH Entrada AND Saida MUST show status "verde" (complete), totalTrabalhado calculated, dashboard shows "Completo", espelho shows "Verde" / "Completo" with 1 Completo in monthly summary.
+
+**Acceptance Criteria**:
+1. `marcarPonto` for Saturday Saida → recalculates status → saves `status: 'verde'`, `totalTrabalhado: "HH:mm"`, `tempoAlmoco: null`
+2. `editarPonto` for Saturday → same recalculation
+3. `obterEspelho` → returns calculated status for each record (not just stored)
+4. Dashboard "Resumo de Hoje" for Saturday complete → shows "Completo" badge
+5. Espelho monthly summary → Saturday complete counts as "1 Completo", 0 Parciais
+
+**Technical Implementation**:
+- `backend/src/controllers/ponto.controller.ts`: Function `calcularTotaisERegistro(registro, dow)` already implemented in WD
+  - Saturday (dow=6): if both entrada AND saida exist → status='verde', totalTrabalhado=diff, tempoAlmoco=null
+  - Sunday (dow=0): always incompleto
+  - Mon-Fri: 4 marks logic (existing)
+- Must be called in: `marcarPonto` (after create), `editarPonto` (after update), `obterEspelho` (map over results)
+- WD diff shows this is implemented — verify and commit
+
+---
+
+## Slice S3: branding_dinamico
+### Bug: QA-005 (Media)
+
+#### QA-005: Company branding not applied after login
+**Spec**: After login, admin and colaborador MUST see their company's `corPrimaria` and `logoUrl` applied as CSS variables and header logo.
+
+**Acceptance Criteria**:
+1. Login → AuthContext restores session → calls `loadEmpresaBranding()` for admin/colaborador (NOT super_admin)
+2. `loadEmpresaBranding()` → GET `/api/admin/empresa` (admin) or `/api/empresa/config` (colaborador)
+3. Response: `{ nome, slug, logoUrl, corPrimaria, cargaHorariaDiaria, tempoAlmocoMaximo }`
+4. AuthContext applies: `applyPalette(corPrimaria)` + sets `logoUrl` in context
+5. DashboardAdmin header shows logo + uses `--color-primary` CSS variable
+6. DashboardColaborador header uses `--color-primary` for buttons
+7. LoginPage ALWAYS uses default `#a6d63d` (resetPalette + force defaults)
+8. Super Admin dashboard uses neutral/default theme
+
+**Technical Implementation**:
+- `frontend/src/contexts/AuthContext.tsx`:
+  - Add `empresaBranding: { nome, slug, logoUrl, corPrimaria } | null` to state
+  - `loadEmpresaBranding()` fetches config based on role
+  - `applyPalette(corPrimaria)` sets CSS variables on `:root`
+  - Super admin: `empresaBranding = null`, `resetPalette()`
+- `frontend/src/pages/LoginPage.tsx`: `useEffect(() => { resetPalette(); forceBatePontosDefaults(); }, [])`
+- `frontend/src/pages/DashboardAdmin.tsx`: Load branding on mount, display logo
+- `frontend/src/pages/Dashboard.tsx` (colaborador): Uses CSS variables already
+- Backend: `/api/admin/empresa` (exists), `/api/empresa/config` (public, exists) — verify both return `corPrimaria` and `logoUrl`
+
+---
+
+## Slice S4: kpis_corretos
+### Bug: QA-004 (Media)
+
+#### QA-004: Admin counted as collaborator in KPIs
+**Spec**: "Colaboradores ativos" KPI MUST count ONLY users with `perfil === 'colaborador'` (or `tipo === 'colaborador'`). Administrators (`perfil === 'administrador'`) are separate.
+
+**Acceptance Criteria**:
+1. Admin Dashboard KPI "Colaboradores ativos" → counts only colaboradores
+2. Super Admin Dashboard company cards → "X colaboradores" counts only colaboradores
+3. Backend queries filter by `perfil === 'colaborador'` for collaborator counts
+4. Admin user shown separately as "1 admin" or similar
+
+**Technical Implementation**:
+- `backend/src/controllers/admin.controller.ts`: `listarUsuarios` already returns all users — frontend filters, OR add query param `?perfil=colaborador`
+- `backend/src/controllers/superadmin.controller.ts`: `listarEmpresas` aggregates — change `totalUsuarios` to `totalColaboradores` (filter perfil='colaborador') + `totalAdmins`
+- `frontend/src/pages/DashboardAdmin.tsx`: Count `usuarios.filter(u => u.perfil === 'colaborador' && u.ativo).length`
+- `frontend/src/pages/SuperAdminDashboard.tsx`: Use `totalColaboradores` from API instead of `totalUsuarios`
+
+---
+
+## Slice S5: cpf_validation_forms
+### Bugs: BUG-001 (Media, documented), QA-003 (Baja)
+
+#### BUG-001: CPF validation missing check digits
+**Spec**: CPF input MUST validate 11-digit format AND check digits (DV1, DV2) using standard Brazilian algorithm.
+
+**Acceptance Criteria**:
+1. Frontend: Real-time validation on CPF input — shows error if invalid DV
+2. Backend: Zod schema validates CPF format + DV on create/update user and create empresa (admin CPF)
+3. Invalid CPF (wrong DV) → 422 validation error
+4. Valid CPF formats accepted: `123.456.789-09`, `12345678909`, `123 456 789 09`
+
+**Algorithm**:
+```typescript
+function validarCPF(cpf: string): boolean {
+  const nums = cpf.replace(/\D/g, '');
+  if (nums.length !== 11 || /^(\d)\1{10}$/.test(nums)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += parseInt(nums[i]) * (10 - i);
+  let dv1 = (sum * 10) % 11; if (dv1 === 10) dv1 = 0;
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += parseInt(nums[i]) * (11 - i);
+  let dv2 = (sum * 10) % 11; if (dv2 === 10) dv2 = 0;
+  return dv1 === parseInt(nums[9]) && dv2 === parseInt(nums[10]);
+}
+```
+
+**Technical Implementation**:
+- `frontend/src/utils/cpf.ts`: Export `validarCPF`, `formatarCPF`
+- `frontend/src/pages/EmpresaForm.tsx` (SuperAdmin): Add CPF validation to Zod schema
+- `frontend/src/components/UsuarioForm.tsx` (Admin): Add CPF validation to Zod schema
+- `backend/src/controllers/usuario.controller.ts` / `empresa.controller.ts`: Add CPF validation in Zod schemas
+
+#### QA-003: Form error messages don't clear on correction
+**Spec**: Form validation errors MUST clear immediately when field value becomes valid (onChange/onBlur), not only on submit.
+
+**Acceptance Criteria**:
+1. SuperAdmin EmpresaForm: Name/Slug error messages disappear when user types valid value
+2. Uses controlled inputs with validation onChange or onBlur
+3. React Hook Form `mode: "onChange"` or `mode: "onBlur"`
+
+**Technical Implementation**:
+- `frontend/src/pages/SuperAdminEmpresaForm.tsx`: Ensure `useForm({ mode: 'onChange' })` or manual onChange validation
+
+---
+
+## Slice S6: regressao_completa
+### All bugs — Full regression test
+
+**Spec**: Execute ALL 29 test cases from QA report against fixed codebase deployed to production.
+
+**Acceptance Criteria**:
+- 29/29 Pass (or documented exclusions from Section 10)
+- 0 Alta, 0 Media bugs remaining
+- Application 100% conformant with PRODUCT.md
+
+**Test Execution**:
+1. Deploy fixed build to Netlify (frontend) + Render (backend)
+2. Re-run TC-001 through TC-029
+3. Document results
+4. Update state.yaml to `verified`
+
+---
+
+## Cross-Cutting Concerns
+
+### Testing Requirements
+- Unit tests for `calcularTotaisERegistro` (S2)
+- Unit tests for `validarCPF` (S5)
+- Integration tests for trocarSenha flow (S1)
+- Integration tests for branding load (S3)
+- Integration tests for KPI queries (S4)
+
+### Deployment
+- Frontend: Netlify (auto-deploy from main)
+- Backend: Render (auto-deploy from main, runs `prisma migrate deploy`)
+- Database: Supabase/PostgreSQL
+
+### Rollback Plan
+- `git revert` last commit
+- Re-deploy previous working commit

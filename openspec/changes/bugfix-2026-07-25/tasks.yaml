@@ -1,0 +1,227 @@
+# SDD Tasks: Bugfix QA Report 2026-07-25
+change_name: bugfix-2026-07-25
+version: 1.0
+status: tasks_defined
+created: 2026-07-26T13:34-03:00
+project: BatePontosPadrao
+
+## Execution Order
+S1+S2 (parallel) → S3+S4 (parallel) → S5 → S6
+
+---
+
+## SLICE S1: auth_trocasenha
+### Bugs: QA-002 (Alta), QA-001 (Media)
+
+#### [x] S1-T1: LoginPage - min 6 chars validation (QA-001)
+- File: `frontend/src/pages/LoginPage.tsx`
+- Change: Update Zod schema `senha: z.string().min(6, 'A senha deve ter ao menos 6 caracteres.')`
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+#### [x] S1-T2: AuthContext - trocarSenha guard on login/restore (QA-002)
+- File: `frontend/src/contexts/AuthContext.tsx`
+- Change: Add `navigate('/trocar-senha')` when `user.trocarSenha === true` in login handler + restoreSession
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+#### [x] S1-T3: ProtectedRoute - trocarSenha guard at top (QA-002)
+- File: `frontend/src/components/ProtectedRoute.tsx`
+- Change: Add check BEFORE role check: `if (usuario?.trocarSenha) return <Navigate to="/trocar-senha" replace />;`
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+#### [x] S1-T4: LoginPage - redirect after login if trocarSenha (QA-002)
+- File: `frontend/src/pages/LoginPage.tsx`
+- Change: After successful login, if `user.trocarSenha`, redirect to `/trocar-senha`
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+#### [x] S1-T5: TrocaSenhaPage - role-based redirect on success (QA-002)
+- File: `frontend/src/pages/TrocaSenhaPage.tsx`
+- Change: On success, redirect by role: admin→/admin, super_admin→/super, colab→/dashboard (instead of navigate(-1))
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+---
+
+## SLICE S2: ponto_sabado_status
+### Bug: QA-006 (Alta)
+
+#### [x] S2-T1: Implement calcularTotaisERegistro function (QA-006)
+- File: `backend/src/controllers/ponto.controller.ts`
+- Change: Add `calcularTotaisERegistro(registro, dow)` function
+- Status: ✅ In WD (verified in diff)
+- Dependencies: None
+
+#### [x] S2-T2: Recalculate status on marcarPonto (QA-006)
+- File: `backend/src/controllers/ponto.controller.ts`
+- Change: After registro insert, call calcularTotaisERegistro, UPDATE status/totalTrabalhado/tempoAlmoco
+- Status: ✅ In WD (verified in diff)
+- Dependencies: S2-T1
+
+#### [x] S2-T3: Recalculate status on editarPonto (QA-006)
+- File: `backend/src/controllers/ponto.controller.ts`
+- Change: After update, call calcularTotaisERegistro, UPDATE
+- Status: ✅ In WD (verified in diff)
+- Dependencies: S2-T1
+
+#### [x] S2-T4: Calculate status on obterEspelho (QA-006)
+- File: `backend/src/controllers/ponto.controller.ts`
+- Change: Map over registros and recalculate before returning
+- Status: ✅ In WD (verified in diff)
+- Dependencies: S2-T1
+
+---
+
+## SLICE S3: branding_dinamico
+### Bug: QA-005 (Media)
+
+#### [ ] S3-T1: AuthContext - add empresaBranding state + loadEmpresaBranding
+- File: `frontend/src/contexts/AuthContext.tsx`
+- Change:
+  - Add `EmpresaBranding` type with `{ nome, slug, logoUrl, corPrimaria }`
+  - Add `empresaBranding` state + setter to AuthContextType
+  - Create `loadEmpresaBranding()`: GET `/api/admin/empresa` → applyPalette(corPrimaria) → setState
+  - Call on login + restoreSession for admin/colaborador (NOT super_admin)
+  - Super admin: set null, resetPalette()
+- Dependencies: None
+
+#### [ ] S3-T2: LoginPage - force default theme
+- File: `frontend/src/pages/LoginPage.tsx`
+- Change: Verify `useEffect(() => { resetPalette(); forceBatePontosDefaults(); }, [])` exists
+- Note: May already be implemented, verify
+- Dependencies: None
+
+#### [ ] S3-T3: DashboardAdmin - load branding on mount
+- File: `frontend/src/pages/DashboardAdmin.tsx`
+- Change: Load branding via AuthContext or direct API call on mount
+- Dependencies: S3-T1
+
+#### [ ] S3-T4: Dashboard colaborador - verify CSS variables applied
+- File: `frontend/src/pages/Dashboard.tsx`
+- Change: Verify that buttons/header use `--color-primary` var (already should)
+- Dependencies: S3-T1
+
+---
+
+## SLICE S4: kpis_corretos
+### Bug: QA-004 (Media)
+
+#### [ ] S4-T1: Backend - admin.controller obterDashboard separate counts
+- File: `backend/src/controllers/admin.controller.ts`
+- Change: `obterDashboard` → add query: count WHERE tipo='colaborador' AND ativo (totalColaboradores), count WHERE tipo='administrador' AND ativo (totalAdmins)
+- Dependencies: None
+
+#### [ ] S4-T2: Backend - superadmin.controller listarEmpresas separate counts
+- File: `backend/src/controllers/superadmin.controller.ts`
+- Change: `listarEmpresas` → change `totalUsuarios` to `totalColaboradores` (filter tipo='colaborador') + `totalAdmins` (filter tipo='administrador')
+- Dependencies: None
+
+#### [ ] S4-T3: Frontend - DashboardAdmin KPI fix
+- File: `frontend/src/pages/DashboardAdmin.tsx`
+- Change: Use `totalColaboradores` from API response instead of `totalUsuarios`
+- Dependencies: S4-T1
+
+#### [ ] S4-T4: Frontend - SuperAdmin Dashboard cards fix
+- File: `frontend/src/pages/SuperAdminDashboard.tsx`
+- Change: Display `totalColaboradores` + `totalAdmins` in company cards
+- Dependencies: S4-T2
+
+---
+
+## SLICE S5: cpf_validation_forms
+### Bugs: BUG-001 (Media), QA-003 (Baja)
+
+#### [ ] S5-T1: Create CPF validator utility (frontend)
+- File: `frontend/src/utils/cpf.ts` (NEW)
+- Change: Export `validarCPF(cpf: string): boolean` and `formatarCPF(cpf: string): string`
+- Algorithm: Length=11, not all same digit, calculate DV1+DV2
+- Dependencies: None
+
+#### [ ] S5-T2: Add CPF validation to SuperAdmin EmpresaForm
+- File: `frontend/src/pages/SuperAdminEmpresaForm.tsx`
+- Change: Add `validarCPF` to Zod schema for admin CPF field
+- Dependencies: S5-T1
+
+#### [ ] S5-T3: Add CPF validation to UsuarioForm
+- File: `frontend/src/components/UsuarioForm.tsx`
+- Change: Add `validarCPF` to Zod schema for CPF field
+- Dependencies: S5-T1
+
+#### [ ] S5-T4: Fix QA-003 - form error clearing
+- File: `frontend/src/pages/SuperAdminEmpresaForm.tsx`
+- Change: Set `useForm({ mode: 'onChange' })` or add onChange validation
+- Dependencies: None
+
+#### [ ] S5-T5: Add CPF validation to backend Zod schemas
+- Files: `backend/src/controllers/usuario.controller.ts`, `backend/src/controllers/empresa.controller.ts`
+- Change: Add `validarCPF` function and Zod `.refine()` for CPF fields
+- Dependencies: None
+
+---
+
+## SLICE S6: regressao_completa
+### Full regression testing
+
+#### [ ] S6-T1: Commit S1+S2 code
+- Action: `git add` modified files + `git commit -m "fix: S1 auth trocarSenha enforcement + S2 ponto sabado status recalculation"`
+- Dependencies: S1-T1..S1-T5, S2-T1..S2-T4
+
+#### [ ] S6-T2: Implement S3 (branding)
+- Action: Implement S3-T1..S3-T4
+- Dependencies: None
+
+#### [ ] S6-T3: Implement S4 (KPIs)
+- Action: Implement S4-T1..S4-T4
+- Dependencies: None
+
+#### [ ] S6-T4: Implement S5 (CPF + form errors)
+- Action: Implement S5-T1..S5-T5
+- Dependencies: None
+
+#### [ ] S6-T5: Build verification
+- Action: `cd backend && npm run build` + `cd frontend && npm run build`
+- Dependencies: S6-T1..S6-T4
+
+#### [ ] S6-T6: Commit all remaining fixes
+- Action: `git add` + `git commit -m "fix: S3 branding pipeline, S4 KPI counts, S5 CPF validation + form errors"`
+- Dependencies: S6-T5
+
+#### [ ] S6-T7: Deploy to production
+- Action: `git push` → Netlify auto-deploy frontend + Render auto-deploy backend
+- Dependencies: S6-T6
+
+#### [ ] S6-T8: Run full regression (TC-001 through TC-029)
+- Action: Execute all 29 test cases against production
+- Dependencies: S6-T7
+
+#### [ ] S6-T9: Update state.yaml → verified
+- Action: Update state.yaml to `status: verified`
+- Dependencies: S6-T8
+
+#### [ ] S6-T10: Archive SDD change
+- Action: `mem_save` session summary, finalize
+- Dependencies: S6-T9
+
+---
+
+## Task Summary
+
+| Slice | Completed | Pending | Total |
+|-------|-----------|---------|-------|
+| S1 | 5 | 0 | 5 |
+| S2 | 4 | 0 | 4 |
+| S3 | 0 | 4 | 4 |
+| S4 | 0 | 4 | 4 |
+| S5 | 0 | 5 | 5 |
+| S6 | 0 | 10 | 10 |
+| **Total** | **9** | **27** | **36** |
+
+## Effort Estimate
+- S1+S2: ✅ Already implemented in WD (verify + commit = 15 min)
+- S3: ~45 min (AuthContext branding pipeline)
+- S4: ~30 min (backend + frontend KPI fixes)
+- S5: ~45 min (CPF utility + validation)
+- S6: ~60 min (build, deploy, regression)
+- **Total**: ~3h

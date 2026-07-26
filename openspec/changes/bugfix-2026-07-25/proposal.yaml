@@ -1,0 +1,67 @@
+# SDD Proposal: Bugfix QA Report 2026-07-25
+change_name: bugfix-2026-07-25
+version: 1.0
+status: proposed
+created: 2026-07-26T13:34-03:00
+source: QA Report production Netlify (commit 8951c57)
+project: BatePontosPadrao
+
+## Problem Statement
+Production QA executed on 25/07/2026 against PRODUCT.md v1.0.0 (commit 8951c57) revealed 8 failures out of 29 test cases. The application is **not conformant** with the specification. Six new bugs and one previously documented bug were identified.
+
+## Bugs Identified (from QA Report)
+
+| Bug ID | Severity | Module | Slice | Description |
+|--------|----------|--------|-------|-------------|
+| QA-002 | Alta | Auth | S1 | `trocarSenha=true` não bloqueia acesso — admin/colaborador acessam dashboards sem trocar senha |
+| QA-006 | Alta | Ponto | S2 | Jornada completa de sábado permanece pendente/parcial no dashboard e espelho |
+| QA-005 | Media | Branding | S3 | Branding configurado por empresa não aplicado após login (usa padrão `#a6d63d`) |
+| QA-004 | Media | Dashboard | S4 | KPI "Colaboradores ativos" conta administradores como colaboradores |
+| QA-001 | Media | Auth | S1 | Login não valida frontend min 6 chars — envia request com senha curta |
+| BUG-001 | Media | CPF/Forms | S5 | CPF sem validação de dígitos verificadores (11 CPFs inválidos aceitos) |
+| QA-003 | Baja | Forms | S5 | Mensagens de erro de Nome/Slug não limpam ao corrigir valores |
+
+## Slices & Execution Order
+
+| Slice | Bugs | Status | Priority |
+|-------|------|--------|----------|
+| **S1: auth_trocasenha** | QA-002, QA-001 | 🟡 Code in WD (uncommitted) | 1 |
+| **S2: ponto_sabado_status** | QA-006 | 🟡 Code in WD (uncommitted) | 1 |
+| **S3: branding_dinamico** | QA-005 | ⬜ Not implemented | 2 |
+| **S4: kpis_corretos** | QA-004 | ⬜ Not implemented | 2 |
+| **S5: cpf_validation_forms** | BUG-001, QA-003 | ⬜ Not implemented | 3 |
+| **S6: regressao_completa** | All | ⬜ Not implemented | 4 |
+
+**Execution Order:** S1+S2 parallel → S3+S4 parallel → S5 → S6
+
+## Scope
+
+### In Scope
+- Fix all 7 bugs listed above
+- Commit S1+S2 code already in working directory
+- Implement S3, S4, S5 fixes
+- Full regression testing (S6)
+- Update state.yaml with progress
+- Deploy to production for final verification
+
+### Out of Scope
+- Features not covered by PRODUCT.md
+- Tests from Section 10 of QA report (explicitly excluded)
+- Stripe/Financeiro routes (not verified in QA)
+- Accessibility improvements
+
+## Success Criteria
+- 29/29 test cases Pass (or justified exclusions)
+- 0 bugs with severity Alta
+- 0 bugs with severity Media
+- Application 100% conformant with PRODUCT.md
+
+## Risks
+- S1+S2 code in WD needs verification against actual bugs (QA-002, QA-001, QA-006)
+- Branding (S3) requires both backend config loading and frontend CSS variable application
+- KPI fix (S4) requires backend query change + frontend display fix
+- CPF validation (S5) requires algorithm implementation in both frontend and backend
+- Regression (S6) requires full test execution against production
+
+## Next Phase
+→ **Spec**: Detailed technical specifications for each slice fix

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { applyPalette, resetPalette, forceBatePontosDefaults } from '../utils/palette';
+import { applyPalette, resetPalette } from '../utils/palette';
 
 export interface UsuarioLogado {
   id: string;

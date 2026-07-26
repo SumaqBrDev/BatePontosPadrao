@@ -1,0 +1,53 @@
+# SDD State: Bugfix QA Report 2026-07-25
+change_name: bugfix-2026-07-25
+status: applying
+created: 2026-07-25T23:52-03:00
+explored: 2026-07-26T11:25-03:00
+proposed: 2026-07-26T13:34-03:00
+specified: 2026-07-26T13:34-03:00
+designed: 2026-07-26T13:34-03:00
+tasks_defined: 2026-07-26T13:34-03:00
+applying_started: 2026-07-26T13:44-03:00
+source: QA Report production Netlify (commit 8951c57)
+bugs:
+  - id: QA-002, severity: alta, module: auth, slice: S1
+  - id: QA-006, severity: alta, module: ponto, slice: S2
+  - id: QA-005, severity: media, module: branding, slice: S3
+  - id: QA-004, severity: media, module: dashboard, slice: S4
+  - id: QA-001, severity: media, module: auth, slice: S1
+  - id: BUG-001, severity: media, module: cpf, slice: S5
+  - id: QA-003, severity: baja, module: forms, slice: S5
+slices:
+  - S1: auth_trocasenha
+  - S2: ponto_sabado_status
+  - S3: branding_dinamico
+  - S4: kpis_corretos
+  - S5: cpf_validation_forms
+  - S6: regressao_completa
+execution_order: S1+S2 parallel → S3+S4 parallel → S5 → S6
+goal: Aplicativo 100% conforme PRODUCT.md
+
+# SDD Phase Tracking
+sdd_phases:
+  init: 2026-07-25T23:52-03:00
+  onboard: 2026-07-26T11:25-03:00
+  explore: 2026-07-26T11:25-03:00
+  propose: 2026-07-26T13:34-03:00
+  spec: 2026-07-26T13:34-03:00
+  design: 2026-07-26T13:34-03:00
+  tasks: 2026-07-26T13:34-03:00
+  apply: in_progress
+  verify: pending
+  archive: pending
+
+# Planning artifacts
+artifacts:
+  proposal: openspec/changes/bugfix-2026-07-25/proposal.yaml
+  spec: openspec/changes/bugfix-2026-07-25/spec.yaml
+  design: openspec/changes/bugfix-2026-07-25/design.yaml
+  tasks: openspec/changes/bugfix-2026-07-25/tasks.yaml
+
+# Status
+tasks_completed: 9  # S1 (5) + S2 (4) - committed
+tasks_pending: 27   # S3 (4) + S4 (4) + S5 (5) + S6 (10)
+s1_s2_commit: b4e9642

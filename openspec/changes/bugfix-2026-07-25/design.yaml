@@ -1,0 +1,215 @@
+# SDD Design: Bugfix QA Report 2026-07-25
+change_name: bugfix-2026-07-25
+version: 1.0
+status: designed
+created: 2026-07-26T13:34-03:00
+project: BatePontosPadrao
+
+## Architecture Overview
+
+### Bug-Solution Mapping
+
+| Bug ID | Severity | Layer | Solution Type | Files Affected |
+|--------|----------|-------|---------------|----------------|
+| QA-002 | Alta | Frontend | Auth guard + redirect | ProtectedRoute, AuthContext, LoginPage, TrocaSenhaPage |
+| QA-006 | Alta | Backend | Status recalculation engine | ponto.controller.ts |
+| QA-005 | Media | Frontend+Backend | Branding load pipeline | AuthContext, DashboardAdmin, Dashboard |
+| QA-004 | Media | Backend+Frontend | Query filter fix | admin.controller, superadmin.controller, DashboardAdmin |
+| QA-001 | Media | Frontend | Zod schema update | LoginPage |
+| BUG-001 | Media | Frontend+Backend | CPF validator utility | cpf.ts, zod schemas in controllers |
+| QA-003 | Baja | Frontend | Form validation mode | SuperAdminEmpresaForm |
+
+---
+
+## Detailed Design
+
+### S1: auth_trocasenha (QA-002 + QA-001)
+
+#### QA-002: trocarSenha enforcement
+**Design Decision**: Guard a nivel de ruta + redirect inmediato en AuthContext.
+
+**Flow**:
+```
+Login → API response { trocarSenha: true }
+→ AuthContext.setUsuario() 
+→ Check: trocarSenha? → navigate('/trocar-senha', {replace:true})
+→ ProtectedRoute: antes de cualquier role check → if(usuario.trocarSenha) → redirect to /trocar-senha
+→ TrocaSenhaPage: success → navigate by role (/admin, /super, /dashboard)
+```
+
+**File Changes**:
+- `frontend/src/components/ProtectedRoute.tsx`: Add `trocarSenha` check at TOP, before role check and subscription check
+- `frontend/src/contexts/AuthContext.tsx`: In `onLoginSuccess` callback + `restoreSession`, check and redirect
+- `frontend/src/pages/LoginPage.tsx`: After successful login, check `user.trocarSenha` → redirect
+- `frontend/src/pages/TrocaSenhaPage.tsx`: On success, role-based redirect instead of `navigate(-1)`
+
+**Data Flow**:
+```
+API /auth/login → { usuario: { trocarSenha: true, tipo: 'administrador', ... } }
+→ Frontend stores in localStorage
+→ AuthContext reads and redirects
+→ ProtectedRoute enforces
+```
+
+#### QA-001: Login min 6 chars
+**Design Decision**: Simple Zod schema change in LoginPage.
+
+**File Changes**:
+- `frontend/src/pages/LoginPage.tsx`: `senha: z.string().min(6, 'A senha deve ter ao menos 6 caracteres.')`
+
+---
+
+### S2: ponto_sabado_status (QA-006)
+
+**Design Decision**: Centralized recalculation function that computes status and totals deterministically from raw marcações.
+
+**Algorithm** (already implemented in WD):
+```
+calcularTotaisERegistro(registro, dow):
+  - Sunday (dow=0) → status='incompleto', totalTrabalhado=null, tempoAlmoco=null
+  - Saturday (dow=6):
+    - No entrada + no saida → incompleto
+    - Entrada + no saida → incompleto
+    - Entrada + saida → status='verde', totalTrabalhado=diff(entrada, saida), tempoAlmoco=null
+  - Mon-Fri (dow=1-5):
+    - 4 marks present → verde
+    - 3 marks → amarelo
+    - 1-2 marks → vermelho
+    - 0 marks → incompleto
+    - totalTrabalhado = (saidaAlmoco - entrada) + (horaSaida - retornoAlmoco)
+    - tempoAlmoco = retornoAlmoco - saidaAlmoco
+```
+
+**Call sites** (already in WD):
+- `marcarPonto` → after insert, recalculate and UPDATE status/totalTrabalhado/tempoAlmoco
+- `editarPonto` → after update, recalculate
+- `obterEspelho` → map over results and recalculate before returning (for safety)
+
+**File Changes** (verified in WD):
+- `backend/src/controllers/ponto.controller.ts`: Already modified with `calcularTotaisERegistro`
+
+---
+
+### S3: branding_dinamico (QA-005)
+
+**Design Decision**: Branding pipeline with 3 layers:
+1. **LoginPage**: Always forces `resetPalette()` + default BatePontosApp theme
+2. **AuthContext**: After login, loads empresa branding config via API
+3. **Dashboard layer**: CSS variables applied for company-specific colors
+
+**Flow**:
+```
+Login:
+  POST /api/auth/login → { usuario: { empresaId, empresaSlug, ... } }
+  → AuthContext: setUsuario()
+  → super_admin? → empresaBranding=null, resetPalette()
+  → admin/colaborador? → loadEmpresaBranding()
+  
+loadEmpresaBranding():
+  GET /api/admin/empresa (admin) or GET /api/empresa/config (colaborador)
+  → { corPrimaria, logoUrl, nome, slug, ... }
+  → applyPalette(corPrimaria)
+  → setEstado({ ...empresaBranding: data })
+  → header shows logo + theme color
+
+Logout:
+  → resetPalette()
+  → forceBatePontosDefaults()
+```
+
+**File Changes**:
+- `frontend/src/contexts/AuthContext.tsx`:
+  - Add `empresaBranding: EmpresaBranding | null` to AuthContextType
+  - Add `loadEmpresaBranding()` method
+  - Call on login + session restore (except super_admin)
+- `frontend/src/pages/LoginPage.tsx`: Already has `resetPalette()` — verify `forceBatePontosDefaults` exists
+- `frontend/src/pages/DashboardAdmin.tsx`: Show logo + use CSS variables
+- `frontend/src/pages/Dashboard.tsx` (colaborador): Already uses CSS variables
+
+**API Verification**:
+- GET `/api/admin/empresa` (admin): Returns `{ nome, slug, logoUrl, corPrimaria, cargaHorariaDiaria, tempoAlmocoMaximo }`
+- GET `/api/empresa/config` (public): Same payload — verify it exists
+
+---
+
+### S4: kpis_corretos (QA-004)
+
+**Design Decision**: Two approaches combined — backend returns both totals, frontend displays correctly.
+
+**Backend**:
+- `admin.controller.ts` `obterDashboard`: Return `totalColaboradores` (count WHERE tipo='colaborador' AND ativo=true) + `totalAdmins` (count WHERE tipo='administrador')
+- `superadmin.controller.ts` `listarEmpresas`: Return `totalColaboradores`, `totalAdmins` in aggregation (was `totalUsuarios`)
+
+**Frontend**:
+- `DashboardAdmin.tsx`: KPI card shows `totalColaboradores` instead of `totalUsuarios`
+- `SuperAdminDashboard.tsx`: Company cards show `totalColaboradores` + `totalAdmins` separately
+
+**File Changes**:
+- `backend/src/controllers/admin.controller.ts`:
+  - `obterDashboard`: Add separate counts for colaboradores vs admins
+  - `listarUsuarios`: No change (already returns all)
+- `backend/src/controllers/superadmin.controller.ts`:
+  - `listarEmpresas`: Change `totalUsuarios` → `totalColaboradores` + `totalAdmins`
+- `frontend/src/pages/DashboardAdmin.tsx`:
+  - Update KPI to use `totalColaboradores`
+- `frontend/src/pages/SuperAdminDashboard.tsx`:
+  - Update cards to show `totalColaboradores` and `totalAdmins`
+
+---
+
+### S5: cpf_validation_forms (BUG-001 + QA-003)
+
+#### BUG-001: CPF check digits
+**Design Decision**: Shared CPF validation utility used by both frontend and backend.
+
+**File Changes**:
+- `frontend/src/utils/cpf.ts` (NEW): Export `validarCPF(cpf: string): boolean` and `formatarCPF(cpf: string): string`
+- `frontend/src/pages/SuperAdminEmpresaForm.tsx`: Add CPF validation to Zod schema
+- `frontend/src/components/UsuarioForm.tsx`: Add CPF validation to Zod schema
+- `backend/src/controllers/usuario.controller.ts`: Add CPF validation in Zod schema for create/update
+- `backend/src/controllers/empresa.controller.ts`: Add CPF validation in Zod schema for create empresa (admin CPF)
+
+#### QA-003: Form error clearing
+**Design Decision**: React Hook Form `mode: 'onChange'` or `mode: 'onBlur'`.
+
+**File Changes**:
+- `frontend/src/pages/SuperAdminEmpresaForm.tsx`: Set `useForm({ mode: 'onChange' })` or ensure validation mode triggers on change
+
+---
+
+## File Change Summary
+
+| File | Action | Slice |
+|------|--------|-------|
+| backend/src/controllers/ponto.controller.ts | Modified (WD) | S2 |
+| frontend/src/components/ProtectedRoute.tsx | Modified (WD, create) | S1 |
+| frontend/src/contexts/AuthContext.tsx | Modified (WD) | S1, S3 |
+| frontend/src/pages/LoginPage.tsx | Modified (WD) | S1 |
+| frontend/src/pages/TrocaSenhaPage.tsx | Modified (WD) | S1 |
+| frontend/src/pages/DashboardAdmin.tsx | Modified | S3, S4 |
+| frontend/src/pages/Dashboard.tsx | Modified (or verify) | S3 |
+| frontend/src/pages/SuperAdminDashboard.tsx | Modified | S4 |
+| frontend/src/pages/SuperAdminEmpresaForm.tsx | Modified | S5 |
+| frontend/src/components/UsuarioForm.tsx | Modified | S5 |
+| frontend/src/utils/cpf.ts | New | S5 |
+| backend/src/controllers/admin.controller.ts | Modified | S4 |
+| backend/src/controllers/superadmin.controller.ts | Modified | S4 |
+| backend/src/controllers/usuario.controller.ts | Modified | S5 |
+| backend/src/controllers/empresa.controller.ts | Modified | S5 |
+
+## Authorization Matrix
+
+No changes to authorization model. All fixes respect existing role/permission structure.
+
+## Rollback Plan
+1. `git revert HEAD` for each commit
+2. Re-deploy previous version to Netlify + Render
+3. Verify production returns to pre-fix state
+
+## Testing Strategy
+- **S1**: Login as admin+colab with trocarSenha=true → verify redirect; password_5chars → verify block
+- **S2**: Saturday entrada+saida → verify verde status in dashboard + espelho
+- **S3**: Login as empresas with different colors → verify CSS vars apply correctly
+- **S4**: Verify KPI: 5 colabs + 1 admin → shows "5 colaboradores"
+- **S5**: Invalid CPF (wrong DV) → verify 422 error; valid CPF → verify accepted
+- **S6**: Full regression: re-run TC-001 through TC-029
