@@ -29,6 +29,11 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
     return <Navigate to="/dashboard" replace />;
   }
 
+  // Verificar trocarSenha para qualquer role (exceto super_admin que não tem flag)
+  if (usuario?.trocarSenha) {
+    return <Navigate to="/trocar-senha" replace />;
+  }
+
   // Verificar status de assinatura para administradores
   if (usuario?.tipo === 'administrador') {
     const status = usuario.subscriptionStatus;

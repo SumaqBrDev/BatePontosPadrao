@@ -9,7 +9,7 @@ import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 const loginSchema = z.object({
   email: z.string().email('E-mail inválido.'),
-  senha: z.string().min(1, 'Informe sua senha.'),
+  senha: z.string().min(6, 'A senha deve ter ao menos 6 caracteres.'),
 });
 type FormData = z.infer<typeof loginSchema>;
 
@@ -48,11 +48,15 @@ export default function LoginPage() {
       setIsRateLimit(false);
       setLoading(true);
       await login(data.email, data.senha);
-      
+
       // AuthContext already set user; navigate based on role
       const stored = localStorage.getItem('usuario');
       if (stored) {
         const user = JSON.parse(stored);
+        if (user.trocarSenha) {
+          navigate('/trocar-senha', { replace: true });
+          return;
+        }
         navigate(user.tipo === 'administrador' || user.tipo === 'super_admin' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: unknown) {

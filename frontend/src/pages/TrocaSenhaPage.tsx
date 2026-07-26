@@ -101,11 +101,25 @@ export default function TrocaSenhaPage() {
           <h2 className="text-2xl font-black text-white">Senha Alterada!</h2>
           <p className="text-slate-500 text-sm">Sua senha foi atualizada com sucesso.</p>
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              const user = localStorage.getItem('usuario');
+              if (user) {
+                try {
+                  const parsed = JSON.parse(user);
+                  if (parsed.tipo === 'administrador') navigate('/admin', { replace: true });
+                  else if (parsed.tipo === 'super_admin') navigate('/super', { replace: true });
+                  else navigate('/dashboard', { replace: true });
+                } catch {
+                  navigate('/login', { replace: true });
+                }
+              } else {
+                navigate('/login', { replace: true });
+              }
+            }}
             className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all"
             style={{ backgroundColor: 'var(--color-primary)' }}
           >
-            Voltar
+            Ir para o Painel
           </button>
         </div>
       </div>

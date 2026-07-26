@@ -74,6 +74,78 @@ function diaDaSemana(dataStr: string): number {
   return new Date(dataStr + 'T12:00:00Z').getUTCDay();
 }
 
+/** Calcula status e totais com base nas marcaÃ§Ãµes do registro */
+function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
+  status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
+  totalTrabalhado: string | null;
+  tempoAlmoco: string | null;
+} {
+  // Domingo
+  if (dow === 0) {
+    return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
+  }
+
+  // Helper para diff em HH:mm
+  const diffHoras = (ini: Date | null, fim: Date | null): string | null => {
+    if (!ini || !fim) return null;
+    const diffMs = fim.getTime() - ini.getTime();
+    if (diffMs <= 0) return null;
+    const h = Math.floor(diffMs / 3600000);
+    const m = Math.floor((diffMs % 3600000) / 60000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+
+  // SÃ¡bado: sÃ³ entrada e saÃ­da
+  if (dow === 6) {
+    const temEntrada = !!registro.horaEntrada;
+    const temSaida = !!registro.horaSaida;
+
+    if (!temEntrada && !temSaida) {
+      return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
+    }
+    if (temEntrada && !temSaida) {
+      return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
+    }
+    // Ambas presentes
+    const total = diffHoras(registro.horaEntrada, registro.horaSaida);
+    return { status: 'verde', totalTrabalhado: total, tempoAlmoco: null };
+  }
+
+  // Segunda a Sexta: 4 marcaÃ§Ãµes
+  const marcacoes = [
+    registro.horaEntrada,
+    registro.saidaAlmoco,
+    registro.retornoAlmoco,
+    registro.horaSaida,
+  ];
+  const preenchidas = marcacoes.filter(Boolean).length;
+
+  let status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto' = 'incompleto';
+  if (preenchidas === 4) status = 'verde';
+  else if (preenchidas === 3) status = 'amarelo';
+  else if (preenchidas >= 1) status = 'vermelho';
+  else status = 'incompleto';
+
+  // Total trabalhado = (saidaAlmoco - entrada) + (horaSaida - retornoAlmoco)
+  const manha = diffHoras(registro.horaEntrada, registro.saidaAlmoco);
+  const tarde = diffHoras(registro.retornoAlmoco, registro.horaSaida);
+
+  let totalTrabalhado: string | null = null;
+  if (manha && tarde) {
+    const [h1, m1] = manha.split(':').map(Number);
+    const [h2, m2] = tarde.split(':').map(Number);
+    const totalMin = h1 * 60 + m1 + h2 * 60 + m2;
+    totalTrabalhado = `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
+  } else if (manha) {
+    totalTrabalhado = manha;
+  }
+
+  // Tempo almoÃ§o = retornoAlmoco - saidaAlmoco
+  const almoco = diffHoras(registro.saidaAlmoco, registro.retornoAlmoco);
+
+  return { status, totalTrabalhado, tempoAlmoco: almoco };
+}
+
 // ---------- CONTROLLERS ----------
 
 export async function marcarPonto(req: Request, res: Response) {
@@ -132,6 +204,17 @@ export async function marcarPonto(req: Request, res: Response) {
     });
   }
 
+  // Recalcular status y totales
+  const calculados = calcularTotaisERegistro(registro, dow);
+  registro = await prisma.registroPonto.update({
+    where: { id: registro.id },
+    data: {
+      status: calculados.status,
+      totalTrabalhado: calculados.totalTrabalhado,
+      tempoAlmoco: calculados.tempoAlmoco,
+    },
+  });
+
   return res.status(201).json({
     sucesso: true,
     mensagem: `Marcação "${proximaTipo.replace(/_/g, ' ')}" registrada com sucesso.`,
@@ -180,7 +263,12 @@ export async function obterEspelho(req: Request, res: Response) {
     orderBy: { dataRegistro: 'asc' },
   });
 
-  return res.json({ sucesso: true, dados: registros });
+  const registrosConStatus = registros.map(r => {
+    const dow = new Date(r.dataRegistro).getUTCDay();
+    const calculados = calcularTotaisERegistro(r, dow);
+    return { ...r, status: calculados.status, totalTrabalhado: calculados.totalTrabalhado, tempoAlmoco: calculados.tempoAlmoco };
+  });
+  return res.json({ sucesso: true, dados: registrosConStatus });
 }
 
 // Colaborador pode adicionar um dia faltante SOMENTE do mês atual
@@ -289,10 +377,23 @@ export async function editarPonto(req: Request, res: Response) {
     },
   });
 
+  // Recalcular status y totales
+  const dowEdit = diaDaSemana(pontoAtualizado.dataRegistro.toISOString().split('T')[0]);
+  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit);
+
+  const pontoFinal = await prisma.registroPonto.update({
+    where: { id: pontoAtualizado.id },
+    data: {
+      status: calculadosEdit.status as any,
+      totalTrabalhado: calculadosEdit.totalTrabalhado,
+      tempoAlmoco: calculadosEdit.tempoAlmoco,
+    },
+  });
+
   return res.json({
     sucesso: true,
     mensagem: 'Registro atualizado e auditoria salva.',
-    dados: pontoAtualizado,
+    dados: pontoFinal,
   });
 }
 

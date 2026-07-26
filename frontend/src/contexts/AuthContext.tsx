@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { applyPalette, resetPalette } from '../utils/palette';
 
@@ -52,6 +53,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authState, setAuthState] = useState<AuthState>({ status: 'INICIAL', isLoading: true });
+  const navigate = useNavigate();
 
   // Derived values for backward compatibility
   const usuario = authState.status === 'NO_AUTH' ? null :
@@ -205,7 +207,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
       // Colaborador não precisa de branding — endpoint /admin/empresa exige admin
     }
-  }, [loadEmpresaBranding, loadSubscriptionStatus, resetarBranding]);
+
+    // Se o backend sinalizar que deve trocar a senha, redireciona imediatamente
+    if (user.trocarSenha) {
+      navigate('/trocar-senha', { replace: true });
+    }
+  }, [loadEmpresaBranding, loadSubscriptionStatus, navigate, resetarBranding]);
 
   const logout = useCallback(async () => {
     try {
