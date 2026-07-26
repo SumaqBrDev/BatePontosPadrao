@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '../utils/prisma';
 import { NotFoundError, ConflictError, ForbiddenError, ValidationError } from '../utils/errors';
 import { z } from 'zod';
+import { validarCPF } from '../utils/cpf';
 
 // ============================================
 // ZOD SCHEMAS
@@ -15,7 +16,7 @@ const criarEmpresaSchema = z.object({
   admin: z.object({
     nome: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
     email: z.string().email('E-mail inválido.'),
-    cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas números.'),
+    cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas números.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
     senha: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
   }),
   logoUrl: z.string().max(5_000_000).optional().nullable(),
@@ -33,7 +34,7 @@ const atualizarEmpresaSchema = z.object({
 const criarAdminSchema = z.object({
   nome: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
   email: z.string().email('E-mail inválido.'),
-  cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas números.'),
+  cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas números.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
   senha: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
 });
 

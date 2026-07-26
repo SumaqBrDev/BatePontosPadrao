@@ -3,10 +3,11 @@ import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError } from '../utils/errors';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import { validarCPF } from '../utils/cpf';
 
 const criarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
-  cpf:          z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.'),
+  cpf:          z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
   email:        z.string().email('E-mail inválido.'),
   tipo:         z.enum(['administrador', 'colaborador']).default('colaborador'),
   senhaInicial: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
