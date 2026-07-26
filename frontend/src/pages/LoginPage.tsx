@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '../contexts/AuthContext';
-import { resetPalette } from '../utils/palette';
+import { resetPalette, forceBatePontosDefaults } from '../utils/palette';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -26,16 +26,7 @@ export default function LoginPage() {
   // Força tema BatePontosApp ao montar a página (reset + defaults explícitos)
   useEffect(() => {
     resetPalette();
-
-    const ROOT = document.documentElement;
-    ROOT.style.setProperty('--color-primary', BATEPONTOS_PRIMARY);
-    ROOT.style.setProperty('--color-primary-rgb', '166, 214, 61');
-    ROOT.style.setProperty('--color-primary-bg', 'rgba(166, 214, 61, 0.15)');
-    ROOT.style.setProperty('--color-primary-hover', 'rgba(166, 214, 61, 0.85)');
-    ROOT.style.setProperty('--color-primary-ring', 'rgba(166, 214, 61, 0.5)');
-    ROOT.style.setProperty('--color-primary-text', '#000000');
-    ROOT.style.setProperty('--color-primary-border', 'rgba(166, 214, 61, 0.3)');
-    ROOT.style.removeProperty('--logo-url');
+    forceBatePontosDefaults();
   }, []);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
