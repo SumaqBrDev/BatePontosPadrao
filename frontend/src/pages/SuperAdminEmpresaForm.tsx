@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
 import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
+import { validarCPF } from '../utils/cpf';
 
 const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
@@ -14,7 +15,7 @@ const novaEmpresaSchema = z.object({
   slug: z.string().min(2, 'Slug deve ter ao menos 2 caracteres.').regex(/^[a-z0-9-]+$/, 'Slug: apenas letras minúsculas, números e hífen.'),
   adminNome: z.string().min(3, 'Nome do admin deve ter ao menos 3 caracteres.'),
   adminEmail: z.string().email('E-mail inválido.'),
-  adminCpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.'),
+  adminCpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
   adminSenha: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
   logoUrl: z.string().optional(),
   corPrimaria: z.string().optional(),
@@ -40,6 +41,7 @@ export default function SuperAdminEmpresaForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<NovaEmpresaForm>({
+    mode: 'onChange',
     resolver: zodResolver(novaEmpresaSchema),
     defaultValues: {
       nome: '',
