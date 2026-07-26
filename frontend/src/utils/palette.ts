@@ -95,4 +95,22 @@ export function resetPalette(): void {
   root.style.removeProperty('--color-primary-ring');
   root.style.removeProperty('--color-primary-text');
   root.style.removeProperty('--color-primary-border');
+  root.style.removeProperty('--logo-url');
+}
+
+/**
+ * Force BatePontosApp default theme (green #a6d63d)
+ * Used exclusively on LoginPage
+ */
+export function forceBatePontosDefaults(): void {
+  const BATEPONTOS_PRIMARY = '#a6d63d';
+  const root = document.documentElement;
+  root.style.setProperty('--color-primary', BATEPONTOS_PRIMARY);
+  root.style.setProperty('--color-primary-rgb', '166, 214, 61');
+  root.style.setProperty('--color-primary-bg', 'rgba(166, 214, 61, 0.15)');
+  root.style.setProperty('--color-primary-hover', 'rgba(166, 214, 61, 0.85)');
+  root.style.setProperty('--color-primary-ring', 'rgba(166, 214, 61, 0.5)');
+  root.style.setProperty('--color-primary-text', '#000000');
+  root.style.setProperty('--color-primary-border', 'rgba(166, 214, 61, 0.3)');
+  root.style.removeProperty('--logo-url');
 }
