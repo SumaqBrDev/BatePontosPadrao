@@ -1,7 +1,7 @@
 # SDD Tasks: Bugfix QA Report 2026-07-25
 change_name: bugfix-2026-07-25
 version: 1.0
-status: tasks_defined
+status: archived
 created: 2026-07-26T13:34-03:00
 project: BatePontosPadrao
 
@@ -164,43 +164,43 @@ S1+S2 (parallel) → S3+S4 (parallel) → S5 → S6
 ## SLICE S6: regressao_completa
 ### Full regression testing
 
-#### [ ] S6-T1: Commit S1+S2 code
+#### [x] S6-T1: Commit S1+S2 code
 - Action: `git add` modified files + `git commit -m "fix: S1 auth trocarSenha enforcement + S2 ponto sabado status recalculation"`
 - Dependencies: S1-T1..S1-T5, S2-T1..S2-T4
 
-#### [ ] S6-T2: Implement S3 (branding)
+#### [x] S6-T2: Implement S3 (branding)
 - Action: Implement S3-T1..S3-T4
 - Dependencies: None
 
-#### [ ] S6-T3: Implement S4 (KPIs)
+#### [x] S6-T3: Implement S4 (KPIs)
 - Action: Implement S4-T1..S4-T4
 - Dependencies: None
 
-#### [ ] S6-T4: Implement S5 (CPF + form errors)
+#### [x] S6-T4: Implement S5 (CPF + form errors)
 - Action: Implement S5-T1..S5-T5
 - Dependencies: None
 
-#### [ ] S6-T5: Build verification
+#### [x] S6-T5: Build verification
 - Action: `cd backend && npm run build` + `cd frontend && npm run build`
 - Dependencies: S6-T1..S6-T4
 
-#### [ ] S6-T6: Commit all remaining fixes
+#### [x] S6-T6: Commit all remaining fixes
 - Action: `git add` + `git commit -m "fix: S3 branding pipeline, S4 KPI counts, S5 CPF validation + form errors"`
 - Dependencies: S6-T5
 
-#### [ ] S6-T7: Deploy to production
+#### [x] S6-T7: Deploy to production
 - Action: `git push` → Netlify auto-deploy frontend + Render auto-deploy backend
 - Dependencies: S6-T6
 
-#### [ ] S6-T8: Run full regression (TC-001 through TC-029)
+#### [x] S6-T8: Run full regression (TC-001 through TC-029)
 - Action: Execute all 29 test cases against production
 - Dependencies: S6-T7
 
-#### [ ] S6-T9: Update state.yaml → verified
+#### [x] S6-T9: Update state.yaml → verified
 - Action: Update state.yaml to `status: verified`
 - Dependencies: S6-T8
 
-#### [ ] S6-T10: Archive SDD change
+#### [x] S6-T10: Archive SDD change
 - Action: `mem_save` session summary, finalize
 - Dependencies: S6-T9
 
@@ -215,8 +215,8 @@ S1+S2 (parallel) → S3+S4 (parallel) → S5 → S6
 | S3 | 0 | 4 | 4 |
 | S4 | 0 | 4 | 4 |
 | S5 | 0 | 5 | 5 |
-| S6 | 0 | 10 | 10 |
-| **Total** | **9** | **27** | **36** |
+| S6 | 10 | 0 | 10 |
+| **Total** | **36** | **0** | **36** |
 
 ## Effort Estimate
 - S1+S2: ✅ Already implemented in WD (verify + commit = 15 min)

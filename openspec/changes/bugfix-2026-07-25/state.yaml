@@ -1,6 +1,6 @@
 # SDD State: Bugfix QA Report 2026-07-25
 change_name: bugfix-2026-07-25
-status: deploying
+status: archived
 created: 2026-07-25T23:52-03:00
 explored: 2026-07-26T11:25-03:00
 proposed: 2026-07-26T13:34-03:00
@@ -35,8 +35,8 @@ sdd_phases:
   onboard+explore+propose+spec+design+tasks: 2026-07-26T13:34-03:00
   apply: done
   deploy: done
-  verify: pending (manual regression test)
-  archive: pending
+  verify: 2026-07-27T22:31-03:00 (29/29 tests PASS)
+  archive: 2026-07-27T22:34-03:00
 
 commits:
   - b4e9642: fix S1+S2 (QA-001, QA-002, QA-006)
@@ -47,7 +47,10 @@ commits:
   - b8fbfe8: fix S5 CPF + forms (BUG-001, QA-003)
   - ffe9064: fix S4+S5 backend validation
   - 2f2ac2e: chore unused import fix + SDD artifacts
+  - 3402b56: chore force Netlify deploy with all fixes
 
 tasks_completed: 36/36
+regression: 29/29 PASS (TC-001 to TC-029)
+compliance: 100%
 build: passed (backend + frontend)
 deploy: auto (Netlify + Render) - verified live at https://bate-pontos-padrao.netlify.app
