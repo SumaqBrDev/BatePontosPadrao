@@ -12,6 +12,7 @@ import adminRoutes from './routes/admin.routes';
 import empresaRoutes from './routes/empresa.routes';
 import superAdminRoutes from './routes/superadmin.routes';
 import stripeRoutes from './routes/stripe.routes';
+import publicRoutes from './routes/public.routes';
 import { errorHandler } from './middlewares/errorHandler';
 import { exigirAssinaturaAtiva } from './middlewares/assinatura';
 
@@ -95,6 +96,7 @@ console.log('pontoRoutes:', typeof pontoRoutes);
 console.log('adminRoutes:', typeof adminRoutes);
 console.log('empresaRoutes:', typeof empresaRoutes);
 console.log('superAdminRoutes:', typeof superAdminRoutes);
+console.log('publicRoutes:', typeof publicRoutes);
 
 app.use('/api/auth',    authRoutes);
 app.use('/api/ponto',   pontoRoutes);
@@ -102,6 +104,7 @@ app.use('/api/admin',   adminRoutes);
 app.use('/api/stripe', stripeRoutes);
 app.use('/api', empresaRoutes);
 app.use('/api/super', superAdminRoutes);
+app.use('/api/public', publicRoutes);
 
 console.log('Routes mounted successfully');
 

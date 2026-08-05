@@ -255,3 +255,12 @@ export function useAuth(): AuthContextType {
   if (!ctx) throw new Error('useAuth deve ser usado dentro de <AuthProvider>');
   return ctx;
 }
+
+// Função auxiliar para atualizar localStorage e disparar refresh no contexto
+export function updateLocalUsuario(patch: Partial<UsuarioLogado>) {
+  const user = localStorage.getItem('usuario');
+  if (user) {
+    const parsed = JSON.parse(user);
+    localStorage.setItem('usuario', JSON.stringify({ ...parsed, ...patch }));
+  }
+}

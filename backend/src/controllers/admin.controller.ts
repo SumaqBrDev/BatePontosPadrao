@@ -53,7 +53,9 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
     orderBy: { nomeCompleto: 'asc' },
   });
 
-  const relatorio = usuarios.map(u => ({
+  const relatorio = usuarios
+    .filter(u => u.tipo === 'colaborador')
+    .map(u => ({
     id:           u.id,
     nome:         u.nomeCompleto,
     email:        u.email,

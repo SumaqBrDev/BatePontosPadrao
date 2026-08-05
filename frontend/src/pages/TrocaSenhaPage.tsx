@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, updateLocalUsuario } from '../contexts/AuthContext';
 import api from '../services/api';
 import { ArrowLeft, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
@@ -81,6 +81,10 @@ export default function TrocaSenhaPage() {
         senhaAtual: data.senhaAtual,
         novaSenha: data.novaSenha,
       });
+
+      // Atualizar localStorage para evitar redirect loop
+      updateLocalUsuario({ trocarSenha: false });
+
       setSuccess(true);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;

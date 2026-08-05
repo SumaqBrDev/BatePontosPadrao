@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Props {
@@ -7,6 +7,7 @@ interface Props {
 
 export default function ProtectedRoute({ allowedRoles }: Props) {
   const { isAuthenticated, isLoading, usuario } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -30,7 +31,9 @@ export default function ProtectedRoute({ allowedRoles }: Props) {
   }
 
   // Verificar trocarSenha para qualquer role (exceto super_admin que não tem flag)
-  if (usuario?.trocarSenha) {
+  // IMPORTANTE: não redirecionar se já estiver na página de trocar senha
+  // senão cria loop infinito e tela preta
+  if (usuario?.trocarSenha && location.pathname !== '/trocar-senha') {
     return <Navigate to="/trocar-senha" replace />;
   }
 

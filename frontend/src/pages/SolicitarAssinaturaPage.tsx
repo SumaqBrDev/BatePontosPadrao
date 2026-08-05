@@ -34,12 +34,22 @@ export default function SolicitarAssinaturaPage() {
     }
   };
 
+  const formatCPF = (digits: string): string => {
+    const d = digits.replace(/\D/g, '').slice(0, 11);
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     let formattedValue = value;
     
     if (name === 'cpf') {
-      formattedValue = value.replace(/\D/g, '').slice(0, 11);
+      // Only allow digits, then apply visual mask
+      const digits = value.replace(/\D/g, '').slice(0, 11);
+      formattedValue = formatCPF(digits);
     }
     
     setFormData(prev => ({ ...prev, [name]: formattedValue }));
@@ -197,8 +207,8 @@ export default function SolicitarAssinaturaPage() {
                 style={{
                   borderColor: errors.cpf ? 'rgb(239, 68, 68)' : 'rgba(255,255,255,0.1)',
                 }}
-                placeholder="00000000000"
-                maxLength={11}
+                placeholder="000.000.000-00"
+                maxLength={14}
                 autoComplete="off"
                 disabled={loading}
               />

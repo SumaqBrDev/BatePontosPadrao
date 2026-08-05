@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
+import { LogOut, Users, Clock, AlertTriangle, TrendingUp, ChevronRight, Settings, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle, CalendarDays } from 'lucide-react';
 
 interface ResumoItem {
   id: string;
@@ -44,8 +44,10 @@ export default function DashboardAdmin() {
         api.get('/admin/empresa').catch(() => null),
         api.get('/stripe/status').catch(() => null),
       ]);
-      setRelatorio(relRes.data.dados);
-      setTotalColaboradores(relRes.data.totalColaboradores ?? relRes.data.dados.length);
+      // Filtrar apenas colaboradores (excluir administradores do relatório)
+      const apenasColaboradores = relRes.data.dados.filter((r: ResumoItem) => r.tipo === 'colaborador');
+      setRelatorio(apenasColaboradores);
+      setTotalColaboradores(relRes.data.totalColaboradores ?? apenasColaboradores.length);
       if (empRes?.data?.dados) {
         setEmpresaInfo(empRes.data.dados);
       }
@@ -376,7 +378,7 @@ export default function DashboardAdmin() {
                   {relatorio.length === 0 && (
                     <tr>
                       <td colSpan={6} className="text-center py-16 text-slate-600 font-black">
-                        Nenhum registro encontrado para este mês.
+                        Nenhum colaborador encontrado para este mês.
                       </td>
                     </tr>
                   )}
@@ -386,6 +388,25 @@ export default function DashboardAdmin() {
           )}
         </div>
       </main>
+
+      {/* Bottom Navigation — Admin version: Espelho, Equipe, Conta */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-[#161616]/95 backdrop-blur border-t border-white/5 pb-6 pt-3 z-40">
+        <div className="max-w-7xl mx-auto flex items-center justify-around px-8">
+          <button onClick={() => navigate('/espelho')} className="flex flex-col items-center gap-1"
+            style={{ color: 'var(--color-primary)' }}>
+            <CalendarDays size={20} />
+            <span className="text-[9px] font-black uppercase tracking-widest">Espelho</span>
+          </button>
+          <button onClick={() => navigate('/admin/usuarios')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-primary transition-colors">
+            <UserCog size={20} />
+            <span className="text-[9px] font-black uppercase tracking-widest">Equipe</span>
+          </button>
+          <button onClick={() => navigate('/trocar-senha')} className="flex flex-col items-center gap-1 text-slate-500 hover:text-primary transition-colors">
+            <Settings size={20} />
+            <span className="text-[9px] font-black uppercase tracking-widest">Conta</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
