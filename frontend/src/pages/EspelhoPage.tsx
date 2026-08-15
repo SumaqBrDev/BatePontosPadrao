@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { ArrowLeft, Download, ChevronLeft, ChevronRight, PlusCircle, X, Pencil, Check } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { Download, ChevronLeft, ChevronRight, PlusCircle, X, Pencil, Check } from 'lucide-react';
 
 interface RegistroPonto {
   id: string;
@@ -28,7 +30,21 @@ const STATUS_CONFIG = {
   verde:      { dot: 'bg-primary',  label: 'OK' },
   amarelo:    { dot: 'bg-amber-400',  label: 'Parcial' },
   vermelho:   { dot: 'bg-red-500',    label: 'Irregular' },
-  incompleto: { dot: 'bg-slate-600',  label: 'Pendente' },
+  incompleto: { dot: 'bg-slate-400',  label: 'Pendente' },
+};
+
+const STATUS_TEXT: Record<string, string> = {
+  verde: 'text-primary',
+  amarelo: 'text-amber-600',
+  vermelho: 'text-red-600',
+  incompleto: 'text-slate-400',
+};
+
+const STATUS_BAR: Record<string, string> = {
+  verde: 'bg-primary',
+  amarelo: 'bg-amber-400',
+  vermelho: 'bg-red-500',
+  incompleto: 'bg-slate-400',
 };
 
 const MESES = [
@@ -248,31 +264,27 @@ export default function EspelhoPage() {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
+    <AppShell title="Espelho de Ponto" subtitle={periodoLabel}>
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold shadow-xl ${
-          toast.tipo === 'ok' ? 'bg-[#161616] text-primary' : 'bg-[#161616] border-red-500/30 text-red-400'
-        }`}
-          style={toast.tipo === 'ok' ? { borderColor: 'var(--color-primary-border)', color: 'var(--color-primary)' } : {}}>
+        <div className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl border shadow-lg text-sm font-medium bg-white ${
+          toast.tipo === 'ok' ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-600'
+        }`}>
           {toast.msg}
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
-              <ArrowLeft size={22} />
-            </button>
-            <h1 className="font-black text-base uppercase tracking-widest">Espelho de Ponto</h1>
-          </div>
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Action row */}
+        <div className="flex items-center justify-between gap-3">
+          <button onClick={() => navigate(-1)} className={btnOutline}>
+            <ChevronLeft size={16} /> Voltar
+          </button>
           <div className="flex items-center gap-2">
             {isMesAtual && diasDisponiveis.length > 0 && (
               <button
                 onClick={() => setShowAddDia(v => !v)}
-                className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:border-white/20 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
+                className={btnOutline}
               >
                 <PlusCircle size={14} /> Adicionar Dia
               </button>
@@ -280,39 +292,23 @@ export default function EspelhoPage() {
             <button
               onClick={exportarExcel}
               disabled={registros.length === 0}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: 'var(--color-primary-bg)',
-                borderColor: 'var(--color-primary-border)',
-                color: 'var(--color-primary)',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--color-primary)';
-                e.currentTarget.style.color = 'var(--color-primary-text)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)';
-                e.currentTarget.style.color = 'var(--color-primary)';
-              }}
+              className={btnPrimary}
             >
               <Download size={14} /> Excel
             </button>
           </div>
         </div>
-      </header>
 
-      {/* Add Day Panel */}
-      {showAddDia && (
-        <div className="max-w-3xl mx-auto px-4 pt-4">
-          <div className="bg-[#161616] rounded-2xl p-5"
-            style={{ borderColor: 'var(--color-primary-border)', borderWidth: '1px' }}>
+        {/* Add Day Panel */}
+        {showAddDia && (
+          <Card className="p-5 border-primary/25">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-black uppercase tracking-widest" style={{ color: 'var(--color-primary)' }}>Adicionar Dia Faltante</h3>
-              <button onClick={() => setShowAddDia(false)} className="text-slate-500 hover:text-white transition-colors">
+              <h3 className="text-sm font-semibold text-primary">Adicionar Dia Faltante</h3>
+              <button onClick={() => setShowAddDia(false)} className="text-slate-400 hover:text-slate-700 transition-colors" aria-label="Fechar">
                 <X size={16} />
               </button>
             </div>
-            <p className="text-xs text-slate-500 mb-4 font-medium">Selecione um dia para adicionar. Após adicionar, clique no ✏️ para editar os horários.</p>
+            <p className="text-xs text-slate-500 mb-4 font-medium">Selecione um dia para adicionar. Após adicionar, clique no lápis para editar os horários.</p>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {diasDisponiveis.map(d => {
                 const dt = new Date(d + 'T12:00:00Z');
@@ -320,26 +316,24 @@ export default function EspelhoPage() {
                 const dow = dt.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' });
                 return (
                   <button key={d} onClick={() => adicionarDia(d)} disabled={addDiaLoading}
-                    className="flex flex-col items-center p-3 bg-white/5 border border-white/10 rounded-xl transition-all disabled:opacity-50 group hover:bg-primary hover:border-transparent">
-                    <span className="text-[9px] text-slate-500 font-black uppercase group-hover:text-primary-text">{dow}</span>
-                    <span className="text-sm font-black text-white group-hover:text-primary-text">{label}</span>
+                    className="group flex flex-col items-center p-3 bg-slate-50 border border-slate-200 rounded-lg transition-all disabled:opacity-50 hover:bg-primary hover:border-transparent">
+                    <span className="text-[11px] text-slate-500 font-semibold uppercase group-hover:text-primary-text">{dow}</span>
+                    <span className="text-sm font-semibold text-slate-900 group-hover:text-primary-text">{label}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+          </Card>
+        )}
 
-      <main className="max-w-3xl mx-auto p-4 space-y-5 pt-6">
         {/* Month Navigator */}
-        <div className="flex items-center justify-between bg-[#161616] rounded-2xl border border-white/5 px-6 py-4">
-          <button onClick={() => navMes(-1)} className="text-slate-500 hover:text-primary transition-colors p-1">
+        <div className="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-6 py-4">
+          <button onClick={() => navMes(-1)} className="text-slate-400 hover:text-primary transition-colors p-1" aria-label="Mês anterior">
             <ChevronLeft size={20} />
           </button>
-          <span className="font-black text-sm uppercase tracking-widest capitalize">{periodoLabel}</span>
+          <span className="font-semibold text-sm text-slate-900 capitalize">{periodoLabel}</span>
           <button onClick={() => navMes(+1)} disabled={mes === mesAtual && ano === anoAtual}
-            className="text-slate-500 hover:text-primary transition-colors p-1 disabled:opacity-30">
+            className="text-slate-400 hover:text-primary transition-colors p-1 disabled:opacity-30" aria-label="Próximo mês">
             <ChevronRight size={20} />
           </button>
         </div>
@@ -347,29 +341,27 @@ export default function EspelhoPage() {
         {/* Summary Pills */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: 'Completos',   value: completos,   color: 'text-primary bg-primary/10 border-primary' },
-            { label: 'Parciais',    value: incompletos, color: 'text-amber-400 bg-amber-400/10 border-amber-400/20' },
-            { label: 'Irregulares', value: problemas,   color: 'text-red-400 bg-red-500/10 border-red-500/20' },
+            { label: 'Completos',   value: completos,   cls: 'bg-primary/10 border-primary/20 text-primary' },
+            { label: 'Parciais',    value: incompletos, cls: 'bg-amber-50 border-amber-200 text-amber-700' },
+            { label: 'Irregulares', value: problemas,   cls: 'bg-red-50 border-red-200 text-red-700' },
           ].map(c => (
-            <div key={c.label} className={`flex flex-col items-center p-4 rounded-xl border ${c.color}`}>
-              <span className="text-2xl font-black italic">{c.value}</span>
-              <span className="text-[9px] font-black uppercase tracking-widest opacity-70 mt-1">{c.label}</span>
+            <div key={c.label} className={`flex flex-col items-center p-4 rounded-xl border ${c.cls}`}>
+              <span className="text-2xl font-bold">{c.value}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider opacity-70 mt-1">{c.label}</span>
             </div>
           ))}
         </div>
 
         {/* Records Table */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 overflow-hidden">
+        <Card className="overflow-hidden">
           {loading ? (
-            <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            </div>
+            <div className="flex justify-center py-16"><Spinner /></div>
           ) : registros.length === 0 ? (
-            <div className="text-center py-16 text-slate-600">
-              <p className="font-black">Nenhum registro em {periodoLabel}.</p>
+            <div className="text-center py-16 text-slate-500">
+              <p className="font-medium">Nenhum registro em {periodoLabel}.</p>
             </div>
           ) : (
-            <div className="divide-y divide-white/5">
+            <div className="divide-y divide-slate-100">
               {registros.map(r => {
                 const cfg = STATUS_CONFIG[r.status];
                 const isEditing = editando === r.id;
@@ -377,31 +369,20 @@ export default function EspelhoPage() {
                 return (
                   <div key={r.id}>
                     {/* Row */}
-                    <div className={`px-4 py-3 flex items-center justify-between gap-4 transition-colors`}
-                      style={isEditing ? {
-                        backgroundColor: 'var(--color-primary-bg)',
-                        borderLeft: '2px solid var(--color-primary)',
-                      } : {}}
-                      onMouseEnter={(e) => { if (!isEditing) e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; }}
-                      onMouseLeave={(e) => { if (!isEditing) e.currentTarget.style.backgroundColor = 'transparent'; }}>
+                    <div
+                      className={`px-4 py-3 flex items-center justify-between gap-4 transition-colors ${
+                        isEditing ? 'bg-primary/5' : 'hover:bg-slate-50'
+                      }`}
+                      style={isEditing ? { borderLeft: '2px solid var(--color-primary)' } : undefined}
+                    >
                       {/* Date + Status with colored bar */}
                       <div className="flex items-center gap-3 min-w-[130px]">
-                        <div className={`w-1 self-stretch rounded-full min-h-[36px] flex-shrink-0 ${
-                          r.status === 'verde'    ? 'bg-primary' :
-                          r.status === 'amarelo'  ? 'bg-amber-400' :
-                          r.status === 'vermelho' ? 'bg-red-500' :
-                          'bg-slate-600'
-                        }`} />
+                        <div className={`w-1 self-stretch rounded-full min-h-[36px] flex-shrink-0 ${STATUS_BAR[r.status]}`} />
                         <div>
-                          <p className="text-sm font-black text-white">{fmtData(r.dataRegistro)}</p>
-                          <span className="inline-flex items-center gap-1 mt-0.5 text-[8px] font-black uppercase tracking-widest">
-                            <span className={
-                              r.status === 'verde'    ? 'text-primary' :
-                              r.status === 'amarelo'  ? 'text-amber-400' :
-                              r.status === 'vermelho' ? 'text-red-400' :
-                              'text-slate-500'
-                            }>{cfg.label}</span>
-                            {r.editado && <span className="ml-1" style={{ color: 'var(--color-primary)' }}>✎</span>}
+                          <p className="text-sm font-semibold text-slate-900">{fmtData(r.dataRegistro)}</p>
+                          <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                            <span className={STATUS_TEXT[r.status]}>{cfg.label}</span>
+                            {r.editado && <span className="ml-1 text-primary">✎</span>}
                           </span>
                         </div>
                       </div>
@@ -415,16 +396,16 @@ export default function EspelhoPage() {
                           { label: 'Saída', value: r.horaSaida },
                         ].map(f => (
                           <div key={f.label}>
-                            <p className="text-[8px] text-slate-600 font-black uppercase tracking-wider">{f.label}</p>
-                            <p className={`text-sm font-bold ${f.value ? 'text-white' : 'text-slate-700'}`}>{fmt(f.value)}</p>
+                            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">{f.label}</p>
+                            <p className={`text-sm font-semibold ${f.value ? 'text-slate-900' : 'text-slate-300'}`}>{fmt(f.value)}</p>
                           </div>
                         ))}
                       </div>
 
                       {/* Total */}
                       <div className="text-center min-w-[48px]">
-                        <p className="text-[8px] text-slate-600 font-black uppercase tracking-wider">Total</p>
-                        <p className="text-sm font-black text-white">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</p>
+                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Total</p>
+                        <p className="text-sm font-semibold text-slate-900">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</p>
                       </div>
 
                       {/* Edit button — oculto para o dia atual */}
@@ -433,14 +414,13 @@ export default function EspelhoPage() {
                       ) : (
                         <button
                           onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
-                          className="p-2 rounded-lg transition-all"
-                          style={isEditing ? {
-                            color: 'var(--color-primary)',
-                            backgroundColor: 'var(--color-primary-bg)',
-                          } : { color: 'rgb(71 85 105)' }}
-                          onMouseEnter={(e) => { if (!isEditing) { e.currentTarget.style.color = 'var(--color-primary)'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'; }}}
-                          onMouseLeave={(e) => { if (!isEditing) { e.currentTarget.style.color = 'rgb(71 85 105)'; e.currentTarget.style.backgroundColor = 'transparent'; }}}
+                          className={`p-2 rounded-lg transition-all ${
+                            isEditing
+                              ? 'text-primary bg-primary/10'
+                              : 'text-slate-300 hover:text-primary hover:bg-slate-100'
+                          }`}
                           title={isEditing ? 'Cancelar edição' : 'Editar horários'}
+                          aria-label={isEditing ? 'Cancelar edição' : 'Editar horários'}
                         >
                           {isEditing ? <X size={15} /> : <Pencil size={15} />}
                         </button>
@@ -449,55 +429,45 @@ export default function EspelhoPage() {
 
                     {/* Inline Edit Form */}
                     {isEditing && (
-                      <div style={{
-                        padding: '0 16px 16px',
-                        backgroundColor: 'var(--color-primary-bg)',
-                        borderLeft: '2px solid var(--color-primary)',
-                      }}>
-                        <p className="text-[9px] font-black uppercase tracking-widest pt-3 mb-3" style={{ color: 'var(--color-primary)' }}>
+                      <div className="px-4 pb-4 bg-primary/5" style={{ borderLeft: '2px solid var(--color-primary)' }}>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider pt-3 mb-3 text-primary">
                           Editar Horários — {fmtData(r.dataRegistro)}
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                           {fieldConfig.map(f => (
                             <div key={f.key}>
-                              <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">{f.label}</label>
+                              <label className={labelCls}>{f.label}</label>
                               <input
                                 type="text"
                                 value={editForm[f.key]}
                                 onChange={e => setEditForm(prev => ({ ...prev, [f.key]: maskTime(e.target.value) }))}
                                 placeholder="HH:MM"
                                 maxLength={5}
-                                className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm font-bold placeholder:text-slate-700 outline-none transition-all text-center tracking-widest"
-                                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; e.target.style.boxShadow = '0 0 0 1px var(--color-primary-ring)'; }}
-                                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; e.target.style.boxShadow = 'none'; }}
+                                className={`${inputCls} text-center tracking-widest`}
                               />
                             </div>
                           ))}
                         </div>
                         <div className="mb-3">
-                          <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Justificativa <span className="text-slate-600">(mín. 10 caracteres)</span></label>
+                          <label className={labelCls}>Justificativa <span className="text-slate-400">(mín. 10 caracteres)</span></label>
                           <input
                             type="text"
                             value={editForm.justificativa}
                             onChange={e => setEditForm(prev => ({ ...prev, justificativa: e.target.value }))}
                             placeholder="Descreva o motivo da edição..."
-                            className="w-full px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-lg text-white text-sm placeholder:text-slate-700 outline-none transition-all"
-                            onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; e.target.style.boxShadow = '0 0 0 1px var(--color-primary-ring)'; }}
-                            onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; e.target.style.boxShadow = 'none'; }}
+                            className={inputCls}
                           />
                         </div>
                         <div className="flex gap-2 justify-end">
-                          <button onClick={() => setEditando(null)}
-                            className="px-4 py-2 text-slate-400 hover:text-white text-xs font-black uppercase tracking-widest transition-colors">
+                          <button onClick={() => setEditando(null)} className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors">
                             Cancelar
                           </button>
                           <button
                             onClick={() => salvarEdicao(r.id)}
                             disabled={editLoading}
-                            className="flex items-center gap-2 px-5 py-2 text-black font-black text-xs uppercase tracking-widest rounded-xl hover:brightness-110 transition-all disabled:opacity-60"
-                            style={{ backgroundColor: 'var(--color-primary)' }}
+                            className={btnPrimary}
                           >
-                            {editLoading ? <div className="w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
+                            {editLoading ? <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
                             Salvar
                           </button>
                         </div>
@@ -508,15 +478,15 @@ export default function EspelhoPage() {
               })}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Edit hint */}
         {!loading && registros.length > 0 && (
-          <p className="text-center text-[10px] text-slate-700 font-medium">
-            Clique no ✏️ para editar os horários de dias anteriores
+          <p className="text-center text-xs text-slate-400 font-medium">
+            Clique no lápis para editar os horários de dias anteriores
           </p>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

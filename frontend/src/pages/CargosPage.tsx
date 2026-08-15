@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import BrandMark from '../components/BrandMark';
-import { ArrowLeft, Plus, Briefcase, Pencil, Trash2, X, Save, Shield } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, StatusPill, Modal, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
+import { Plus, Briefcase, Pencil, Trash2, Save, Shield } from 'lucide-react';
 
 interface Cargo {
   id: number;
@@ -14,7 +14,6 @@ interface Cargo {
 }
 
 export default function CargosPage() {
-  const navigate = useNavigate();
   const { empresaBranding } = useAuth();
   const primaria = empresaBranding?.corPrimaria || '#1e4fd6';
   const [cargos, setCargos] = useState<Cargo[]>([]);
@@ -46,66 +45,67 @@ export default function CargosPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/admin')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition-colors"><ArrowLeft size={18} /></button>
-            <Briefcase size={20} style={{ color: primaria }} />
-            <BrandMark variant="horizontal" tone="dark" className="h-5" />
-          </div>
-          <button onClick={() => setModal({ tipo: 'criar' })} className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 text-black" style={{ backgroundColor: primaria }}>
-            <Plus size={14} /> Novo Cargo
+    <AppShell title="Cargos" subtitle="Funções da equipe">
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-slate-500">{cargos.length} cargo{cargos.length !== 1 ? 's' : ''} cadastrado{cargos.length !== 1 ? 's' : ''}</p>
+          <button onClick={() => setModal({ tipo: 'criar' })} className={btnPrimary}>
+            <Plus size={16} /> Novo Cargo
           </button>
         </div>
-      </header>
 
-      <main className="max-w-5xl mx-auto p-4 pt-6 space-y-3">
-        {erro && <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>}
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
 
         {loading ? (
-          <div className="flex justify-center py-20"><div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>
+          <div className="flex justify-center py-20"><Spinner /></div>
         ) : cargos.length === 0 ? (
-          <div className="text-center py-20"><Briefcase size={40} className="mx-auto mb-4 text-slate-700" /><p className="text-slate-500 font-black text-sm uppercase tracking-widest">Nenhum cargo cadastrado</p></div>
+          <div className="text-center py-20">
+            <Briefcase size={40} className="mx-auto mb-4 text-slate-300" />
+            <p className="text-slate-500 font-medium text-sm">Nenhum cargo cadastrado</p>
+          </div>
         ) : (
-          cargos.map(cargo => (
-            <div key={cargo.id} className="bg-[#161616] rounded-2xl border border-white/5 p-5">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="size-11 rounded-xl flex items-center justify-center text-black font-black text-sm flex-shrink-0" style={{ backgroundColor: primaria }}>
-                    {cargo.nome.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-black text-sm">{cargo.nome}</p>
-                      {cargo.isProtegido && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest bg-amber-500/15 text-amber-400 border border-amber-500/20">
-                          <Shield size={9} /> Protegido
-                        </span>
-                      )}
+          <div className="space-y-3">
+            {cargos.map(cargo => (
+              <Card key={cargo.id} className="p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="size-11 rounded-lg flex items-center justify-center text-white font-semibold text-sm flex-shrink-0" style={{ backgroundColor: primaria }}>
+                      {cargo.nome.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-[10px] text-slate-500 mt-0.5">{cargo.descricao || 'Sem descrição'}</p>
-                    <p className="text-[9px] font-bold text-slate-600 mt-1.5">{cargo._count.funcionarios} funcionário{cargo._count.funcionarios !== 1 ? 's' : ''}</p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-sm text-slate-900">{cargo.nome}</p>
+                        {cargo.isProtegido && (
+                          <StatusPill tone="amber">
+                            <Shield size={11} /> Protegido
+                          </StatusPill>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{cargo.descricao || 'Sem descrição'}</p>
+                      <p className="text-xs text-slate-400 mt-1.5">
+                        {cargo._count.funcionarios} funcionário{cargo._count.funcionarios !== 1 ? 's' : ''}
+                      </p>
+                    </div>
                   </div>
+                  {!cargo.isProtegido && (
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button onClick={() => setModal({ tipo: 'editar', cargo })} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label={`Editar ${cargo.nome}`}>
+                        <Pencil size={15} />
+                      </button>
+                      <button onClick={() => handleDelete(cargo)} className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors" aria-label={`Remover ${cargo.nome}`}>
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  )}
                 </div>
-                {!cargo.isProtegido && (
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => setModal({ tipo: 'editar', cargo })} className="size-8 flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-500 hover:text-white transition-colors">
-                      <Pencil size={14} />
-                    </button>
-                    <button onClick={() => handleDelete(cargo)} className="size-8 flex items-center justify-center rounded-lg hover:bg-red-500/10 text-slate-500 hover:text-red-400 transition-colors">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))
+              </Card>
+            ))}
+          </div>
         )}
-      </main>
+      </div>
 
       {modal && <CargoModal tipo={modal.tipo} cargo={modal.cargo} primaria={primaria} onClose={() => setModal(null)} onSaved={carregar} />}
-    </div>
+    </AppShell>
   );
 }
 
@@ -137,28 +137,22 @@ function CargoModal({ tipo, cargo, primaria, onClose, onSaved }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-md bg-[#161616] rounded-2xl border border-white/10 shadow-2xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="font-black text-base uppercase tracking-widest">{tipo === 'criar' ? 'Novo Cargo' : 'Editar Cargo'}</h2>
-          <button onClick={onClose}><X size={20} className="text-slate-500 hover:text-white" /></button>
+    <Modal title={tipo === 'criar' ? 'Novo Cargo' : 'Editar Cargo'} onClose={onClose}>
+      <div className="p-6 space-y-4">
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        <div>
+          <label className={labelCls}>Nome do Cargo</label>
+          <input value={nome} onChange={e => setNome(e.target.value)} className={inputCls} placeholder="Ex: Professor" />
         </div>
-        <div className="p-6 space-y-4">
-          {erro && <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>}
-          <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Nome do Cargo</label>
-            <input value={nome} onChange={e => setNome(e.target.value)} className="w-full bg-[#1e1e1e] border border-white/10 rounded-xl p-3 text-sm font-bold text-white placeholder-slate-600 focus:outline-none focus:border-white/20" placeholder="Ex: Professor" />
-          </div>
-          <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Descrição</label>
-            <textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={2} className="w-full bg-[#1e1e1e] border border-white/10 rounded-xl p-3 text-sm font-bold text-white placeholder-slate-600 focus:outline-none focus:border-white/20 resize-none" />
-          </div>
-          <button onClick={salvar} disabled={saving} className="w-full py-3 rounded-xl text-xs font-black uppercase tracking-widest text-black hover:brightness-110 transition-all disabled:opacity-50 flex items-center justify-center gap-2" style={{ backgroundColor: primaria }}>
-            {saving ? <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <Save size={14} />}
-            {tipo === 'criar' ? 'Criar Cargo' : 'Salvar'}
-          </button>
+        <div>
+          <label className={labelCls}>Descrição</label>
+          <textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={2} className={`${inputCls} resize-none`} />
         </div>
+        <button onClick={salvar} disabled={saving} className={`${btnPrimary} w-full`} style={{ backgroundColor: primaria }}>
+          {saving ? <Spinner className="size-4" /> : <Save size={14} />}
+          {tipo === 'criar' ? 'Criar Cargo' : 'Salvar'}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

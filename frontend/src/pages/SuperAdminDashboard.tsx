@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import BrandMark from '../components/BrandMark';
-import { LogOut, Building2, Plus, Users2, Hash, ChevronRight } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, StatusPill, Spinner, btnPrimary } from '../components/ui';
+import { Building2, Plus, Users2, Hash, ChevronRight } from 'lucide-react';
 
 interface EmpresaResumo {
   id: string;
@@ -18,7 +19,7 @@ interface EmpresaResumo {
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
-  const { usuario, logout } = useAuth();
+  const { usuario } = useAuth();
   const [empresas, setEmpresas] = useState<EmpresaResumo[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -38,130 +39,92 @@ export default function SuperAdminDashboard() {
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BrandMark variant="icon" tone="dark" className="size-7" />
-            <div>
-              <BrandMark variant="horizontal" tone="dark" className="h-5" />
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
-                {usuario?.nome || 'Super Admin'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => navigate('/super/empresas/nova')}
-              className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95"
-              style={{ backgroundColor: 'var(--color-primary)' }}
-            >
-              <Plus size={14} /> Nova Empresa
-            </button>
-            <button
-              onClick={logout}
-              className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-red-400 transition-colors"
-              title="Encerrar sessão"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+    <AppShell title="Empresas" subtitle={usuario?.nome || 'Super Admin'}>
+      <div className="space-y-6">
+        {/* Action row */}
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-slate-500">{empresas.length} empresa{empresas.length !== 1 ? 's' : ''} cadastrada{empresas.length !== 1 ? 's' : ''}</p>
+          <button onClick={() => navigate('/super/empresas/nova')} className={btnPrimary}>
+            <Plus size={16} /> Nova Empresa
+          </button>
         </div>
-      </header>
 
-      <main className="max-w-5xl mx-auto p-4 pt-8 space-y-6">
         {erro && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">
-            {erro}
-          </div>
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
         )}
 
         {loading ? (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          </div>
+          <div className="flex justify-center py-20"><Spinner /></div>
         ) : empresas.length === 0 ? (
-          <div className="text-center py-20">
-            <Building2 size={40} className="mx-auto mb-4 text-slate-700" />
-            <p className="text-slate-500 font-black text-sm uppercase tracking-widest">Nenhuma empresa cadastrada</p>
+          <Card className="text-center py-20">
+            <Building2 size={40} className="mx-auto mb-4 text-slate-300" />
+            <p className="text-slate-500 font-semibold text-sm">Nenhuma empresa cadastrada</p>
             <button
               onClick={() => navigate('/super/empresas/nova')}
-              className="mt-4 px-5 py-3 text-black rounded-xl text-xs font-black uppercase tracking-widest hover:brightness-110 transition-all"
-              style={{ backgroundColor: 'var(--color-primary)' }}
+              className={`${btnPrimary} mt-4`}
             >
               Criar Primeira Empresa
             </button>
-          </div>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {empresas.map(emp => {
-              const cor = emp.corPrimaria || 'var(--color-primary)';
+              const cor = emp.corPrimaria || '#1e4fd6';
               return (
-                <div
+                <Card
                   key={emp.id}
+                  className="p-5 cursor-pointer hover:shadow-sm hover:border-slate-300 transition-all group"
                   onClick={() => navigate(`/super/empresas/${emp.id}`)}
-                  className="bg-[#161616] rounded-2xl border border-white/5 p-5 cursor-pointer hover:bg-white/[0.04] transition-all active:scale-[0.99] group"
                 >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
+                  <div className="flex items-start justify-between mb-4 gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="size-11 rounded-xl flex items-center justify-center text-black font-black text-sm flex-shrink-0"
+                        className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
                         style={{ backgroundColor: cor }}
                       >
                         {emp.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
                       </div>
-                      <div>
-                        <p className="font-black text-sm">{emp.nome}</p>
-                        <p className="text-[10px] font-mono text-slate-600">{emp.slug}</p>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-slate-900 truncate">{emp.nome}</p>
+                        <p className="text-xs font-mono text-slate-400 truncate">{emp.slug}</p>
                       </div>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border ${
-                        emp.ativo
-                          ? 'text-primary border-primary'
-                          : 'bg-red-500/10 border-red-500/20 text-red-400'
-                      }`}
-                      style={emp.ativo ? {
-                        backgroundColor: 'var(--color-primary-bg)',
-                        borderColor: 'var(--color-primary-border)',
-                      } : {}}
-                    >
+                    <StatusPill tone={emp.ativo ? 'green' : 'red'} dot>
                       {emp.ativo ? 'Ativo' : 'Inativo'}
-                    </span>
+                    </StatusPill>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-[10px]">
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Users2 size={13} />
+                  <div className="grid grid-cols-2 gap-3 text-xs text-slate-500">
+                    <div className="flex items-center gap-1.5">
+                      <Users2 size={14} className="text-slate-400" />
                       <span>{emp.totalColaboradores} colaborador{emp.totalColaboradores !== 1 ? 'es' : ''}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Hash size={13} />
+                    <div className="flex items-center gap-1.5">
+                      <Hash size={14} className="text-slate-400" />
                       <span>{emp.totalAdmins} admin{emp.totalAdmins !== 1 ? 's' : ''}</span>
                     </div>
                   </div>
 
                   {emp.logoUrl && (
-                    <div className="mt-3 pt-3 border-t border-white/5">
+                    <div className="mt-3 pt-3 border-t border-slate-100">
                       <img
                         src={emp.logoUrl}
                         alt={`${emp.nome} logo`}
-                        className="h-6 rounded object-contain opacity-60"
+                        className="h-6 rounded object-contain opacity-70"
                         onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                       />
                     </div>
                   )}
 
-                  <div className="mt-3 flex justify-end text-slate-600 group-hover:text-white transition-colors">
+                  <div className="mt-3 flex justify-end text-slate-300 group-hover:text-primary transition-colors">
                     <ChevronRight size={16} />
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

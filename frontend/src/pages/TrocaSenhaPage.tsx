@@ -5,7 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth, updateLocalUsuario } from '../contexts/AuthContext';
 import api from '../services/api';
-import { ArrowLeft, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
+import { Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 const schema = z.object({
   senhaAtual: z.string().min(1, 'Informe a senha atual.'),
@@ -24,21 +26,19 @@ function PasswordInput({ label, reg, error, ...props }: { label: string; reg: ob
   const [show, setShow] = useState(false);
   return (
     <div className="space-y-1.5">
-      <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
+      <label className={labelCls}>{label}</label>
       <div className="relative">
         <input
           {...(reg as object)}
           type={show ? 'text' : 'password'}
-          className="w-full px-4 py-3.5 pr-12 bg-[#0a0a0a] border border-white/10 rounded-xl text-white text-sm placeholder:text-slate-700 outline-none transition-all"
-          onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; e.target.style.boxShadow = '0 0 0 1px var(--color-primary-ring)'; }}
-          onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; e.target.style.boxShadow = 'none'; }}
+          className={`${inputCls} pr-12`}
           {...(props as object)}
         />
-        <button type="button" onClick={() => setShow(v => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors">
-          {show ? <EyeOff size={15} /> : <Eye size={15} />}
+        <button type="button" onClick={() => setShow(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors">
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );
 }
@@ -66,9 +66,9 @@ export default function TrocaSenhaPage() {
   })();
 
   const getStrengthColor = (i: number) => {
-    if (i >= strength) return 'bg-white/10';
+    if (i >= strength) return 'bg-slate-200';
     const colors = ['bg-red-500', 'bg-orange-500', 'bg-amber-400', 'bg-primary'];
-    return colors[strength - 1] || 'bg-white/10';
+    return colors[strength - 1] || 'bg-slate-200';
   };
 
   const strengthLabel = ['Muito fraca', 'Fraca', 'Média', 'Forte'][strength - 1] || '';
@@ -94,117 +94,97 @@ export default function TrocaSenhaPage() {
     }
   }, []);
 
+  const irParaPainel = () => {
+    const user = localStorage.getItem('usuario');
+    if (user) {
+      try {
+        const parsed = JSON.parse(user);
+        if (parsed.tipo === 'administrador') navigate('/admin', { replace: true });
+        else if (parsed.tipo === 'super_admin') navigate('/super', { replace: true });
+        else navigate('/dashboard', { replace: true });
+      } catch {
+        navigate('/login', { replace: true });
+      }
+    } else {
+      navigate('/login', { replace: true });
+    }
+  };
+
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[#0a0a0a]">
-        <div className="text-center space-y-4 max-w-sm">
-          <div className="size-20 rounded-full flex items-center justify-center mx-auto"
-            style={{ backgroundColor: 'var(--color-primary-bg)', borderColor: 'var(--color-primary-border)', borderWidth: 1 }}>
-            <ShieldCheck size={36} style={{ color: 'var(--color-primary)' }} />
+      <AppShell title="Segurança" subtitle="Alterar senha">
+        <div className="max-w-sm mx-auto text-center space-y-4 py-10">
+          <div className="size-16 rounded-full flex items-center justify-center mx-auto bg-primary/10 border border-primary/25">
+            <ShieldCheck size={30} className="text-primary" />
           </div>
-          <h2 className="text-2xl font-black text-white">Senha Alterada!</h2>
-          <p className="text-slate-500 text-sm">Sua senha foi atualizada com sucesso.</p>
-          <button
-            onClick={() => {
-              const user = localStorage.getItem('usuario');
-              if (user) {
-                try {
-                  const parsed = JSON.parse(user);
-                  if (parsed.tipo === 'administrador') navigate('/admin', { replace: true });
-                  else if (parsed.tipo === 'super_admin') navigate('/super', { replace: true });
-                  else navigate('/dashboard', { replace: true });
-                } catch {
-                  navigate('/login', { replace: true });
-                }
-              } else {
-                navigate('/login', { replace: true });
-              }
-            }}
-            className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
+          <h2 className="text-xl font-semibold text-slate-900">Senha Alterada!</h2>
+          <p className="text-sm text-slate-500">Sua senha foi atualizada com sucesso.</p>
+          <button onClick={irParaPainel} className={`${btnPrimary} w-full`}>
             Ir para o Painel
           </button>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
-        <div className="max-w-md mx-auto flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
-            <ArrowLeft size={22} />
-          </button>
-          <h1 className="font-black text-base uppercase tracking-widest">Segurança</h1>
-        </div>
-      </header>
-
-      <main className="max-w-md mx-auto p-6 pt-8 space-y-8">
-        <div>
-          <div className="size-12 rounded-xl flex items-center justify-center mb-4"
-            style={{ backgroundColor: 'var(--color-primary-bg)', borderColor: 'var(--color-primary-border)', borderWidth: 1 }}>
-            <Lock size={22} style={{ color: 'var(--color-primary)' }} />
+    <AppShell title="Segurança" subtitle="Alterar senha de acesso">
+      <div className="max-w-md mx-auto">
+        <Card className="p-6 space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="size-10 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center">
+              <Lock size={18} className="text-primary" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Alterar Senha</h2>
+              <p className="text-xs text-slate-500">Usuário: <span className="font-medium text-slate-700">{usuario?.email}</span></p>
+            </div>
           </div>
-          <h2 className="text-2xl font-black italic uppercase">Alterar Senha</h2>
-          <p className="text-slate-500 text-xs mt-1">Usuário: <span className="text-slate-300 font-bold">{usuario?.email}</span></p>
-        </div>
 
-        {erro && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>
-        )}
+          {erro && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
+          )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-          <PasswordInput
-            label="Senha Atual"
-            reg={register('senhaAtual')}
-            error={errors.senhaAtual?.message}
-            placeholder="••••••••"
-          />
-
-          <div className="space-y-2">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <PasswordInput
-              label="Nova Senha"
-              reg={register('novaSenha')}
-              error={errors.novaSenha?.message}
-              placeholder="Mínimo 8 caracteres"
+              label="Senha Atual"
+              reg={register('senhaAtual')}
+              error={errors.senhaAtual?.message}
+              placeholder="••••••••"
             />
-            {novaSenha && (
-              <div className="space-y-1">
-                <div className="flex gap-1">
-                  {[0,1,2,3].map(i => (
-                    <div key={i} className={`h-1 flex-1 rounded-full transition-all ${getStrengthColor(i)}`} />
-                  ))}
+
+            <div className="space-y-2">
+              <PasswordInput
+                label="Nova Senha"
+                reg={register('novaSenha')}
+                error={errors.novaSenha?.message}
+                placeholder="Mínimo 8 caracteres"
+              />
+              {novaSenha && (
+                <div className="space-y-1">
+                  <div className="flex gap-1">
+                    {[0,1,2,3].map(i => (
+                      <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${getStrengthColor(i)}`} />
+                    ))}
+                  </div>
+                  <p className="text-xs font-medium text-slate-500">Força: <span className="text-slate-700">{strengthLabel}</span></p>
                 </div>
-                <p className="text-[10px] font-bold text-slate-500">Força: <span className="text-slate-300">{strengthLabel}</span></p>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          <PasswordInput
-            label="Confirmar Nova Senha"
-            reg={register('confirmar')}
-            error={errors.confirmar?.message}
-            placeholder="Repita a nova senha"
-          />
+            <PasswordInput
+              label="Confirmar Nova Senha"
+              reg={register('confirmar')}
+              error={errors.confirmar?.message}
+              placeholder="Repita a nova senha"
+            />
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl shadow-lg transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-6"
-            style={{
-              backgroundColor: 'var(--color-primary)',
-              boxShadow: '0 10px 15px -3px color-mix(in srgb, var(--color-primary) 10%, transparent)',
-            }}
-          >
-            {loading
-              ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-              : <><ShieldCheck size={16} /> Salvar Nova Senha</>
-            }
-          </button>
-        </form>
-      </main>
-    </div>
+            <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
+              {loading ? <Spinner className="size-5" /> : <><ShieldCheck size={16} /> Salvar Nova Senha</>}
+            </button>
+          </form>
+        </Card>
+      </div>
+    </AppShell>
   );
 }

@@ -1,0 +1,150 @@
+[
+  {
+    "check": "health",
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"timestamp\":\"2026-08-15T17:18:13.675Z\",\"env\":\"development\"}"
+  },
+  {
+    "check": "login",
+    "role": "super_admin",
+    "email": "admin@sistema.com.br",
+    "status": 200,
+    "usuario": {
+      "id": "3715c14e-bae6-4910-be5c-55b68dc685a4",
+      "nome": "Super Administrador",
+      "email": "admin@sistema.com.br",
+      "tipo": "super_admin",
+      "trocarSenha": false
+    }
+  },
+  {
+    "check": "route",
+    "role": "super_admin",
+    "path": "/api/super/empresas",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":[{\"id\":\"901a885f-40e2-4882-839c-427d819654ec\",\"nome\":\"Empresa QA Regression 260726\",\"slug\":\"empresa-qa-regression-260726\",\"logoUrl\":null,\"corPrimaria\":\"#a6d"
+  },
+  {
+    "check": "route",
+    "role": "super_admin",
+    "path": "/api/admin/usuarios",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":[{\"id\":\"2e11e075-8b68-4cc8-8ed9-4950c44be659\",\"nomeCompleto\":\"Admin Aurora QA\",\"cpf\":\"80000000001\",\"email\":\"admin.aurora.250726@qa.test\",\"tipo\":\"administrad"
+  },
+  {
+    "check": "login",
+    "role": "administrador",
+    "email": "admin@jumper.com.br",
+    "status": 200,
+    "usuario": {
+      "id": "80f7f4a6-2341-4f01-8b0c-d496c72a1f2b",
+      "nome": "Administrador Jumper",
+      "email": "admin@jumper.com.br",
+      "tipo": "administrador",
+      "trocarSenha": false,
+      "empresaId": "fc2d9359-4b0d-4ab5-8fa2-0bbcc3262d77",
+      "empresaSlug": "jumper-pomerode"
+    }
+  },
+  {
+    "check": "route",
+    "role": "administrador",
+    "path": "/api/admin/usuarios",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":[{\"id\":\"80f7f4a6-2341-4f01-8b0c-d496c72a1f2b\",\"nomeCompleto\":\"Administrador Jumper\",\"cpf\":\"11111111111\",\"email\":\"admin@jumper.com.br\",\"tipo\":\"administrador\""
+  },
+  {
+    "check": "route",
+    "role": "administrador",
+    "path": "/api/admin/cursos",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":[{\"id\":1,\"empresaId\":\"fc2d9359-4b0d-4ab5-8fa2-0bbcc3262d77\",\"nome\":\"Inglês Básico\",\"descricao\":\"Curso de inglês para iniciantes\",\"ativo\":true,\"criadoEm\":\"20"
+  },
+  {
+    "check": "login",
+    "role": "colaborador",
+    "email": "maria@jumper.com.br",
+    "status": 200,
+    "usuario": {
+      "id": "4b9ef470-9814-445d-b8ad-6dfaaf36257d",
+      "nome": "Maria Silva",
+      "email": "maria@jumper.com.br",
+      "tipo": "colaborador",
+      "trocarSenha": false,
+      "empresaId": "fc2d9359-4b0d-4ab5-8fa2-0bbcc3262d77",
+      "empresaSlug": "jumper-pomerode"
+    }
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/ponto/hoje",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":{\"id\":\"77b39a6e-86ae-4d57-b3c4-740dcc0b77ab\",\"usuarioId\":\"4b9ef470-9814-445d-b8ad-6dfaaf36257d\",\"dataRegistro\":\"2026-08-15T00:00:00.000Z\",\"totalTrabalhado\":"
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/admin/usuarios",
+    "status": 403,
+    "body": "{\"sucesso\":false,\"codigo\":\"FORBIDDEN\",\"mensagem\":\"Esta ação exige permissão de Administrador.\"}"
+  },
+  {
+    "check": "login",
+    "role": "colaborador",
+    "email": "joao@jumper.com.br",
+    "status": 200,
+    "usuario": {
+      "id": "18bdaf76-6735-412a-acac-8393133c396b",
+      "nome": "João Santos",
+      "email": "joao@jumper.com.br",
+      "tipo": "colaborador",
+      "trocarSenha": false,
+      "empresaId": "fc2d9359-4b0d-4ab5-8fa2-0bbcc3262d77",
+      "empresaSlug": "jumper-pomerode"
+    }
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/ponto/hoje",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":null}"
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/admin/usuarios",
+    "status": 403,
+    "body": "{\"sucesso\":false,\"codigo\":\"FORBIDDEN\",\"mensagem\":\"Esta ação exige permissão de Administrador.\"}"
+  },
+  {
+    "check": "login",
+    "role": "colaborador",
+    "email": "ana@jumper.com.br",
+    "status": 200,
+    "usuario": {
+      "id": "10784154-7373-4b68-8135-c46eecde5a5a",
+      "nome": "Ana Oliveira",
+      "email": "ana@jumper.com.br",
+      "tipo": "colaborador",
+      "trocarSenha": false,
+      "empresaId": "fc2d9359-4b0d-4ab5-8fa2-0bbcc3262d77",
+      "empresaSlug": "jumper-pomerode"
+    }
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/ponto/hoje",
+    "status": 200,
+    "body": "{\"sucesso\":true,\"dados\":null}"
+  },
+  {
+    "check": "route",
+    "role": "colaborador",
+    "path": "/api/admin/usuarios",
+    "status": 403,
+    "body": "{\"sucesso\":false,\"codigo\":\"FORBIDDEN\",\"mensagem\":\"Esta ação exige permissão de Administrador.\"}"
+  }
+]

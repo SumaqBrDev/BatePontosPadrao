@@ -4,8 +4,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
-import BrandMark from '../components/BrandMark';
-import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, inputCls, labelCls, btnPrimary, btnGhost } from '../components/ui';
+import { Save, Upload, Trash2, Building2, ShieldCheck, Palette, Clock } from 'lucide-react';
 import { validarCPF } from '../utils/cpf';
 
 const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
@@ -143,48 +144,40 @@ export default function SuperAdminEmpresaForm() {
     }
   };
 
+  const sectionHeader = 'text-sm font-semibold text-slate-900 flex items-center gap-2';
+
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={() => navigate('/super')} className="text-primary hover:scale-110 transition-transform">
-              <ArrowLeft size={22} />
-            </button>
-            <BrandMark variant="horizontal" tone="dark" className="h-5" />
-          </div>
+    <AppShell title="Nova Empresa" subtitle="Cadastro de empresa e administrador inicial">
+      <form onSubmit={handleSubmit(onSubmit)} className="max-w-2xl space-y-6">
+        {/* Action row */}
+        <div className="flex items-center justify-between gap-3">
           <button
-            onClick={handleSubmit(onSubmit)}
+            type="button"
+            onClick={() => navigate('/super')}
+            className={btnGhost}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
             disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 text-black rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 disabled:opacity-60"
-            style={{ backgroundColor: 'var(--color-primary)' }}
+            className={btnPrimary}
           >
             {saving ? (
-              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+              <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
               <><Save size={14} /> Salvar</>
             )}
           </button>
         </div>
-      </header>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="max-w-2xl mx-auto p-4 pt-6 space-y-6">
         {erro && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">
-            {erro}
-          </div>
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
         )}
 
         {/* Preview Card */}
-        <div
-          className="rounded-2xl border p-6 transition-all"
-          style={{
-            backgroundColor: 'var(--color-primary-bg)',
-            borderColor: 'var(--color-primary-border)',
-          }}
-        >
-          <p className="text-[9px] font-black uppercase tracking-widest mb-3" style={{ color: 'var(--color-primary)' }}>
+        <div className="rounded-xl border border-slate-200 p-6 bg-gradient-to-br from-primary/5 to-transparent">
+          <p className="text-[11px] font-semibold uppercase tracking-wider mb-3 text-primary">
             🎨 Pré-visualização
           </p>
           <div className="flex items-center gap-4">
@@ -197,15 +190,15 @@ export default function SuperAdminEmpresaForm() {
               />
             ) : (
               <div
-                className="h-10 w-10 rounded-lg flex items-center justify-center text-black font-black text-xs flex-shrink-0"
+                className="h-10 w-10 rounded-lg flex items-center justify-center text-white font-bold text-xs flex-shrink-0"
                 style={{ backgroundColor: corPreview }}
               >
                 {nomeWatch.split(' ').map(n => n[0]).slice(0, 2).join('') || '??'}
               </div>
             )}
             <div>
-              <p className="font-black text-lg">{nomeWatch || 'Nome da Empresa'}</p>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">
+              <p className="font-semibold text-lg text-slate-900">{nomeWatch || 'Nome da Empresa'}</p>
+              <p className="text-xs text-slate-500">
                 Admin · Super Admin
               </p>
             </div>
@@ -213,41 +206,37 @@ export default function SuperAdminEmpresaForm() {
         </div>
 
         {/* Dados da Empresa */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-400">
-            <Building2Icon /> Dados da Empresa
+        <Card className="p-6 space-y-5">
+          <h2 className={`${sectionHeader} text-slate-700`}>
+            <Building2 size={16} className="text-primary" /> Dados da Empresa
           </h2>
 
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Nome</label>
+            <label className={labelCls}>Nome</label>
             <input
               value={nomeWatch}
               onChange={handleNomeChange}
               placeholder="Ex: Escola Municipal Bela Vista"
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
-              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+              className={inputCls}
             />
-            {errors.nome && <p className="mt-1 text-xs text-red-400">{errors.nome.message}</p>}
+            {errors.nome && <p className="mt-1 text-xs text-red-600">{errors.nome.message}</p>}
           </div>
 
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Slug</label>
+            <label className={labelCls}>Slug</label>
             <input
               {...register('slug')}
               placeholder="escola-municipal-bela-vista"
-              className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono"
-              onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-              onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+              className={`${inputCls} font-mono`}
             />
-            {errors.slug && <p className="mt-1 text-xs text-red-400">{errors.slug.message}</p>}
+            {errors.slug && <p className="mt-1 text-xs text-red-600">{errors.slug.message}</p>}
           </div>
-        </div>
+        </Card>
 
         {/* Admin */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-400">
-            <ShieldIcon /> Administrador Inicial
+        <Card className="p-6 space-y-5">
+          <h2 className={`${sectionHeader} text-slate-700`}>
+            <ShieldCheck size={16} className="text-primary" /> Administrador Inicial
           </h2>
 
           {[
@@ -257,7 +246,7 @@ export default function SuperAdminEmpresaForm() {
             { id: 'adminSenha' as const, label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password' },
           ].map(({ id, label, placeholder, type }) => (
             <div key={id}>
-              <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">{label}</label>
+              <label className={labelCls}>{label}</label>
               <input
                 {...register(id)}
                 type={type}
@@ -268,29 +257,27 @@ export default function SuperAdminEmpresaForm() {
                     (e.target as HTMLInputElement).value = val;
                   }
                 } : {})}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                className={inputCls}
               />
-              {errors[id] && <p className="mt-1 text-xs text-red-400">{errors[id].message}</p>}
+              {errors[id] && <p className="mt-1 text-xs text-red-600">{errors[id].message}</p>}
             </div>
           ))}
-        </div>
+        </Card>
 
         {/* Marca & Aparência */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-400">
-            <PaletteIcon /> Marca & Aparência
+        <Card className="p-6 space-y-5">
+          <h2 className={`${sectionHeader} text-slate-700`}>
+            <Palette size={16} className="text-primary" /> Marca & Aparência
           </h2>
 
           {/* Logo */}
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Logo da Empresa</label>
+            <label className={labelCls}>Logo da Empresa</label>
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full px-4 py-6 bg-[#0a0a0a] border-2 border-dashed border-white/10 rounded-xl text-sm text-slate-500 text-center cursor-pointer hover:border-primary transition-all mb-3"
+              className="w-full px-4 py-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl text-sm text-slate-500 text-center cursor-pointer hover:border-primary transition-all mb-3"
             >
               <input
                 ref={fileInputRef}
@@ -299,38 +286,37 @@ export default function SuperAdminEmpresaForm() {
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <Upload size={24} className="mx-auto mb-2 opacity-50" />
-              <p className="font-bold text-xs">Clique ou arraste uma imagem</p>
-              <p className="text-[9px] text-slate-700 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 2MB</p>
+              <Upload size={24} className="mx-auto mb-2 opacity-40" />
+              <p className="font-semibold text-xs text-slate-600">Clique ou arraste uma imagem</p>
+              <p className="text-[11px] text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 2MB</p>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[9px] font-black text-slate-600 uppercase tracking-widest flex-shrink-0">OU URL:</span>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex-shrink-0">OU URL:</span>
               <input
                 value={logoUrl || ''}
                 onChange={e => setValue('logoUrl', e.target.value)}
                 placeholder="https://exemplo.com/logo.png"
-                className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                className={inputCls}
               />
             </div>
 
             {logoUrl && (
-              <div className="mt-3 flex items-center gap-3 p-3 rounded-xl bg-[#0a0a0a] border border-white/5">
+              <div className="mt-3 flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <img
                   src={logoUrl}
                   alt="Logo preview"
-                  className="h-10 w-auto max-w-[80px] rounded-lg object-contain bg-white/5"
+                  className="h-10 w-auto max-w-[80px] rounded-lg object-contain bg-white"
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.opacity = '0.3'; }}
                 />
-                <span className="text-[10px] text-slate-500 flex-1 truncate">
+                <span className="text-xs text-slate-500 flex-1 truncate">
                   {logoUrl.startsWith('data:') ? '📎 Imagem carregada' : '🔗 ' + logoUrl}
                 </span>
                 <button
                   type="button"
                   onClick={removerLogo}
-                  className="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all"
+                  aria-label="Remover logo"
                 >
                   <Trash2 size={15} />
                 </button>
@@ -340,35 +326,33 @@ export default function SuperAdminEmpresaForm() {
 
           {/* Cor Primária */}
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Cor Primária</label>
+            <label className={labelCls}>Cor Primária</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 value={corPreview}
                 onChange={e => { setCorPreview(e.target.value); setValue('corPrimaria', e.target.value); }}
-                className="h-10 w-16 rounded-xl border border-white/10 cursor-pointer bg-transparent"
+                className="h-10 w-16 rounded-lg border border-slate-300 cursor-pointer bg-white p-1"
               />
               <input
                 value={corPreview}
                 onChange={e => { setCorPreview(e.target.value); setValue('corPrimaria', e.target.value); }}
                 placeholder="#1e4fd6"
-                className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                className={`${inputCls} font-mono`}
               />
-              <div className="size-10 rounded-xl border border-white/10 flex-shrink-0" style={{ backgroundColor: corPreview }} />
+              <div className="size-10 rounded-lg border border-slate-200 flex-shrink-0" style={{ backgroundColor: corPreview }} />
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Jornada & Horários */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-5">
-          <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-400">
-            <ClockIcon /> Jornada & Horários
+        <Card className="p-6 space-y-5">
+          <h2 className={`${sectionHeader} text-slate-700`}>
+            <Clock size={16} className="text-primary" /> Jornada & Horários
           </h2>
 
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
+            <label className={labelCls}>
               Carga Horária Diária (minutos)
             </label>
             <div className="flex items-center gap-3">
@@ -381,18 +365,18 @@ export default function SuperAdminEmpresaForm() {
                 onChange={e => setValue('cargaHorariaDiaria', Number(e.target.value))}
                 className="flex-1 accent-primary"
               />
-              <span className="text-sm font-black text-white min-w-[70px] text-right">
+              <span className="text-sm font-bold text-slate-900 min-w-[70px] text-right">
                 {formatMinutes(cargaWatch)}
               </span>
             </div>
-            <div className="flex justify-between text-[9px] text-slate-600 mt-1">
+            <div className="flex justify-between text-[11px] text-slate-400 mt-1">
               <span>2h</span>
               <span>10h</span>
             </div>
           </div>
 
           <div>
-            <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
+            <label className={labelCls}>
               Tempo Máximo de Almoço (minutos)
             </label>
             <div className="flex items-center gap-3">
@@ -405,61 +389,17 @@ export default function SuperAdminEmpresaForm() {
                 onChange={e => setValue('tempoAlmocoMaximo', Number(e.target.value))}
                 className="flex-1 accent-primary"
               />
-              <span className="text-sm font-black text-white min-w-[70px] text-right">
+              <span className="text-sm font-bold text-slate-900 min-w-[70px] text-right">
                 {almocoWatch === 0 ? 'Sem pausa' : `${almocoWatch}min`}
               </span>
             </div>
-            <div className="flex justify-between text-[9px] text-slate-600 mt-1">
+            <div className="flex justify-between text-[11px] text-slate-400 mt-1">
               <span>0min</span>
               <span>3h</span>
             </div>
           </div>
-        </div>
-
-        {/* Cancel */}
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => navigate('/super')}
-            className="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white transition-all"
-          >
-            Cancelar
-          </button>
-        </div>
+        </Card>
       </form>
-    </div>
-  );
-}
-
-/* Inline icons to avoid extra lucide imports for icon-only labels */
-function Building2Icon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-    </svg>
-  );
-}
-
-function PaletteIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor" /><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor" /><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor" /><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-1 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.97-4.48-9-10-9Z" />
-    </svg>
-  );
-}
-
-function ClockIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-    </svg>
+    </AppShell>
   );
 }

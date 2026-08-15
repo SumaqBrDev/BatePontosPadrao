@@ -22,7 +22,13 @@ const app = express();
 app.use(helmet());
 
 // ── CORS ─────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173').split(',').map(s => s.trim());
+const allowedOrigins = Array.from(new Set([
+  ...(process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174').split(',').map(s => s.trim()).filter(Boolean),
+  'http://localhost:8082',
+  'http://127.0.0.1:8082',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+]));
 
 // Patterns for dynamic origins that can't be listed statically (e.g. Cloudflare Tunnel)
 const allowedOriginPatterns = [

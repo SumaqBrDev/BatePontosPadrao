@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import BrandMark from '../components/BrandMark';
-import { ArrowLeft, Save, UserPlus, X, ToggleLeft, ToggleRight, Trash2, AlertTriangle, RotateCcw, Skull } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, Modal, StatusPill, Spinner, inputCls, labelCls, btnPrimary, btnOutline, btnDanger, btnGhost } from '../components/ui';
+import { Save, UserPlus, ToggleLeft, ToggleRight, Trash2, AlertTriangle, RotateCcw, Skull, Pencil } from 'lucide-react';
 
 interface AdminItem {
   id: string;
@@ -59,51 +60,42 @@ function ModalNovoAdmin({ empresaId, onClose, onSaved }: { empresaId: string; on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-[#161616] rounded-2xl border border-white/10 shadow-2xl">
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="font-black text-base uppercase tracking-widest">Novo Administrador</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors"><X size={20} /></button>
-        </div>
-        <div className="p-6 space-y-4">
-          {erro && <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>}
-          {[
-            { id: 'nome', label: 'Nome Completo', placeholder: 'João da Silva', type: 'text', val: nome, set: setNome },
-            { id: 'email', label: 'E-mail', placeholder: 'joao@escola.com.br', type: 'email', val: email, set: setEmail },
-            { id: 'cpf', label: 'CPF (só números)', placeholder: '00000000000', type: 'text', val: cpf, set: setCpf },
-            { id: 'senha', label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password', val: senha, set: setSenha },
-          ].map(({ id, label, placeholder, type, val, set }) => (
-            <div key={id}>
-              <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">{label}</label>
-              <input
-                value={val}
-                onChange={e => {
-                  const v = id === 'cpf' ? e.target.value.replace(/\D/g, '').slice(0, 11) : e.target.value;
-                  set(v);
-                }}
-                type={type}
-                placeholder={placeholder}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
-              />
-            </div>
-          ))}
-          <button
-            onClick={criar}
-            disabled={loading}
-            className="w-full py-4 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
-            {loading ? (
-              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <><UserPlus size={16} /> Criar Administrador</>
-            )}
-          </button>
-        </div>
+    <Modal title="Novo Administrador" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        {[
+          { id: 'nome', label: 'Nome Completo', placeholder: 'João da Silva', type: 'text', val: nome, set: setNome },
+          { id: 'email', label: 'E-mail', placeholder: 'joao@escola.com.br', type: 'email', val: email, set: setEmail },
+          { id: 'cpf', label: 'CPF (só números)', placeholder: '00000000000', type: 'text', val: cpf, set: setCpf },
+          { id: 'senha', label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password', val: senha, set: setSenha },
+        ].map(({ id, label, placeholder, type, val, set }) => (
+          <div key={id}>
+            <label className={labelCls}>{label}</label>
+            <input
+              value={val}
+              onChange={e => {
+                const v = id === 'cpf' ? e.target.value.replace(/\D/g, '').slice(0, 11) : e.target.value;
+                set(v);
+              }}
+              type={type}
+              placeholder={placeholder}
+              className={inputCls}
+            />
+          </div>
+        ))}
+        <button
+          onClick={criar}
+          disabled={loading}
+          className={`${btnPrimary} w-full`}
+        >
+          {loading ? (
+            <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <><UserPlus size={16} /> Criar Administrador</>
+          )}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -130,35 +122,26 @@ function ModalEditarAdmin({ admin, empresaId, onClose, onSaved }: { admin: Admin
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-sm bg-[#161616] rounded-2xl border border-white/10 shadow-2xl">
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="font-black text-sm uppercase tracking-widest">Editar Admin</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-white"><X size={20} /></button>
-        </div>
-        <div className="p-6 space-y-4">
-          <p className="text-xs text-slate-400 font-bold">{admin.nome}</p>
-          {erro && <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">{erro}</div>}
-          <input
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            type="email"
-            placeholder="E-mail"
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none"
-            onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-            onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
-          />
-          <button
-            onClick={salvar}
-            disabled={loading}
-            className="w-full py-3.5 text-black font-black uppercase tracking-widest text-sm rounded-xl hover:brightness-110 disabled:opacity-60 flex items-center justify-center gap-2"
-            style={{ backgroundColor: 'var(--color-primary)' }}
-          >
-            {loading ? <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><Save size={14} /> Salvar</>}
-          </button>
-        </div>
+    <Modal title="Editar Admin" onClose={onClose} maxWidth="max-w-sm">
+      <div className="p-6 space-y-4">
+        <p className="text-sm font-medium text-slate-700">{admin.nome}</p>
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        <input
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          type="email"
+          placeholder="E-mail"
+          className={inputCls}
+        />
+        <button
+          onClick={salvar}
+          disabled={loading}
+          className={`${btnPrimary} w-full`}
+        >
+          {loading ? <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <><Save size={14} /> Salvar</>}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -297,35 +280,10 @@ export default function SuperAdminEmpresaDetail() {
     }
   };
 
-  const cor = empresa?.corPrimaria || 'var(--color-primary)';
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (erro && !empresa) {
-    return (
-      <div className="min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center gap-4 p-4">
-        <p className="text-red-400 font-black text-sm">{erro}</p>
-        <button
-          onClick={() => navigate('/super')}
-          className="px-5 py-3 text-black rounded-xl text-xs font-black uppercase tracking-widest"
-          style={{ backgroundColor: 'var(--color-primary)' }}
-        >
-          Voltar
-        </button>
-      </div>
-    );
-  }
-
-  if (!empresa) return null;
+  const cor = empresa?.corPrimaria || '#1e4fd6';
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
+    <AppShell title={empresa?.nome || 'Detalhes da Empresa'} subtitle="Dados, administradores e ciclo de vida">
       {/* Modals */}
       {showNewAdmin && id && (
         <ModalNovoAdmin empresaId={id} onClose={() => setShowNewAdmin(false)} onSaved={carregar} />
@@ -340,328 +298,297 @@ export default function SuperAdminEmpresaDetail() {
       )}
 
       {/* Delete Confirmation */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-[#161616] rounded-2xl border border-white/10 shadow-2xl p-6 text-center space-y-4">
-            <AlertTriangle size={40} className="mx-auto text-red-400" />
-            <h2 className="font-black text-lg uppercase tracking-widest">Desativar Empresa?</h2>
-            <p className="text-sm text-slate-400">
-              A empresa <strong className="text-white">{empresa.nome}</strong> será desativada.
+      {showDeleteConfirm && empresa && (
+        <Modal title="Desativar Empresa?" onClose={() => setShowDeleteConfirm(false)} maxWidth="max-w-sm">
+          <div className="p-6 text-center space-y-4">
+            <AlertTriangle size={40} className="mx-auto text-red-500" />
+            <p className="text-sm text-slate-500">
+              A empresa <strong className="text-slate-900">{empresa.nome}</strong> será desativada.
               Todos os colaboradores perderão acesso.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                className={`${btnOutline} flex-1`}
               >
                 Cancelar
               </button>
               <button
                 onClick={desativarEmpresa}
                 disabled={deleteLoading}
-                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-red-500 text-white hover:brightness-110 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+                className={`${btnDanger} flex-1`}
               >
                 {deleteLoading ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <><Trash2 size={14} /> Desativar</>
                 )}
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Hard Delete Confirmation */}
-      {showHardDeleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-[#161616] rounded-2xl border border-red-500/20 shadow-2xl p-6 text-center space-y-4">
-            <Skull size={40} className="mx-auto text-red-400" />
-            <h2 className="font-black text-lg uppercase tracking-widest text-red-400">Excluir Permanentemente?</h2>
-            <p className="text-sm text-slate-400">
-              <strong className="text-red-400">Esta ação é irreversível.</strong>
-              Todos os dados de <strong className="text-white">{empresa.nome}</strong> serão
+      {showHardDeleteConfirm && empresa && (
+        <Modal title="Excluir Permanentemente?" onClose={() => setShowHardDeleteConfirm(false)} maxWidth="max-w-sm">
+          <div className="p-6 text-center space-y-4">
+            <Skull size={40} className="mx-auto text-red-500" />
+            <p className="text-sm text-slate-500">
+              <strong className="text-red-600">Esta ação é irreversível.</strong>
+              Todos os dados de <strong className="text-slate-900">{empresa.nome}</strong> serão
               excluídos permanentemente: colaboradores, registros de ponto, cursos, turmas,
               aulas, configurações. Não será possível recuperar.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowHardDeleteConfirm(false)}
-                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                className={`${btnOutline} flex-1`}
               >
                 Cancelar
               </button>
               <button
                 onClick={excluirEmpresa}
                 disabled={hardDeleteLoading}
-                className="flex-1 py-3 rounded-xl text-xs font-black uppercase tracking-widest bg-red-500 text-white hover:brightness-110 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+                className={`${btnDanger} flex-1`}
               >
                 {hardDeleteLoading ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <><Skull size={14} /> Excluir Tudo</>
                 )}
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={() => navigate('/super')} className="text-primary hover:scale-110 transition-transform">
-              <ArrowLeft size={22} />
-            </button>
-            <BrandMark variant="horizontal" tone="dark" className="h-5" />
-          </div>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
-              empresa.ativo
-                ? 'text-primary border-primary'
-                : 'bg-red-500/10 border-red-500/20 text-red-400'
-            }`}
-            style={empresa.ativo ? {
-              backgroundColor: 'var(--color-primary-bg)',
-              borderColor: 'var(--color-primary-border)',
-            } : {}}
-          >
-            {empresa.ativo ? 'Ativo' : 'Inativo'}
-          </span>
-        </div>
-      </header>
-
-      <main className="max-w-2xl mx-auto p-4 pt-6 space-y-6">
-        {erro && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold">
-            {erro}
-          </div>
-        )}
-
-        {/* Dados da Empresa */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black uppercase tracking-widest text-slate-400">Dados da Empresa</h2>
-            {!editing ? (
-              <button
-                onClick={() => setEditing(true)}
-                className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline"
-              >
-                Editar
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => { setEditing(false); setEditNome(empresa.nome); setEditSlug(empresa.slug); }}
-                  className="px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-slate-400"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={salvarDados}
-                  disabled={saveLoading}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest text-black hover:brightness-110 transition-all disabled:opacity-60"
-                  style={{ backgroundColor: 'var(--color-primary)' }}
-                >
-                  {saveLoading ? (
-                    <div className="w-3 h-3 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <><Save size={11} /> Salvar</>
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Logo + Nome preview */}
-          <div className="flex items-center gap-3 pb-4 border-b border-white/5">
-            {empresa.logoUrl ? (
-              <img src={empresa.logoUrl} alt="" className="h-10 rounded-lg object-contain"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-              />
-            ) : (
-              <div className="size-10 rounded-lg flex items-center justify-center text-black font-black text-xs flex-shrink-0"
-                style={{ backgroundColor: cor }}>
-                {empresa.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
-              </div>
-            )}
-            <div>
-              <p className="font-black text-sm">{empresa.nome}</p>
-              <p className="text-[10px] font-mono text-slate-600">{empresa.slug}</p>
-            </div>
-          </div>
-
-          {/* Editable fields */}
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Nome</label>
-              <input
-                value={editNome}
-                onChange={e => setEditNome(e.target.value)}
-                disabled={!editing}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
-              />
-            </div>
-            <div>
-              <label className="block text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Slug</label>
-              <input
-                value={editSlug}
-                onChange={e => setEditSlug(e.target.value)}
-                disabled={!editing}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono disabled:opacity-50 disabled:cursor-not-allowed"
-                onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
-                onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}
-              />
-            </div>
-          </div>
-
-          {/* Info fields (read-only) */}
-          {empresa.corPrimaria && (
-            <div className="flex items-center gap-3 pt-3 border-t border-white/5">
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Cor:</span>
-              <div className="size-6 rounded-md border border-white/10" style={{ backgroundColor: empresa.corPrimaria }} />
-              <span className="font-mono text-[10px] text-slate-400">{empresa.corPrimaria}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-4 text-xs pt-2">
-            <div>
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Carga Horária</span>
-              <span className="font-bold">{Math.floor(empresa.cargaHorariaDiaria / 60)}h{empresa.cargaHorariaDiaria % 60 > 0 ? (empresa.cargaHorariaDiaria % 60).toString().padStart(2, '0') : '00'}</span>
-            </div>
-            <div>
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Almoço Máx</span>
-              <span className="font-bold">{empresa.tempoAlmocoMaximo === 0 ? 'Sem pausa' : `${empresa.tempoAlmocoMaximo}min`}</span>
-            </div>
-            <div>
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Fuso Horário</span>
-              <span className="font-bold">{empresa.fusoHorario}</span>
-            </div>
-            <div>
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">ID</span>
-              <span className="font-mono text-[10px] text-slate-500">{empresa.id}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Administradores */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black uppercase tracking-widest text-slate-400">Administradores</h2>
+      <div className="max-w-2xl space-y-6">
+        {loading ? (
+          <div className="flex justify-center py-20"><Spinner /></div>
+        ) : erro && !empresa ? (
+          <Card className="p-8 text-center space-y-4">
+            <p className="text-red-600 font-semibold text-sm">{erro}</p>
             <button
-              onClick={() => setShowNewAdmin(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest text-black hover:brightness-110 transition-all"
-              style={{ backgroundColor: 'var(--color-primary)' }}
+              onClick={() => navigate('/super')}
+              className={btnPrimary}
             >
-              <UserPlus size={11} /> Novo Admin
+              Voltar
             </button>
-          </div>
+          </Card>
+        ) : !empresa ? null : (
+          <>
+            {erro && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
+            )}
 
-          {admins.length === 0 ? (
-            <p className="text-xs text-slate-600 text-center py-6 font-bold">
-              Nenhum administrador cadastrado.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {admins.map(admin => (
-                <div
-                  key={admin.id}
-                  className={`bg-[#0a0a0a] rounded-xl border p-4 ${admin.ativo ? 'border-white/5' : 'border-white/5 opacity-60'}`}
+            {/* Dados da Empresa */}
+            <Card className="p-6 space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-slate-900">Dados da Empresa</h2>
+                <StatusPill tone={empresa.ativo ? 'green' : 'red'} dot>
+                  {empresa.ativo ? 'Ativo' : 'Inativo'}
+                </StatusPill>
+              </div>
+
+              {/* Logo + Nome preview */}
+              <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+                {empresa.logoUrl ? (
+                  <img src={empresa.logoUrl} alt="" className="h-10 rounded-lg object-contain"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                  />
+                ) : (
+                  <div className="size-10 rounded-lg flex items-center justify-center text-white font-bold text-xs flex-shrink-0"
+                    style={{ backgroundColor: cor }}>
+                    {empresa.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-sm text-slate-900 truncate">{empresa.nome}</p>
+                  <p className="text-xs font-mono text-slate-400 truncate">{empresa.slug}</p>
+                </div>
+                {!editing ? (
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <Pencil size={13} /> Editar
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => { setEditing(false); setEditNome(empresa.nome); setEditSlug(empresa.slug); }}
+                      className={btnGhost}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      onClick={salvarDados}
+                      disabled={saveLoading}
+                      className={btnPrimary}
+                    >
+                      {saveLoading ? (
+                        <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <><Save size={13} /> Salvar</>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Editable fields */}
+              <div className="space-y-4">
+                <div>
+                  <label className={labelCls}>Nome</label>
+                  <input
+                    value={editNome}
+                    onChange={e => setEditNome(e.target.value)}
+                    disabled={!editing}
+                    className={`${inputCls} disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed`}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Slug</label>
+                  <input
+                    value={editSlug}
+                    onChange={e => setEditSlug(e.target.value)}
+                    disabled={!editing}
+                    className={`${inputCls} font-mono disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed`}
+                  />
+                </div>
+              </div>
+
+              {/* Info fields (read-only) */}
+              {empresa.corPrimaria && (
+                <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cor:</span>
+                  <div className="size-6 rounded-md border border-slate-200" style={{ backgroundColor: empresa.corPrimaria }} />
+                  <span className="font-mono text-xs text-slate-500">{empresa.corPrimaria}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-4 text-sm pt-2">
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Carga Horária</span>
+                  <span className="font-semibold text-slate-900">{Math.floor(empresa.cargaHorariaDiaria / 60)}h{empresa.cargaHorariaDiaria % 60 > 0 ? (empresa.cargaHorariaDiaria % 60).toString().padStart(2, '0') : '00'}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Almoço Máx</span>
+                  <span className="font-semibold text-slate-900">{empresa.tempoAlmocoMaximo === 0 ? 'Sem pausa' : `${empresa.tempoAlmocoMaximo}min`}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Fuso Horário</span>
+                  <span className="font-semibold text-slate-900">{empresa.fusoHorario}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">ID</span>
+                  <span className="font-mono text-xs text-slate-400">{empresa.id}</span>
+                </div>
+              </div>
+            </Card>
+
+            {/* Administradores */}
+            <Card className="p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-slate-900">Administradores</h2>
+                <button
+                  onClick={() => setShowNewAdmin(true)}
+                  className={btnPrimary}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="size-9 rounded-full flex items-center justify-center text-xs font-black text-black flex-shrink-0"
-                        style={{ backgroundColor: admin.ativo ? cor : '#4a4a4a' }}
-                      >
-                        {admin.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                  <UserPlus size={14} /> Novo Admin
+                </button>
+              </div>
+
+              {admins.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-6">
+                  Nenhum administrador cadastrado.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {admins.map(admin => (
+                    <div
+                      key={admin.id}
+                      className={`bg-slate-50 rounded-xl border border-slate-200 p-4 ${admin.ativo ? '' : 'opacity-60'}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="size-9 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+                            style={{ backgroundColor: admin.ativo ? cor : '#94a3b8' }}
+                          >
+                            {admin.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-slate-900 truncate">{admin.nome}</p>
+                            <p className="text-xs text-slate-500 truncate">{admin.email}</p>
+                          </div>
+                        </div>
+                        <StatusPill tone={admin.ativo ? 'green' : 'red'} dot>
+                          {admin.ativo ? 'Ativo' : 'Inativo'}
+                        </StatusPill>
                       </div>
-                      <div>
-                        <p className="font-bold text-sm">{admin.nome}</p>
-                        <p className="text-[10px] text-slate-500">{admin.email}</p>
+
+                      <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+                        <button
+                          onClick={() => setEditAdminTarget(admin)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 transition-all"
+                        >
+                          <Save size={12} /> Editar
+                        </button>
+                        <button
+                          onClick={() => toggleAdminAtivo(admin)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                            admin.ativo
+                              ? 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100'
+                              : 'bg-primary/10 border-primary/25 text-primary hover:bg-primary/15'
+                          }`}
+                        >
+                          {admin.ativo ? <><ToggleLeft size={12} /> Desativar</> : <><ToggleRight size={12} /> Ativar</>}
+                        </button>
                       </div>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border ${
-                        admin.ativo
-                          ? 'text-primary border-primary'
-                          : 'bg-red-500/10 border-red-500/20 text-red-400'
-                      }`}
-                      style={admin.ativo ? {
-                        backgroundColor: 'var(--color-primary-bg)',
-                        borderColor: 'var(--color-primary-border)',
-                      } : {}}
-                    >
-                      {admin.ativo ? 'Ativo' : 'Inativo'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/5">
-                    <button
-                      onClick={() => setEditAdminTarget(admin)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 border border-white/5 rounded-lg text-[8px] font-black uppercase tracking-widest hover:bg-white/10 transition-all"
-                    >
-                      <Save size={10} /> Editar
-                    </button>
-                    <button
-                      onClick={() => toggleAdminAtivo(admin)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-lg text-[8px] font-black uppercase tracking-widest transition-all ${
-                        admin.ativo
-                          ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                          : ''
-                      }`}
-                      style={!admin.ativo ? {
-                        backgroundColor: 'var(--color-primary-bg)',
-                        borderColor: 'var(--color-primary-border)',
-                        color: 'var(--color-primary)',
-                      } : {}}
-                    >
-                      {admin.ativo ? <><ToggleLeft size={10} /> Desativar</> : <><ToggleRight size={10} /> Ativar</>}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              )}
+            </Card>
 
-        {/* Danger Zone */}
-        <div className="bg-[#161616] rounded-2xl border border-red-500/10 p-6 space-y-4">
-          <h2 className="text-sm font-black uppercase tracking-widest text-red-400 flex items-center gap-2">
-            <AlertTriangle size={16} /> Zona de Perigo
-          </h2>
-          <p className="text-xs text-slate-500">
-            Gerencie o ciclo de vida da empresa: desative para bloquear acesso ou exclua
-            permanentemente todos os dados.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {empresa.ativo ? (
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="flex items-center gap-2 px-5 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/20 transition-all"
-              >
-                <Trash2 size={14} /> Desativar Empresa
-              </button>
-            ) : (
-              <button
-                onClick={reativarEmpresa}
-                className="flex items-center gap-2 px-5 py-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-emerald-400 hover:bg-emerald-500/20 transition-all"
-              >
-                <RotateCcw size={14} /> Reativar Empresa
-              </button>
-            )}
-            <button
-              onClick={() => setShowHardDeleteConfirm(true)}
-              className="flex items-center gap-2 px-5 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/20 transition-all"
-            >
-              <Skull size={14} /> Excluir Permanentemente
-            </button>
-          </div>
-        </div>
-      </main>
-    </div>
+            {/* Danger Zone */}
+            <Card className="p-6 space-y-4 border-red-200">
+              <h2 className="text-sm font-semibold text-red-600 flex items-center gap-2">
+                <AlertTriangle size={16} /> Zona de Perigo
+              </h2>
+              <p className="text-xs text-slate-500">
+                Gerencie o ciclo de vida da empresa: desative para bloquear acesso ou exclua
+                permanentemente todos os dados.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {empresa.ativo ? (
+                  <button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 transition-all"
+                  >
+                    <Trash2 size={14} /> Desativar Empresa
+                  </button>
+                ) : (
+                  <button
+                    onClick={reativarEmpresa}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition-all"
+                  >
+                    <RotateCcw size={14} /> Reativar Empresa
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowHardDeleteConfirm(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 transition-all"
+                >
+                  <Skull size={14} /> Excluir Permanentemente
+                </button>
+              </div>
+            </Card>
+          </>
+        )}
+      </div>
+    </AppShell>
   );
 }

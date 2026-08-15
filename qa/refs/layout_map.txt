@@ -1,0 +1,258 @@
+
+======================================================================
+01_role_management — Role Mgmt Overview  (512x286)
+PALETTE: #ffffff 36%, #f5f9fa 20%, #eaedee 12%, #f2f6f8 12%, #fafbfb 7%, #cdd7d2 4%, #feffff 3%, #fffffe 2%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+................................................................
+.G...........................................................-..
+................................................................
+...                                                             
+...                                                    .  .     
+...    .-----.                                      GGGGGGGG.   
+...    .-----.                                      GGGGGGGG.   
+...                                                             
+...                                                             
+...     . .. .                                            .     
+...     .-.---.CCC.                                     ...     
+...     ........                                                
+...      ... ...                                                
+...     .....                                                   
+...                                                             
+...                                                             
+...     ..... ...                                       . .     
+...     ...-. C..                                       . .     
+...     ..........                                              
+...      .  .                                                   
+...     .....                                                   
+...                                                             
+...                                                             
+...     .....                                           ...     
+...     .....                                           . .     
+...     .......                                                 
+...     .. .                                                    
+...     .....                                                   
+...                                                             
+...                                                             
+...     .-.                                             ...     
+...     ....                                              .     
+...     .........                                               
+...      ....                                                   
+...      ....                                                   
+...                                                             
+COLS (dominant per column):
+...     .....                                                   
+
+======================================================================
+02_admin_dashboard — Admin Dashboard  (512x286)
+PALETTE: #ffffff 34%, #eaeff2 21%, #fbfcfc 15%, #e7e2df 10%, #9aa3af 6%, #f0f2f4 6%, #fffffe 3%, #fffdfa 0%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+BBBBBBBBBBB                                                     
+BBBBBBBBBBB                                  ........ .- ... .. 
+BBBBBBBBBBB                                            .        
+.-..........                                                    
+BBBBBBBBBB. ....................................................
+BBBBBBBBBB. ------ .........................     ...............
+..........   . .. ........    .....................   ..........
+ . ..      .            .            .............             .
+           . ........     ........   ..-----...... ...         .
+           .            .            .............             .
+ .....     .            .         .  .............             .
+           . -=      .. . --=-    -. ..--......RR. .-----=-=.  .
+ ......    . ..      .. . ....    .. ....     .R.. .-........  .
+           .            .            .RRRRRRRRRRRR             .
+           .....................................................
+ ...       ..   ......................           ...............
+           . ..                      . ..                      .
+           . BBB.-....                GGG...-.-..--.-.         .
+           . BBB...............       GGGG...........          .
+           . BBB                      .GG.                     .
+           .                         .                         .
+           .....................................................
+           .                                                  ..
+           . ........ ....                                     .
+           . .-...--..-..-.                                    .
+           .                                                   .
+           ...---......------....--.---....--.--.....-..--......
+           .             .. .                           ..    ..
+           .  ...      .         .GGGG     CRRC     RRRRR      .
+           .                     .....     ...      .R...      .
+           .                      ....               ....      .
+           .  ....     .         GGGGG     RRRC     RRRRR      .
+           .                                                   .
+           . ....      .         .GGGG     CCRC     RRRRR      .
+           .  .                  .....     .CC      .RRR.      .
+           .                                                   .
+COLS (dominant per column):
+           .                         .                         .
+
+======================================================================
+03_team_list — Team Management List  (512x286)
+PALETTE: #ffffff 19%, #f4f5f8 18%, #fbfbfb 12%, #edeff1 11%, #fefefe 9%, #f7f8f9 9%, #f0f4f7 9%, #d1d7db 8%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+                                                        .BBBBB  
+  . .----                                               BBBBBBB 
+     ....                                               BBBBBB. 
+                                                                
+                                                                
+     . .. ....                                                  
+       .. ...                                                   
+                                                                
+                                                                
+     .B....-.    ....   ...-..-.   .....   B....-.    ....      
+      . ......          .. .....           . .....              
+                                                                
+      ...   ...  ....    ...  ...  .....   ...   ...  ....      
+                                                                
+                                                                
+          ..               .                 . . .              
+     .G.......   ....   B......    .....  .B.......   .....     
+         ...                ....           .  ...               
+                  .                  ..                . .      
+      ...   ...  ....    ...  ...   ...    ...   ...  ....      
+                                                                
+                                                                
+      . .....    .  .   . .....     . .    . ....     .  .      
+     .C.......   ....   ........   .. ..  .C......    ....      
+                                                                
+      ...   ...  ....    ..    ..  ....    ...   ...  ....      
+        .                                    .                  
+                                                                
+                                                                
+      . .....    .. .   .........  .. ..   . .....    ....      
+     .B.......   .  .   .........  .. ..   B.......   .. .      
+                                                                
+      ...   ...  ....    ...  ...  .....   ...   ...  ....      
+                                                                
+                                                                
+                                                                
+COLS (dominant per column):
+                                                                
+
+======================================================================
+04_add_employee_modal — Add Employee Modal  (512x286)
+PALETTE: #5b626a 33%, #fffffe 16%, #f9fafa 16%, #5d646f 10%, #3c4755 9%, #5d636a 9%, #4e627c 2%, #8d959e 2%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+###ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+###ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+###ooooooooooooooo============================oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo..-----------=.          . .oooooooooooooooooo
+###ooooooooooooooo.                          .ooooooooBBBBBBBBoo
+###ooooooooooooooo.                          .ooooooooBBBBBBBBoo
+###ooooooooooooooo. .....                    .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. . ....                   .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. ........                 .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. ......                   .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. .                        .oooooooooooooooooo
+###ooooooooooooooo. .                        .oooooooooooooooooo
+###ooooooooooooooo.   . .                    .oooooooooooooooooo
+###ooooooooooooooo. ........                 .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. ....                     .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. ........                 .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. .                        .oooooooooooooooooo
+###ooooooooooooooo. .                        .oooooooooooooooooo
+###ooooooooooooooo. .....                    .oooooooooooooooooo
+###ooooooooooooooo. .....                    .oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo. BBBBBBBBBBBBBBBBBBBBBBBB .oooooooooooooooooo
+###ooooooooooooooo.BBBBBBBBBBBBBBBBBBBBBBBBBB.oooooooooooooooooo
+###ooooooooooooooo..BBBBBBBBBBBBBBBBBBBBBBBB..oooooooooooooooooo
+###ooooooooooooooo.                          .oooooooooooooooooo
+###ooooooooooooooo============================oooooooooooooooooo
+###ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+###ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+COLS (dominant per column):
+###ooooooooooooooo.                          .oooooooooooooooooo
+
+======================================================================
+05_company_settings — Company Settings  (512x286)
+PALETTE: #f0f1f3 29%, #ffffff 26%, #eff0f3 10%, #e8eaed 9%, #f7f8f9 8%, #687785 8%, #fffeff 5%, #fffffb 1%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+###############################################################=
+ooo==o=oooooooooooooooooooooooooooooooooooooooooooooooooooooooo=
+                                                               .
+................................................................
+        .................      .   .. ....   .   .    .        .
+                                                               .
+         .....-...                                             .
+         .. .                                           .      .
+         ....           .......   ...                   .      .
+               ..       ..BBBBBB                  ...   .      .
+               ...      -=BBBBBB  .B.....        .BBB   .      .
+               ...      -ooBBBBB  ......        ......         .
+             .......    =####BB=  . ....-------. .   .  .      .
+             . .. .     =ooo###=  ..... .-.---.. .....  .      .
+                        .CGGBBR   .... . BBBBB. . ....  .      .
+                        BB..      ................ ...  .      .
+                                  ................ ...  .      .
+                                  ..... ........ .....  .      .
+                                  .                     .      .
+                                                               .
+                                                               .
+         .......                                               .
+         ......                                         .      .
+         .......                                        .      .
+         .............................                  .      .
+                                                        .      .
+         ..... .                                               .
+         ------C--CC---C--------------.                         
+         .    ..    ..  ..     ..     ..        .     . .       
+                                                                
+                                                                
+                                                        .       
+         .....                                          .       
+                                                        .       
+         .               ...            ...             .       
+         ....            ......         ........        .       
+COLS (dominant per column):
+                                                        .      .
+
+======================================================================
+06_security_settings — Security Settings  (512x286)
+PALETTE: #ffffff 75%, #fbfbfb 5%, #e2e7ea 5%, #6489a9 4%, #fdfdfd 3%, #fcfdfd 3%, #fefffe 1%, #fffffe 0%
+MAP (legend: ' 'white .light -=mid =gray odark #black Bblue Ggreen Rred/orange):
+                                                                
+ .. .--------- -----.------.---                                 
+ .  .--------. ------.-----.---                                 
+                                                                
+                                                                
+                                                                
+                                                                
+                              .--.                              
+                              ----                              
+                              =oo=                              
+                              o==o                              
+                              =oo=                              
+                                                                
+                         ....-.........                         
+                         ..............                         
+                                                                
+                   ......                                       
+                                           .                    
+                     ...                  .-                    
+                                                                
+                   .....                                        
+                   .. ..                                        
+                    .........             .-                    
+                                           .                    
+                                                                
+                   ...........                                  
+                                           .                    
+                    .........             .-                    
+                                                                
+                    ........................                    
+                   BBBBBBBBBBBBBBBBBBBBBBBBBB                   
+                   BBBBBBBBBBBBBBBBBBBBBBBBBB                   
+                   BBBBBBBBBBBBBBBBBBBBBBBBBB                   
+                                                                
+                                                                
+                                                                
+COLS (dominant per column):
+                                                                

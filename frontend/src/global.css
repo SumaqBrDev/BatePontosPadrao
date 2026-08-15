@@ -3,22 +3,28 @@
 @theme {
   --color-primary: var(--color-primary, #1e4fd6);
   --color-primary-rgb: var(--color-primary-rgb, 30, 79, 214);
-  --color-primary-bg: var(--color-primary-bg, rgba(30, 79, 214, 0.15));
-  --color-primary-hover: var(--color-primary-hover, rgba(79, 140, 255, 0.9));
-  --color-primary-ring: var(--color-primary-ring, rgba(30, 79, 214, 0.45));
+  --color-primary-bg: var(--color-primary-bg, rgba(30, 79, 214, 0.12));
+  --color-primary-hover: var(--color-primary-hover, #1b47c0);
+  --color-primary-ring: var(--color-primary-ring, rgba(30, 79, 214, 0.35));
   --color-primary-text: var(--color-primary-text, #ffffff);
   --color-primary-border: var(--color-primary-border, rgba(30, 79, 214, 0.28));
-  --color-background-dark: #07101f;
-  --color-surface-dark: #101b33;
-  --color-surface-raised: #152241;
+
+  /* Light Stitch-aligned system tokens */
+  --color-canvas: #f3f4f6;        /* light gray application canvas */
+  --color-surface: #ffffff;       /* white content surfaces / cards */
+  --color-ink: #111827;           /* primary text */
+  --color-ink-muted: #6b7280;     /* secondary text */
+  --color-ink-faint: #9ca3af;     /* tertiary text */
+  --color-border-subtle: #e5e7eb; /* subtle gray borders */
+  --color-border-strong: #d1d5db;
 }
 
 :root {
   --color-primary: #1e4fd6;
   --color-primary-rgb: 30, 79, 214;
-  --color-primary-bg: rgba(30, 79, 214, 0.15);
-  --color-primary-hover: rgba(79, 140, 255, 0.9);
-  --color-primary-ring: rgba(30, 79, 214, 0.45);
+  --color-primary-bg: rgba(30, 79, 214, 0.12);
+  --color-primary-hover: #1b47c0;
+  --color-primary-ring: rgba(30, 79, 214, 0.35);
   --color-primary-text: #ffffff;
   --color-primary-border: rgba(30, 79, 214, 0.28);
 }
@@ -27,37 +33,35 @@
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  font-family: 'Inter', system-ui, sans-serif;
-  background:
-    radial-gradient(circle at top left, rgba(30, 79, 214, 0.16), transparent 32%),
-    radial-gradient(circle at right 20%, rgba(79, 140, 255, 0.12), transparent 24%),
-    linear-gradient(180deg, #06101d 0%, #0a1427 42%, #07101f 100%);
-  background-color: var(--color-background-dark);
-  color: #edf3ff;
-  -webkit-font-smoothing: antialiased;
+html,
+body,
+#root {
+  min-height: 100%;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 18%, rgba(255,255,255,0.02));
-  mix-blend-mode: screen;
-  opacity: 0.45;
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgba(30, 79, 214, 0.35);
-  color: #fff;
+  background: rgba(30, 79, 214, 0.18);
+  color: #0b1b4d;
 }
 
-/* Scrollbar personalizada */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: var(--color-surface-dark); }
-::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-primary) 30%, transparent); border-radius: 4px; }
+/* Scrollbar leve */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 8px;
+  border: 2px solid var(--color-canvas);
+}
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
 /* Tailwind v4 placeholder for CSS variable based accent */
 @utility accent-primary {

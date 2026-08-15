@@ -1,22 +1,20 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import BrandMark from '../components/BrandMark';
-import { 
-  Building2, 
-  Calendar, 
-  CreditCard, 
-  AlertCircle, 
-  CheckCircle, 
-  ChevronLeft, 
-  ChevronRight, 
-  Download, 
-  Filter, 
+import {
+  Building2,
+  CreditCard,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Filter,
   X,
   Clock,
   DollarSign,
   TrendingDown,
-  Eye
+  Eye,
 } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import { Card, Modal, StatusPill, Spinner, inputCls, btnOutline } from '../components/ui';
 import api from '../services/api';
 
 interface EmpresaFinanceira {
@@ -50,14 +48,14 @@ interface StripeEventTimeline {
   payload: Record<string, unknown>;
 }
 
-const STATUS_INFO: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  trialing: { label: 'Trial', color: 'text-amber-400', icon: <Calendar size={14} /> },
-  active: { label: 'Ativa', color: 'text-green-400', icon: <CheckCircle size={14} /> },
-  past_due: { label: 'Pendente', color: 'text-red-400', icon: <AlertCircle size={14} /> },
-  canceled: { label: 'Cancelada', color: 'text-slate-500', icon: <AlertCircle size={14} /> },
-  incomplete: { label: 'Incompleta', color: 'text-amber-400', icon: <AlertCircle size={14} /> },
-  incomplete_expired: { label: 'Expirada', color: 'text-red-400', icon: <AlertCircle size={14} /> },
-  unpaid: { label: 'Não paga', color: 'text-red-400', icon: <AlertCircle size={14} /> },
+const STATUS_INFO: Record<string, { label: string; tone: 'amber' | 'green' | 'red' | 'neutral' }> = {
+  trialing: { label: 'Trial', tone: 'amber' },
+  active: { label: 'Ativa', tone: 'green' },
+  past_due: { label: 'Pendente', tone: 'red' },
+  canceled: { label: 'Cancelada', tone: 'neutral' },
+  incomplete: { label: 'Incompleta', tone: 'amber' },
+  incomplete_expired: { label: 'Expirada', tone: 'red' },
+  unpaid: { label: 'Não paga', tone: 'red' },
 };
 
 const formatDate = (dateStr: string | null): string => {
@@ -88,7 +86,6 @@ const formatDateTime = (dateStr: string): string => {
 };
 
 export default function FinancialDashboardPage() {
-  const navigate = useNavigate();
   const [empresas, setEmpresas] = useState<EmpresaFinanceira[]>([]);
   const [metrics, setMetrics] = useState<FinancialMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -232,32 +229,14 @@ export default function FinancialDashboardPage() {
 
   const activeFilters = Object.values(filters).filter(v => v).length;
 
-  return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BrandMark variant="icon" tone="dark" className="size-7" />
-            <div>
-              <h1 className="font-black text-sm uppercase tracking-widest">Painel Financeiro</h1>
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
-                Super Admin · Controle de assinaturas
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => navigate('/super')}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-white/5 transition-colors"
-          >
-            <ChevronLeft size={14} /> Voltar
-          </button>
-        </div>
-      </header>
+  const compactInputCls =
+    'px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15';
 
-      <main className="max-w-7xl mx-auto p-4 pt-6 space-y-6">
+  return (
+    <AppShell title="Painel Financeiro" subtitle="Super Admin · Controle de assinaturas">
+      <div className="space-y-6">
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
             <AlertCircle size={16} /> {error}
           </div>
         )}
@@ -265,70 +244,64 @@ export default function FinancialDashboardPage() {
         {/* Metrics Cards */}
         {metrics && (
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-            <MetricCard 
-              label="MRR Mensal" 
-              value={formatCurrency(metrics.mrr)} 
-              icon={<DollarSign size={22} />} 
-              color="text-green-400" 
-              bg="rgba(34, 197, 94, 0.1)"
+            <MetricCard
+              label="MRR Mensal"
+              value={formatCurrency(metrics.mrr)}
+              icon={<DollarSign size={18} />}
+              iconClass="bg-emerald-50 text-emerald-600"
             />
-            <MetricCard 
-              label="Churn Rate" 
-              value={`${metrics.churnRate.toFixed(1)}%`} 
-              icon={<TrendingDown size={22} />} 
-              color="text-red-400" 
-              bg="rgba(239, 68, 68, 0.1)"
+            <MetricCard
+              label="Churn Rate"
+              value={`${metrics.churnRate.toFixed(1)}%`}
+              icon={<TrendingDown size={18} />}
+              iconClass="bg-red-50 text-red-600"
             />
-            <MetricCard 
-              label="Trials Ativos" 
-              value={metrics.activeTrials.toString()} 
-              icon={<Clock size={22} />} 
-              color="text-amber-400" 
-              bg="rgba(251, 191, 36, 0.1)"
+            <MetricCard
+              label="Trials Ativos"
+              value={metrics.activeTrials.toString()}
+              icon={<Clock size={18} />}
+              iconClass="bg-amber-50 text-amber-600"
             />
-            <MetricCard 
-              label="Trials Expirados" 
-              value={metrics.expiredTrials.toString()} 
-              icon={<Clock size={22} />} 
-              color="text-red-400" 
-              bg="rgba(239, 68, 68, 0.1)"
+            <MetricCard
+              label="Trials Expirados"
+              value={metrics.expiredTrials.toString()}
+              icon={<Clock size={18} />}
+              iconClass="bg-red-50 text-red-600"
             />
-            <MetricCard 
-              label="Total Empresas" 
-              value={metrics.totalEmpresas.toString()} 
-              icon={<Building2 size={22} />} 
-              color="text-primary" 
-              bg="rgba(166, 214, 61, 0.1)"
+            <MetricCard
+              label="Total Empresas"
+              value={metrics.totalEmpresas.toString()}
+              icon={<Building2 size={18} />}
+              iconClass="bg-primary/10 text-primary"
             />
-            <MetricCard 
-              label="Assinaturas Ativas" 
-              value={metrics.activeSubscriptions.toString()} 
-              icon={<CreditCard size={22} />} 
-              color="text-blue-400" 
-              bg="rgba(59, 130, 246, 0.1)"
+            <MetricCard
+              label="Assinaturas Ativas"
+              value={metrics.activeSubscriptions.toString()}
+              icon={<CreditCard size={18} />}
+              iconClass="bg-blue-50 text-blue-600"
             />
           </div>
         )}
 
         {/* Filters */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 p-5">
+        <Card className="p-5">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Filtros:</span>
+              <span className="text-xs font-semibold text-slate-500">Filtros:</span>
               <div className="relative">
-                <Filter size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-600" />
+                <Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Buscar empresa, slug, admin..."
                   value={filters.search}
                   onChange={e => handleFilterChange('search', e.target.value)}
-                  className="pl-8 pr-4 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none w-64"
+                  className={`${inputCls} pl-8 !w-64`}
                 />
               </div>
               <select
                 value={filters.status}
                 onChange={e => handleFilterChange('status', e.target.value)}
-                className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none"
+                className={compactInputCls}
               >
                 <option value="">Todos os status</option>
                 <option value="trialing">Trial</option>
@@ -340,25 +313,25 @@ export default function FinancialDashboardPage() {
                 <option value="unpaid">Não paga</option>
               </select>
               <div className="flex items-center gap-1">
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-wider">De:</span>
+                <span className="text-xs font-semibold text-slate-500">De:</span>
                 <input
                   type="date"
                   value={filters.dateFrom}
                   onChange={e => handleFilterChange('dateFrom', e.target.value)}
-                  className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none"
+                  className={compactInputCls}
                 />
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-wider">Até:</span>
+                <span className="text-xs font-semibold text-slate-500">Até:</span>
                 <input
                   type="date"
                   value={filters.dateTo}
                   onChange={e => handleFilterChange('dateTo', e.target.value)}
-                  className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none"
+                  className={compactInputCls}
                 />
               </div>
               {activeFilters > 0 && (
                 <button
                   onClick={() => setFilters({ status: '', dateFrom: '', dateTo: '', search: '' })}
-                  className="px-3 py-2 text-[9px] font-black uppercase tracking-widest text-red-400 hover:text-red-300"
+                  className="px-3 py-2 text-xs font-semibold text-red-600 hover:text-red-700"
                 >
                   <X size={12} className="inline-block mr-1" /> Limpar
                 </button>
@@ -368,7 +341,7 @@ export default function FinancialDashboardPage() {
               <select
                 value={pageSize}
                 onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
-                className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none"
+                className={compactInputCls}
               >
                 <option value={10}>10 por página</option>
                 <option value={20}>20 por página</option>
@@ -378,31 +351,29 @@ export default function FinancialDashboardPage() {
               <button
                 onClick={handleExport}
                 disabled={loading}
-                className="flex items-center gap-2 px-4 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white outline-none hover:bg-white/5"
+                className={btnOutline}
               >
                 <Download size={16} /> Exportar CSV
               </button>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Table */}
-        <div className="bg-[#161616] rounded-2xl border border-white/5 overflow-hidden">
+        <Card className="overflow-hidden">
           {loading ? (
-            <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            </div>
+            <div className="flex justify-center py-16"><Spinner /></div>
           ) : sortedEmpresas.length === 0 ? (
             <div className="text-center py-16">
-              <Building2 size={40} className="mx-auto mb-4 text-slate-700" />
-              <p className="text-slate-500 font-black text-sm uppercase tracking-widest">Nenhuma empresa encontrada</p>
+              <Building2 size={40} className="mx-auto mb-4 text-slate-300" />
+              <p className="text-slate-500 font-medium text-sm">Nenhuma empresa encontrada</p>
             </div>
           ) : (
             <>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-white/5 text-[9px] font-black uppercase tracking-widest text-slate-600">
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
                       <th className="text-left p-4 pl-6 cursor-pointer hover:text-primary" onClick={() => handleSort('nome')}>
                         Empresa {sortConfig?.key === 'nome' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
@@ -424,60 +395,59 @@ export default function FinancialDashboardPage() {
                       <th className="p-4 pr-6" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-slate-100">
                     {sortedEmpresas.map(emp => {
-                      const statusInfo = STATUS_INFO[emp.status] || { label: emp.status, color: 'text-slate-500', icon: <CreditCard size={14} /> };
+                      const statusInfo = STATUS_INFO[emp.status] || { label: emp.status, tone: 'neutral' as const };
                       const isTrialExpired = emp.status === 'trialing' && emp.trialEndsAt && new Date(emp.trialEndsAt) <= new Date();
-                      
+
                       return (
                         <tr
                           key={emp.id}
                           onClick={() => handleRowClick(emp)}
-                          className="hover:bg-white/5 transition-colors cursor-pointer group"
+                          className="hover:bg-slate-50 transition-colors cursor-pointer group"
                         >
                           <td className="p-4 pl-6">
                             <div className="flex items-center gap-3">
-                              <div className="size-9 rounded-xl flex items-center justify-center text-xs font-black" style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
+                              <div className="size-9 rounded-lg flex items-center justify-center text-xs font-bold bg-primary/10 text-primary">
                                 {emp.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
                               </div>
                               <div>
-                                <p className="text-sm font-bold">{emp.nome}</p>
-                                <p className="text-[10px] text-slate-500 font-mono">{emp.slug}</p>
+                                <p className="text-sm font-medium text-slate-900">{emp.nome}</p>
+                                <p className="text-xs text-slate-400 font-mono">{emp.slug}</p>
                               </div>
                             </div>
                           </td>
                           <td className="p-4">
                             <div>
-                              <p className="text-sm font-medium">{emp.adminEmail}</p>
-                              <p className="text-[10px] text-slate-500 font-mono">{emp.stripeCustomerId?.slice(0, 20)}...</p>
+                              <p className="text-sm font-medium text-slate-700">{emp.adminEmail}</p>
+                              <p className="text-xs text-slate-400 font-mono">{emp.stripeCustomerId?.slice(0, 20)}...</p>
                             </div>
                           </td>
                           <td className="p-4 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest flex items-center justify-center gap-1 mx-auto`}
-                              style={{ color: statusInfo.color, backgroundColor: statusInfo.color.replace('text-', '').replace('400', '100').replace('500', '100') }}
-                            >
-                              {statusInfo.icon} {statusInfo.label}
-                            </span>
+                            <div className="flex justify-center">
+                              <StatusPill tone={statusInfo.tone} dot>
+                                {statusInfo.label}
+                              </StatusPill>
+                            </div>
                           </td>
-                          <td className="p-4 text-center text-[10px] font-mono">
+                          <td className="p-4 text-center text-xs font-mono text-slate-600">
                             {isTrialExpired ? (
-                              <span className="text-red-400">Expirado</span>
+                              <span className="text-red-600 font-semibold">Expirado</span>
                             ) : emp.trialEndsAt ? (
-                              <span className="text-amber-400">{formatDate(emp.trialEndsAt)}</span>
+                              <span className="text-amber-600 font-semibold">{formatDate(emp.trialEndsAt)}</span>
                             ) : emp.currentPeriodEnd ? (
-                              <span className="text-green-400">{formatDate(emp.currentPeriodEnd)}</span>
+                              <span className="text-emerald-600 font-semibold">{formatDate(emp.currentPeriodEnd)}</span>
                             ) : (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-slate-400">—</span>
                             )}
                           </td>
-                          <td className="p-4 text-center text-[10px] font-mono">
+                          <td className="p-4 text-center text-xs font-mono text-slate-600">
                             {emp.nextBillingDate ? formatDate(emp.nextBillingDate) : emp.lastPaymentDate ? formatDate(emp.lastPaymentDate) : '—'}
                           </td>
-                          <td className="p-4 pr-6 text-right font-bold" style={{ color: 'var(--color-primary)' }}>
+                          <td className="p-4 pr-6 text-right font-semibold text-slate-900">
                             {formatCurrency(emp.amountPaid)}
                           </td>
-                          <td className="p-4 pr-6 text-slate-600 group-hover:text-white transition-colors text-right">
+                          <td className="p-4 pr-6 text-slate-300 group-hover:text-primary transition-colors text-right">
                             <Eye size={16} />
                           </td>
                         </tr>
@@ -489,22 +459,24 @@ export default function FinancialDashboardPage() {
 
               {/* Pagination */}
               {totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-white/5 flex items-center justify-between">
-                  <p className="text-[10px] text-slate-500">
+                <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between">
+                  <p className="text-xs text-slate-500">
                     Página {page} de {totalPages} · {totalItems} empresas
                   </p>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setPage(p => Math.max(1, p - 1))}
                       disabled={page === 1 || loading}
-                      className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
+                      className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="Página anterior"
                     >
                       <ChevronLeft size={16} />
                     </button>
                     <button
                       onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                       disabled={page === totalPages || loading}
-                      className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
+                      className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="Próxima página"
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -516,72 +488,64 @@ export default function FinancialDashboardPage() {
 
           {/* Timeline Modal */}
           {selectedEmpresa && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
-              <div className="bg-[#161616] rounded-2xl border border-white/5 max-w-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
-                <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
-                  <div>
-                    <p className="font-black text-sm">{selectedEmpresa.nome}</p>
-                    <p className="text-[10px] text-slate-500">{selectedEmpresa.slug} · {selectedEmpresa.adminEmail}</p>
+            <Modal
+              title={
+                <div>
+                  <p className="text-base font-semibold text-slate-900">{selectedEmpresa.nome}</p>
+                  <p className="text-xs text-slate-500 font-normal">{selectedEmpresa.slug} · {selectedEmpresa.adminEmail}</p>
+                </div>
+              }
+              onClose={closeTimeline}
+              maxWidth="max-w-2xl"
+            >
+              <div className="max-h-[70vh] overflow-y-auto p-6">
+                {timelineLoading ? (
+                  <div className="flex justify-center py-8"><Spinner /></div>
+                ) : timeline.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Clock size={40} className="mx-auto mb-4 text-slate-300" />
+                    <p className="text-slate-500 font-medium text-sm">Nenhum evento Stripe</p>
                   </div>
-                  <button
-                    onClick={closeTimeline}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/5"
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto p-6">
-                  {timelineLoading ? (
-                    <div className="flex justify-center py-8">
-                      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                    </div>
-                  ) : timeline.length === 0 ? (
-                    <div className="text-center py-8">
-                      <Clock size={40} className="mx-auto mb-4 text-slate-700" />
-                      <p className="text-slate-500 font-black text-sm uppercase tracking-widest">Nenhum evento Stripe</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {timeline.map((event, index) => (
-                        <div
-                          key={event.id}
-                          className="flex items-start gap-4 p-4 rounded-xl"
-                          style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.05)' }}
-                        >
-                          <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-black" style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
-                            {index + 1}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="font-black text-sm text-primary">{event.type}</span>
-                              <span className="text-[10px] text-slate-500 font-mono">{formatDateTime(event.processedAt)}</span>
-                            </div>
-                            <pre className="text-[9px] text-slate-400 overflow-x-auto max-h-40">
-                              {JSON.stringify(event.payload, null, 2)}
-                            </pre>
-                          </div>
+                ) : (
+                  <div className="space-y-4">
+                    {timeline.map((event, index) => (
+                      <div
+                        key={event.id}
+                        className="flex items-start gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200"
+                      >
+                        <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-primary/10 text-primary">
+                          {index + 1}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="font-semibold text-sm text-primary">{event.type}</span>
+                            <span className="text-xs text-slate-500 font-mono">{formatDateTime(event.processedAt)}</span>
+                          </div>
+                          <pre className="text-xs text-slate-500 overflow-x-auto max-h-40 bg-white rounded-lg border border-slate-200 p-3">
+                            {JSON.stringify(event.payload, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
+            </Modal>
           )}
-        </div>
-      </main>
-    </div>
+        </Card>
+      </div>
+    </AppShell>
   );
 }
 
-function MetricCard({ label, value, icon, color, bg }: { label: string; value: string; icon: React.ReactNode; color: string; bg: string }) {
+function MetricCard({ label, value, icon, iconClass }: { label: string; value: string; icon: React.ReactNode; iconClass: string }) {
   return (
-    <div className="bg-[#161616] rounded-2xl border border-white/5 p-5" style={{ backgroundColor: bg }}>
+    <Card className="p-5">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest">{label}</p>
-        <span style={{ color }}>{icon}</span>
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <span className={`size-8 rounded-lg flex items-center justify-center ${iconClass}`}>{icon}</span>
       </div>
-      <p className="text-2xl font-black">{value}</p>
-    </div>
+      <p className="text-2xl font-bold text-slate-900">{value}</p>
+    </Card>
   );
 }
