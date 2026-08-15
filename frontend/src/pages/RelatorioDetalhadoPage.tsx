@@ -87,7 +87,13 @@ export default function RelatorioDetalhadoPage() {
     }
   }, [userId]);
 
-  useEffect(() => { carregar(mes, ano); }, [mes, ano, carregar]);
+  useEffect(() => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    carregar(mes, ano);
+  }, [mes, ano, carregar, userId]);
 
   const navMes = (delta: number) => {
     let m = mes + delta;
@@ -231,6 +237,13 @@ export default function RelatorioDetalhadoPage() {
         <Card className="overflow-hidden">
           {loading ? (
             <div className="flex justify-center py-16"><Spinner /></div>
+          ) : !userId ? (
+            <div className="flex flex-col items-center gap-4 py-16 text-center">
+              <p className="text-slate-600 font-medium">Selecione um colaborador para visualizar o relatório detalhado.</p>
+              <button onClick={() => navigate('/admin')} className={btnOutline}>
+                Voltar ao dashboard
+              </button>
+            </div>
           ) : !dados || dados.registros.length === 0 ? (
             <div className="text-center py-16 text-slate-500 font-medium">Nenhum registro em {periodoLabel}.</div>
           ) : (
