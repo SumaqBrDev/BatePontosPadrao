@@ -36,7 +36,8 @@ interface FinancialMetrics {
   mrr: number;
   churnRate: number;
   activeTrials: number;
-  expiredTrials: number;
+  expiredTrials?: number;
+  expiredTrialsNoPayment?: number;
   totalEmpresas: number;
   activeSubscriptions: number;
 }
@@ -120,9 +121,10 @@ export default function FinancialDashboardPage() {
 
       const { data } = await api.get(`/super/empresas/financiero?${params}`);
       if (data.sucesso && data.dados) {
-        setEmpresas(data.dados.items || data.dados);
-        setTotalItems(data.dados.total || 0);
-        setTotalPages(data.dados.totalPages || 1);
+        const pagination = data.paginacao || data.dados;
+        setEmpresas(Array.isArray(data.dados) ? data.dados : data.dados.items || []);
+        setTotalItems(pagination.total || 0);
+        setTotalPages(pagination.totalPages || 1);
       }
     } catch (err: unknown) {
       const error = err as { response?: { data?: { mensagem?: string } } };
@@ -264,7 +266,7 @@ export default function FinancialDashboardPage() {
             />
             <MetricCard
               label="Trials Expirados"
-              value={metrics.expiredTrials.toString()}
+              value={(metrics.expiredTrials ?? metrics.expiredTrialsNoPayment ?? 0).toString()}
               icon={<Clock size={18} />}
               iconClass="bg-red-50 text-red-600"
             />

@@ -25,10 +25,12 @@ router.use(autenticar, exigirSuperAdmin);
 // Empresas
 router.get('/empresas', listarEmpresas);
 router.post('/empresas', criarEmpresa);
-router.get('/empresas/:id', obterEmpresa);
-router.patch('/empresas/:id', atualizarEmpresa);
-router.delete('/empresas/:id', desativarEmpresa);
-router.delete('/empresas/:id/permanente', excluirEmpresa);
+
+// Financial Dashboard (Super Admin only)
+router.get('/empresas/financiero', listarEmpresasFinanceiro);
+router.get('/empresas/financiero/export', exportarRelatorioFinanceiro);
+router.get('/empresas/financiero/metrics', obterMetricasFinanceiras);
+router.get('/empresas/financiero/:id/timeline', obterTimelineEmpresa);
 
 // Admins por empresa
 router.get('/empresas/:id/admins', listarAdmins);
@@ -36,10 +38,10 @@ router.post('/empresas/:id/admins', criarAdmin);
 router.patch('/empresas/:id/admins/:userId', atualizarAdmin);
 router.delete('/empresas/:id/admins/:userId', desativarAdmin);
 
-// Financial Dashboard (Super Admin only)
-router.get('/empresas/financiero', listarEmpresasFinanceiro);
-router.get('/empresas/financiero/export', exportarRelatorioFinanceiro);
-router.get('/empresas/financiero/metrics', obterMetricasFinanceiras);
-router.get('/empresas/financiero/:id/timeline', obterTimelineEmpresa);
+// Dynamic empresa routes must remain after static financial routes.
+router.get('/empresas/:id', obterEmpresa);
+router.patch('/empresas/:id', atualizarEmpresa);
+router.delete('/empresas/:id', desativarEmpresa);
+router.delete('/empresas/:id/permanente', excluirEmpresa);
 
 export default router;
