@@ -140,7 +140,7 @@ export default function EmpresaConfigPage() {
             <button onClick={() => navigate('/admin')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <BrandMark variant="horizontal" tone="dark" className="h-6" />
+            <BrandMark variant="horizontal" tone="dark" className="h-5" />
           </div>
           <button
             onClick={salvar}

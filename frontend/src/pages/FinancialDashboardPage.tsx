@@ -238,7 +238,7 @@ export default function FinancialDashboardPage() {
       <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <BrandMark variant="icon" tone="dark" className="size-9" />
+            <BrandMark variant="icon" tone="dark" className="size-7" />
             <div>
               <h1 className="font-black text-sm uppercase tracking-widest">Painel Financeiro</h1>
               <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">

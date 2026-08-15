@@ -29,10 +29,10 @@ const SOURCES: Record<BrandVariant, Record<BrandTone, string>> = {
 };
 
 const SIZES: Record<BrandVariant, string> = {
-  horizontal: 'w-full max-w-[320px] sm:max-w-[360px]',
-  stacked: 'w-full max-w-[220px] sm:max-w-[260px]',
-  icon: 'w-16 h-16 sm:w-20 sm:h-20',
-  monogram: 'w-12 h-12 sm:w-14 sm:h-14',
+  horizontal: 'w-full max-w-[160px] sm:max-w-[200px]',
+  stacked: 'w-full max-w-[150px] sm:max-w-[190px]',
+  icon: 'w-9 h-9 sm:w-10 sm:h-10',
+  monogram: 'w-10 h-10 sm:w-12 sm:h-12',
 };
 
 export default function BrandMark({

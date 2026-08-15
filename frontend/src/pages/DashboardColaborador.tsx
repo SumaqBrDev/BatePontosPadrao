@@ -129,7 +129,7 @@ export default function DashboardColaborador() {
       <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <BrandMark variant="icon" tone="dark" className="size-9" />
+            <BrandMark variant="icon" tone="dark" className="size-7" />
             <div>
               <p className="text-sm font-bold leading-none">{usuario?.nome}</p>
               <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Colaborador</p>

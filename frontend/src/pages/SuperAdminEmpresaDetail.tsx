@@ -414,7 +414,7 @@ export default function SuperAdminEmpresaDetail() {
             <button onClick={() => navigate('/super')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <BrandMark variant="horizontal" tone="dark" className="h-6" />
+            <BrandMark variant="horizontal" tone="dark" className="h-5" />
           </div>
           <span
             className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${

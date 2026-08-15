@@ -80,7 +80,7 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-6 max-w-2xl space-y-6">
-            <BrandMark variant="stacked" tone="dark" className="max-w-[240px] sm:max-w-[300px]" />
+            <BrandMark variant="stacked" tone="dark" className="max-w-[170px] sm:max-w-[210px]" />
 
             <div className="space-y-4">
               <h1 className="max-w-xl text-4xl font-black leading-[0.95] tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -111,7 +111,7 @@ export default function LoginPage() {
 
             <div className="relative flex items-start justify-between gap-4">
               <div>
-                <BrandMark variant="horizontal" tone="dark" className="max-w-[230px]" />
+                <BrandMark variant="horizontal" tone="dark" className="max-w-[160px]" />
                 <p className="mt-4 max-w-sm text-sm leading-6 text-slate-400">
                   Acceso seguro para colaboradores, administradores y super administradores.
                 </p>

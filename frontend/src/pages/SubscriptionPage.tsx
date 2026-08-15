@@ -177,7 +177,7 @@ export default function SubscriptionPage() {
           >
             <RotateCcw size={22} />
           </button>
-          <BrandMark variant="horizontal" tone="dark" className="h-6" />
+          <BrandMark variant="horizontal" tone="dark" className="h-5" />
           <button
             onClick={() => navigate('/dashboard')}
             className="size-5"

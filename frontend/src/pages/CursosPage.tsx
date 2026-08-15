@@ -45,7 +45,7 @@ export default function CursosPage() {
               <ArrowLeft size={18} />
             </button>
             <BookOpen size={20} style={{ color: primaria }} />
-            <BrandMark variant="horizontal" tone="dark" className="h-6" />
+            <BrandMark variant="horizontal" tone="dark" className="h-5" />
           </div>
           <button onClick={() => setModal({ tipo: 'criar' })} className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 text-black" style={{ backgroundColor: primaria }}>
             <Plus size={14} /> Novo Curso
