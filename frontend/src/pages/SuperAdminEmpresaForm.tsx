@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
 import { validarCPF } from '../utils/cpf';
 
@@ -37,7 +38,7 @@ export default function SuperAdminEmpresaForm() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState('');
-  const [corPreview, setCorPreview] = useState('#a6d63d');
+  const [corPreview, setCorPreview] = useState('#1e4fd6');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<NovaEmpresaForm>({
@@ -51,7 +52,7 @@ export default function SuperAdminEmpresaForm() {
       adminCpf: '',
       adminSenha: '',
       logoUrl: '',
-      corPrimaria: '#a6d63d',
+      corPrimaria: '#1e4fd6',
       cargaHorariaDiaria: 480,
       tempoAlmocoMaximo: 60,
     },
@@ -143,15 +144,15 @@ export default function SuperAdminEmpresaForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button onClick={() => navigate('/super')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <h1 className="font-black text-base uppercase tracking-widest">Nova Empresa</h1>
+            <BrandMark variant="horizontal" tone="dark" className="h-6" />
           </div>
           <button
             onClick={handleSubmit(onSubmit)}
@@ -350,7 +351,7 @@ export default function SuperAdminEmpresaForm() {
               <input
                 value={corPreview}
                 onChange={e => { setCorPreview(e.target.value); setValue('corPrimaria', e.target.value); }}
-                placeholder="#a6d63d"
+                placeholder="#1e4fd6"
                 className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono"
                 onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
                 onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}

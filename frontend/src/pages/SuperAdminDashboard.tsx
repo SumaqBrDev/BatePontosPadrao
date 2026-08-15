@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { Building2, Plus, Users2, Hash, ChevronRight, ShieldCheck, LogOut } from 'lucide-react';
+import BrandMark from '../components/BrandMark';
+import { LogOut, Building2, Plus, Users2, Hash, ChevronRight } from 'lucide-react';
 
 interface EmpresaResumo {
   id: string;
@@ -37,14 +38,14 @@ export default function SuperAdminDashboard() {
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <ShieldCheck size={22} className="text-primary" />
+            <BrandMark variant="icon" tone="dark" className="size-9" />
             <div>
-              <h1 className="font-black text-base uppercase tracking-widest">Painel Super Admin</h1>
+              <BrandMark variant="horizontal" tone="dark" className="h-6" />
               <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
                 {usuario?.nome || 'Super Admin'}
               </p>

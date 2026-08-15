@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         return;
       }
-      const corPrimaria = data.corPrimaria || '#a6d63d';
+      const corPrimaria = data.corPrimaria || '#1e4fd6';
       const branding: EmpresaBranding = {
         nome: data.nome,
         slug: data.slug,
@@ -148,7 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         nome: 'Empresa',
         slug: 'default',
         logoUrl: null,
-        corPrimaria: '#a6d63d',
+        corPrimaria: '#1e4fd6',
       };
       setAuthState(prev => {
         if (prev.status === 'AUTH_ADMIN' || prev.status === 'AUTH_COLABORADOR') {

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { ArrowLeft, UserPlus, X, Search, KeyRound, ToggleLeft, ToggleRight } from 'lucide-react';
 
 interface Usuario {
@@ -313,19 +314,19 @@ export default function GestaoUsuariosPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {showModal && <ModalNovoUsuario onClose={() => setShowModal(false)} onSaved={carregar} />}
       {resetTarget && <ModalResetSenha usuario={resetTarget} onClose={() => setResetTarget(null)} />}
       {editTarget && <ModalEditarUsuario usuario={editTarget} onClose={() => setEditTarget(null)} onSaved={carregar} />}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">
+            <button onClick={() => navigate('/admin')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <h1 className="font-black text-base uppercase tracking-widest">Equipe</h1>
+            <BrandMark variant="horizontal" tone="dark" className="h-6" />
           </div>
           <button
             onClick={() => setShowModal(true)}

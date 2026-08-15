@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import BrandMark from '../components/BrandMark';
 import { 
   Building2, 
   Calendar, 
@@ -232,12 +233,12 @@ export default function FinancialDashboardPage() {
   const activeFilters = Object.values(filters).filter(v => v).length;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Building2 size={22} className="text-primary" />
+            <BrandMark variant="icon" tone="dark" className="size-9" />
             <div>
               <h1 className="font-black text-sm uppercase tracking-widest">Painel Financeiro</h1>
               <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">

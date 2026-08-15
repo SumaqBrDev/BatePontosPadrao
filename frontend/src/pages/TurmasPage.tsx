@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { ArrowLeft, Plus, GraduationCap, Pencil, X, Save } from 'lucide-react';
 
 interface Turma {
@@ -24,7 +25,7 @@ const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export default function TurmasPage() {
   const navigate = useNavigate();
   const { empresaBranding } = useAuth();
-  const primaria = empresaBranding?.corPrimaria || '#a6d63d';
+  const primaria = empresaBranding?.corPrimaria || '#1e4fd6';
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -43,13 +44,13 @@ export default function TurmasPage() {
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button onClick={() => navigate('/admin')} className="size-9 flex items-center justify-center rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition-colors"><ArrowLeft size={18} /></button>
             <GraduationCap size={20} style={{ color: primaria }} />
-            <h1 className="font-black text-sm uppercase tracking-widest">Turmas</h1>
+            <BrandMark variant="horizontal" tone="dark" className="h-6" />
           </div>
           <button onClick={() => setModal({ tipo: 'criar' })} className="flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all active:scale-95 text-black" style={{ backgroundColor: primaria }}>
             <Plus size={14} /> Nova Turma

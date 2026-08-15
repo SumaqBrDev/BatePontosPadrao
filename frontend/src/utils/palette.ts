@@ -15,11 +15,11 @@ export interface ColorPalette {
 }
 
 /**
- * Convert a hex color like "#a6d63d" to "166, 214, 61"
+ * Convert a hex color like "#1e4fd6" to "30, 79, 214"
  */
 export function hexToRgb(hex: string): string {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return '166, 214, 61';
+  if (!result) return '30, 79, 214';
   return `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}`;
 }
 
@@ -54,7 +54,7 @@ export function shouldUseLightText(hex: string): boolean {
  */
 export function generatePalette(hex: string): ColorPalette {
   const rgb = hexToRgb(hex);
-  const textColor = shouldUseLightText(hex) ? '#ffffff' : '#000000';
+  const textColor = shouldUseLightText(hex) ? '#ffffff' : '#0a0f1c';
 
   return {
     primary: hex,
@@ -99,18 +99,18 @@ export function resetPalette(): void {
 }
 
 /**
- * Force BatePontosApp default theme (green #a6d63d)
+ * Force BatePontosApp default theme (blue #1e4fd6)
  * Used exclusively on LoginPage
  */
 export function forceBatePontosDefaults(): void {
-  const BATEPONTOS_PRIMARY = '#a6d63d';
+  const BATEPONTOS_PRIMARY = '#1e4fd6';
   const root = document.documentElement;
   root.style.setProperty('--color-primary', BATEPONTOS_PRIMARY);
-  root.style.setProperty('--color-primary-rgb', '166, 214, 61');
-  root.style.setProperty('--color-primary-bg', 'rgba(166, 214, 61, 0.15)');
-  root.style.setProperty('--color-primary-hover', 'rgba(166, 214, 61, 0.85)');
-  root.style.setProperty('--color-primary-ring', 'rgba(166, 214, 61, 0.5)');
-  root.style.setProperty('--color-primary-text', '#000000');
-  root.style.setProperty('--color-primary-border', 'rgba(166, 214, 61, 0.3)');
-  root.style.removeProperty('--logo-url');
+  root.style.setProperty('--color-primary-rgb', '30, 79, 214');
+  root.style.setProperty('--color-primary-bg', 'rgba(30, 79, 214, 0.15)');
+  root.style.setProperty('--color-primary-hover', 'rgba(79, 140, 255, 0.9)');
+  root.style.setProperty('--color-primary-ring', 'rgba(30, 79, 214, 0.45)');
+  root.style.setProperty('--color-primary-text', '#ffffff');
+  root.style.setProperty('--color-primary-border', 'rgba(30, 79, 214, 0.28)');
+  root.style.setProperty('--logo-url', "url('/brand/svg/logo-horizontal-dark-bg.svg')");
 }

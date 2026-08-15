@@ -145,7 +145,7 @@ export default function RelatorioDetalhadoPage() {
   const problemas   = dados?.registros.filter(r => r.status === 'vermelho').length ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold shadow-xl ${
@@ -156,7 +156,7 @@ export default function RelatorioDetalhadoPage() {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button onClick={() => navigate(-1)} className="text-primary hover:scale-110 transition-transform">

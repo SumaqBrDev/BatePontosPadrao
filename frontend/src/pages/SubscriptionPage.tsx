@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, RotateCcw, ExternalLink } from 'lucide-react';
+import BrandMark from '../components/BrandMark';
 import api from '../services/api';
 
 interface SubscriptionStatus {
@@ -147,7 +148,7 @@ export default function SubscriptionPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white flex items-center justify-center">
         <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -166,9 +167,9 @@ export default function SubscriptionPage() {
       : { label: 'Gerenciar no Portal', onClick: handlePortal, variant: 'outline' as const };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <button
             onClick={() => navigate('/dashboard')}
@@ -176,8 +177,14 @@ export default function SubscriptionPage() {
           >
             <RotateCcw size={22} />
           </button>
-          <h1 className="font-black text-sm uppercase tracking-widest">Assinatura</h1>
-          <div className="size-5" />
+          <BrandMark variant="horizontal" tone="dark" className="h-6" />
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="size-5"
+            aria-label="Voltar"
+          >
+            <span className="sr-only">Voltar</span>
+          </button>
         </div>
       </header>
 

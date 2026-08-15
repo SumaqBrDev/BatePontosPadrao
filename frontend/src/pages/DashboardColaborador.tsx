@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { LogOut, Fingerprint, Coffee, CornerDownLeft, Timer, CalendarDays, Settings } from 'lucide-react';
 
 
@@ -115,7 +116,7 @@ export default function DashboardColaborador() {
   });
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-8">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-8">
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-xl border text-sm font-bold bg-[#161616] border-primary text-primary shadow-xl`}
@@ -125,13 +126,10 @@ export default function DashboardColaborador() {
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-3">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="size-9 rounded-lg flex items-center justify-center font-black text-sm"
-              style={{ backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
-              {usuario?.nome.slice(0, 2).toUpperCase()}
-            </div>
+            <BrandMark variant="icon" tone="dark" className="size-9" />
             <div>
               <p className="text-sm font-bold leading-none">{usuario?.nome}</p>
               <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Colaborador</p>
@@ -235,7 +233,7 @@ export default function DashboardColaborador() {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-[#161616]/95 backdrop-blur border-t border-white/5 pb-6 pt-3 z-40">
+      <nav className="fixed bottom-0 left-0 right-0 bg-[#101b33]/90 backdrop-blur border-t border-white/10 pb-6 pt-3 z-40">
         <div className="max-w-md mx-auto flex items-center justify-around px-8">
           <button onClick={() => navigate('/dashboard')} className="flex flex-col items-center gap-1"
             style={{ color: 'var(--color-primary)' }}>

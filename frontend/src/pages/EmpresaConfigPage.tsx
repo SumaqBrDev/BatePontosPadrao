@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { ArrowLeft, Save, Palette, Globe, Clock, Upload, Trash2 } from 'lucide-react';
 
 interface EmpresaConfig {
@@ -32,7 +33,7 @@ export default function EmpresaConfigPage() {
   // Form fields
   const [nome, setNome] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
-  const [corPrimaria, setCorPrimaria] = useState('#a6d63d');
+  const [corPrimaria, setCorPrimaria] = useState('#1e4fd6');
   const [cargaHoraria, setCargaHoraria] = useState(480);
   const [tempoAlmoco, setTempoAlmoco] = useState(60);
 
@@ -43,7 +44,7 @@ export default function EmpresaConfigPage() {
       setConfig(c);
       setNome(c.nome);
       setLogoUrl(c.logoUrl || '');
-      setCorPrimaria(c.corPrimaria || '#a6d63d');
+      setCorPrimaria(c.corPrimaria || '#1e4fd6');
       setCargaHoraria(c.cargaHorariaDiaria);
       setTempoAlmoco(c.tempoAlmocoMaximo);
     } catch {
@@ -131,15 +132,15 @@ export default function EmpresaConfigPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button onClick={() => navigate('/admin')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <h1 className="font-black text-base uppercase tracking-widest">Config. da Empresa</h1>
+            <BrandMark variant="horizontal" tone="dark" className="h-6" />
           </div>
           <button
             onClick={salvar}
@@ -323,7 +324,7 @@ export default function EmpresaConfigPage() {
                   <input
                     value={corPrimaria}
                     onChange={e => setCorPrimaria(e.target.value)}
-                    placeholder="#a6d63d"
+                    placeholder="#1e4fd6"
                     className="flex-1 px-4 py-3 bg-[#0a0a0a] border border-white/10 rounded-xl text-sm text-white placeholder:text-slate-700 outline-none transition-all font-mono"
                     onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary-ring)'; }}
                     onBlur={(e) => { e.target.style.borderColor = 'rgba(255,255,255,0.1)'; }}

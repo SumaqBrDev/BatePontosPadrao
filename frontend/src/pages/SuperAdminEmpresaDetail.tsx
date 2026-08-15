@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import BrandMark from '../components/BrandMark';
 import { ArrowLeft, Save, UserPlus, X, ToggleLeft, ToggleRight, Trash2, AlertTriangle, RotateCcw, Skull } from 'lucide-react';
 
 interface AdminItem {
@@ -300,7 +301,7 @@ export default function SuperAdminEmpresaDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -324,7 +325,7 @@ export default function SuperAdminEmpresaDetail() {
   if (!empresa) return null;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white pb-12">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(30,79,214,0.16),transparent_28%),linear-gradient(180deg,#06101d_0%,#0a1427_100%)] text-white pb-12">
       {/* Modals */}
       {showNewAdmin && id && (
         <ModalNovoAdmin empresaId={id} onClose={() => setShowNewAdmin(false)} onSaved={carregar} />
@@ -407,13 +408,13 @@ export default function SuperAdminEmpresaDetail() {
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#161616]/95 backdrop-blur border-b border-white/5 px-4 py-4">
+      <header className="sticky top-0 z-40 bg-[#101b33]/90 backdrop-blur border-b border-white/10 px-4 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button onClick={() => navigate('/super')} className="text-primary hover:scale-110 transition-transform">
               <ArrowLeft size={22} />
             </button>
-            <h1 className="font-black text-base uppercase tracking-widest truncate">{empresa.nome}</h1>
+            <BrandMark variant="horizontal" tone="dark" className="h-6" />
           </div>
           <span
             className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
