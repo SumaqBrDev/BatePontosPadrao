@@ -109,101 +109,51 @@ CREATE UNIQUE INDEX IF NOT EXISTS "tb_usuarios_cpf_key" ON "tb_usuarios"("cpf");
 -- CreateIndex
 CREATE UNIQUE INDEX IF NOT EXISTS "tb_usuarios_email_key" ON "tb_usuarios"("email");
 
--- AddForeignKey
-ALTER TABLE "tb_configuracoes_empresa" ADD CONSTRAINT "tb_configuracoes_empresa_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- AddForeignKey (idempotent for databases whose constraints were created outside Prisma)
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('tb_configuracoes_empresa','tb_configuracoes_empresa_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_usuarios','tb_usuarios_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_cursos','tb_cursos_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_turmas','tb_turmas_curso_id_fkey','curso_id','tb_cursos'),
+    ('tb_turmas','tb_turmas_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_aulas','tb_aulas_curso_id_fkey','curso_id','tb_cursos'),
+    ('tb_aulas','tb_aulas_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_cargos','tb_cargos_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_funcionario_cargos','tb_funcionario_cargos_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_professor_cursos','tb_professor_cursos_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_turma_aulas','tb_turma_aulas_aula_id_fkey','aula_id','tb_aulas'),
+    ('tb_turma_aulas','tb_turma_aulas_empresa_id_fkey','empresa_id','tb_empresas'),
+    ('tb_turma_aulas','tb_turma_aulas_turma_id_fkey','turma_id','tb_turmas')
+  ) AS v(table_name, constraint_name, column_name, referenced_table)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = r.constraint_name) THEN
+      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES %I(id) ON DELETE CASCADE ON UPDATE CASCADE', r.table_name, r.constraint_name, r.column_name, r.referenced_table);
+    END IF;
+  END LOOP;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "tb_usuarios" ADD CONSTRAINT "tb_usuarios_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_cursos" ADD CONSTRAINT "tb_cursos_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_turmas" ADD CONSTRAINT "tb_turmas_curso_id_fkey" FOREIGN KEY ("curso_id") REFERENCES "tb_cursos"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_turmas" ADD CONSTRAINT "tb_turmas_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_aulas" ADD CONSTRAINT "tb_aulas_curso_id_fkey" FOREIGN KEY ("curso_id") REFERENCES "tb_cursos"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_aulas" ADD CONSTRAINT "tb_aulas_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_cargos" ADD CONSTRAINT "tb_cargos_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_funcionario_cargos" ADD CONSTRAINT "tb_funcionario_cargos_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_professor_cursos" ADD CONSTRAINT "tb_professor_cursos_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_turma_aulas" ADD CONSTRAINT "tb_turma_aulas_aula_id_fkey" FOREIGN KEY ("aula_id") REFERENCES "tb_aulas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_turma_aulas" ADD CONSTRAINT "tb_turma_aulas_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "tb_turma_aulas" ADD CONSTRAINT "tb_turma_aulas_turma_id_fkey" FOREIGN KEY ("turma_id") REFERENCES "tb_turmas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- RenameIndex
-ALTER INDEX "idx_aulas_curso" RENAME TO "tb_aulas_curso_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_aulas_empresa" RENAME TO "tb_aulas_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_cargos_empresa" RENAME TO "tb_cargos_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_cursos_empresa" RENAME TO "tb_cursos_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_empresas_slug" RENAME TO "tb_empresas_slug_idx";
-
--- RenameIndex
-ALTER INDEX "idx_funcionario_cargos_cargo" RENAME TO "tb_funcionario_cargos_cargo_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_funcionario_cargos_empresa" RENAME TO "tb_funcionario_cargos_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_funcionario_cargos_funcionario" RENAME TO "tb_funcionario_cargos_funcionario_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_professor_cursos_curso" RENAME TO "tb_professor_cursos_curso_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_professor_cursos_empresa" RENAME TO "tb_professor_cursos_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_professor_cursos_funcionario" RENAME TO "tb_professor_cursos_funcionario_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turma_aulas_aula" RENAME TO "tb_turma_aulas_aula_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turma_aulas_data" RENAME TO "tb_turma_aulas_data_realizacao_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turma_aulas_empresa" RENAME TO "tb_turma_aulas_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turma_aulas_turma" RENAME TO "tb_turma_aulas_turma_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turmas_curso" RENAME TO "tb_turmas_curso_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turmas_empresa" RENAME TO "tb_turmas_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_turmas_professor" RENAME TO "tb_turmas_professor_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_usuarios_empresa" RENAME TO "tb_usuarios_empresa_id_idx";
-
--- RenameIndex
-ALTER INDEX "idx_usuarios_empresa_tipo" RENAME TO "tb_usuarios_empresa_id_tipo_idx";
+-- RenameIndex (idempotent for databases using either legacy or final names)
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('idx_aulas_curso','tb_aulas_curso_id_idx'),('idx_aulas_empresa','tb_aulas_empresa_id_idx'),
+    ('idx_cargos_empresa','tb_cargos_empresa_id_idx'),('idx_cursos_empresa','tb_cursos_empresa_id_idx'),
+    ('idx_empresas_slug','tb_empresas_slug_idx'),('idx_funcionario_cargos_cargo','tb_funcionario_cargos_cargo_id_idx'),
+    ('idx_funcionario_cargos_empresa','tb_funcionario_cargos_empresa_id_idx'),('idx_funcionario_cargos_funcionario','tb_funcionario_cargos_funcionario_id_idx'),
+    ('idx_professor_cursos_curso','tb_professor_cursos_curso_id_idx'),('idx_professor_cursos_empresa','tb_professor_cursos_empresa_id_idx'),
+    ('idx_professor_cursos_funcionario','tb_professor_cursos_funcionario_id_idx'),('idx_turma_aulas_aula','tb_turma_aulas_aula_id_idx'),
+    ('idx_turma_aulas_data','tb_turma_aulas_data_realizacao_idx'),('idx_turma_aulas_empresa','tb_turma_aulas_empresa_id_idx'),
+    ('idx_turma_aulas_turma','tb_turma_aulas_turma_id_idx'),('idx_turmas_curso','tb_turmas_curso_id_idx'),
+    ('idx_turmas_empresa','tb_turmas_empresa_id_idx'),('idx_turmas_professor','tb_turmas_professor_id_idx'),
+    ('idx_usuarios_empresa','tb_usuarios_empresa_id_idx'),('idx_usuarios_empresa_tipo','tb_usuarios_empresa_id_tipo_idx')
+  ) AS v(old_name, new_name)
+  LOOP
+    IF to_regclass('public.' || r.old_name) IS NOT NULL AND to_regclass('public.' || r.new_name) IS NULL THEN
+      EXECUTE format('ALTER INDEX %I RENAME TO %I', r.old_name, r.new_name);
+    END IF;
+  END LOOP;
+END $$;

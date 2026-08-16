@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { exigirHabilitado } from '../middlewares/auth';
-import { toggleInhabilitado } from '../controllers/admin.controller';
+import { listarUsuarios, toggleInhabilitado } from '../controllers/admin.controller';
 import { atualizarPerfil } from '../controllers/auth.controller';
 import prisma from '../utils/prisma';
 
@@ -13,7 +13,7 @@ import prisma from '../utils/prisma';
 jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
-    usuario: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    usuario: { findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     sessao: { updateMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
     funcionarioCargo: { findFirst: jest.fn() },
     $disconnect: jest.fn(),
@@ -106,6 +106,22 @@ describe('toggleInhabilitado — administrador, sem self/admin, invalida sessõe
       sucesso: true,
       dados: { id: 'u-alvo', inhabilitado: true },
     });
+  });
+});
+
+describe('listarUsuarios — expõe o estado de inabilitação para a gestão (D5)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('inclui inhabilitado no select da listagem administrativa', async () => {
+    (prisma.usuario.findMany as jest.Mock).mockResolvedValue([]);
+    const res = { json: jest.fn() } as unknown as Response;
+    const req = { usuario: { empresaId: 'emp-1', tipo: 'administrador' } } as unknown as Request;
+
+    await listarUsuarios(req, res);
+
+    expect(prisma.usuario.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ inhabilitado: true }),
+    }));
   });
 });
 

@@ -90,7 +90,7 @@ export async function listarUsuarios(req: Request, res: Response) {
     select: {
       id: true, nomeCompleto: true, cpf: true,
       email: true, tipo: true, ativo: true,
-      trocarSenha: true, criadoEm: true,
+      trocarSenha: true, inhabilitado: true, criadoEm: true,
     },
     orderBy: { nomeCompleto: 'asc' },
   });
