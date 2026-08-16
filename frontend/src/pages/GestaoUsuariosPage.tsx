@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
@@ -15,6 +16,7 @@ interface Usuario {
   tipo: 'administrador' | 'colaborador';
   ativo: boolean;
   trocarSenha: boolean;
+  inhabilitado?: boolean;
 }
 
 const novoUsuarioSchema = z.object({
@@ -225,6 +227,7 @@ function ModalResetSenha({ usuario, onClose }: { usuario: Usuario; onClose: () =
 
 // --- Página Principal ---
 export default function GestaoUsuariosPage() {
+  const { usuario: logado } = useAuth();
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
@@ -247,6 +250,22 @@ export default function GestaoUsuariosPage() {
   const toggleAtivo = async (u: Usuario) => {
     await api.patch(`/admin/usuarios/${u.id}`, { ativo: !u.ativo });
     carregar();
+  };
+
+  // D5 — toggle de habilitação: PATCH /admin/usuarios/:id/inhabilitado.
+  // O backend rejeita self/admin/super_admin; o botão só aparece para
+  // colaboradores que não sejam o próprio usuário logado.
+  const toggleInhabilitado = async (u: Usuario) => {
+    try {
+      const { data } = await api.patch(`/admin/usuarios/${u.id}/inhabilitado`, {
+        inhabilitado: !(u.inhabilitado ?? false),
+      });
+      // Atualiza localmente a partir do retorno {id, inhabilitado}
+      setUsuarios(prev => prev.map(x => x.id === u.id ? { ...x, inhabilitado: data.dados.inhabilitado } : x));
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao alterar habilitação.';
+      alert(msg);
+    }
   };
 
   const filtrados = usuarios.filter(u =>
@@ -308,6 +327,9 @@ export default function GestaoUsuariosPage() {
                   <StatusPill tone={u.ativo ? 'green' : 'red'} dot>
                     {u.ativo ? 'Ativo' : 'Inativo'}
                   </StatusPill>
+                  {u.inhabilitado === true && (
+                    <StatusPill tone="red" dot>Inabilitado</StatusPill>
+                  )}
                   {u.trocarSenha && (
                     <StatusPill tone="amber">Troca de Senha</StatusPill>
                   )}
@@ -333,6 +355,16 @@ export default function GestaoUsuariosPage() {
                   >
                     {u.ativo ? <><ToggleLeft size={14} /> Desativar</> : <><ToggleRight size={14} /> Ativar</>}
                   </button>
+                  {/* D5 — inabilitar: somente colaborador, nunca self (backend rejeita) */}
+                  {u.tipo === 'colaborador' && logado?.id !== u.id && (
+                    <button
+                      onClick={() => toggleInhabilitado(u)}
+                      className={`${btnOutline} ${u.inhabilitado === true ? 'text-emerald-700 border-emerald-200 hover:bg-emerald-50' : 'text-red-600 border-red-200 hover:bg-red-50'}`}
+                      title={u.inhabilitado === true ? 'Reabilitar acesso de leitura/escrita' : 'Restringir a somente leitura/exportação'}
+                    >
+                      {u.inhabilitado === true ? <><ToggleRight size={14} /> Reabilitar</> : <><ToggleLeft size={14} /> Inabilitar</>}
+                    </button>
+                  )}
                 </div>
               </Card>
             ))}

@@ -1,9 +1,10 @@
 import { Fragment, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import AppShell from '../components/AppShell';
-import { Card, Spinner, StatusPill, btnPrimary, btnOutline } from '../components/ui';
-import { Download, ChevronLeft, ChevronRight, CalendarPlus } from 'lucide-react';
+import { Card, Spinner, StatusPill, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { Download, ChevronLeft, ChevronRight, CalendarPlus, Sun, CalendarOff, Check } from 'lucide-react';
 
 const MESES = [
   'Janeiro','Fevereiro','Março','Abril','Maio','Junho',
@@ -27,7 +28,14 @@ interface Registro {
   totalTrabalhado: string | null;
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   editado: boolean;
+  feriado?: boolean;
+  faltou?: boolean;
   historicos?: { justificativa: string; dataEdicao: string }[];
+}
+
+interface StatusModalState {
+  tipo: 'feriado' | 'desmarcar-feriado' | 'faltou' | 'desmarcar-faltou';
+  registro: Registro;
 }
 
 interface Dados {
@@ -53,8 +61,22 @@ function fmtData(d: string) {
   return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 }
 
+function getNowBRT() {
+  return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+}
+
+// Verifica se um dataRegistro (ISO string de banco) é o dia de hoje no BRT
+function isToday(dataRegistro: string): boolean {
+  const brt = getNowBRT();
+  const hoje = `${brt.getFullYear()}-${String(brt.getMonth()+1).padStart(2,'0')}-${String(brt.getDate()).padStart(2,'0')}`;
+  const dt = new Date(dataRegistro);
+  const reg = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;
+  return hoje === reg;
+}
+
 export default function RelatorioDetalhadoPage() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
   const [params] = useSearchParams();
   const userId = params.get('userId') || '';
 
@@ -66,6 +88,13 @@ export default function RelatorioDetalhadoPage() {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; tipo: 'ok' | 'erro' } | null>(null);
   const [preenchendoFaltantes, setPreenchendoFaltantes] = useState(false);
+  const [statusModal, setStatusModal] = useState<StatusModalState | null>(null);
+  const [statusJustificativa, setStatusJustificativa] = useState('');
+  const [statusLoading, setStatusLoading] = useState(false);
+
+  // WU3 — Faltou é admin-only; esta página é exclusiva de admin, mas a checagem
+  // explícita garante que o toggle nunca apareça para outro perfil (spec).
+  const ehAdmin = usuario?.tipo === 'administrador' || usuario?.tipo === 'super_admin';
 
   const mesAtual = now.getMonth() + 1;
   const anoAtual = now.getFullYear();
@@ -123,6 +152,41 @@ export default function RelatorioDetalhadoPage() {
       showToast(msg, 'erro');
     } finally {
       setPreenchendoFaltantes(false);
+    }
+  };
+
+  // WU3/WU6 — Feriado/Faltou com justificativa; o backend revalida e audita.
+  const confirmarStatus = async () => {
+    if (!statusModal) return;
+    const { tipo, registro } = statusModal;
+    const marcando = tipo === 'feriado' || tipo === 'faltou';
+    if (marcando && statusJustificativa.trim().length < 10) {
+      showToast('A justificativa deve ter no mínimo 10 caracteres.', 'erro');
+      return;
+    }
+    setStatusLoading(true);
+    try {
+      if (tipo === 'feriado' || tipo === 'desmarcar-feriado') {
+        await api.patch(`/ponto/editar/${registro.id}`, {
+          feriado: tipo === 'feriado',
+          justificativa: statusJustificativa,
+        });
+        showToast(tipo === 'feriado' ? 'Dia marcado como feriado.' : 'Feriado desmarcado.', 'ok');
+      } else {
+        await api.patch(`/ponto/faltou/${registro.id}`, {
+          faltou: tipo === 'faltou',
+          ...(statusJustificativa.trim() ? { justificativa: statusJustificativa.trim() } : {}),
+        });
+        showToast(tipo === 'faltou' ? 'Falta registrada.' : 'Falta removida.', 'ok');
+      }
+      setStatusModal(null);
+      setStatusJustificativa('');
+      await carregar(mes, ano);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atualizar o status.';
+      showToast(msg, 'erro');
+    } finally {
+      setStatusLoading(false);
     }
   };
 
@@ -257,7 +321,8 @@ export default function RelatorioDetalhadoPage() {
                     <th className="p-3 text-center">Al. Retorno</th>
                     <th className="p-3 text-center">Saída</th>
                     <th className="p-3 text-center">Total</th>
-                    <th className="p-4 pr-6 text-center">Status</th>
+                    <th className="p-3 text-center">Status</th>
+                    <th className="p-4 pr-6 text-center">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -285,10 +350,45 @@ export default function RelatorioDetalhadoPage() {
                               {cfg.label}
                             </span>
                           </td>
+                          <td className="p-4 pr-6 text-center">
+                            {/* WU6 — toggles de status (Feriado/Faltou) com justificativa; página exclusiva de admin */}
+                            {isToday(r.dataRegistro) ? (
+                              <div className="w-[62px] inline-flex justify-center" />
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                {ehAdmin && (
+                                  <button
+                                    onClick={() => { setStatusModal({ tipo: r.faltou ? 'desmarcar-faltou' : 'faltou', registro: r }); setStatusJustificativa(''); }}
+                                    className={`p-2 rounded-lg transition-all ${
+                                      r.faltou
+                                        ? 'text-red-600 bg-red-50'
+                                        : 'text-slate-300 hover:text-red-600 hover:bg-red-50'
+                                    }`}
+                                    title={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                                    aria-label={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                                  >
+                                    <CalendarOff size={15} />
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => { setStatusModal({ tipo: r.feriado ? 'desmarcar-feriado' : 'feriado', registro: r }); setStatusJustificativa(''); }}
+                                  className={`p-2 rounded-lg transition-all ${
+                                    r.feriado
+                                      ? 'text-amber-600 bg-amber-50'
+                                      : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
+                                  }`}
+                                  title={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                                  aria-label={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                                >
+                                  <Sun size={15} />
+                                </button>
+                              </div>
+                            )}
+                          </td>
                         </tr>
                         {expandedRow === r.id && hasHistorico && (
                           <tr style={{ backgroundColor: 'var(--color-primary-bg)' }}>
-                            <td colSpan={7} className="px-6 py-3">
+                            <td colSpan={8} className="px-6 py-3">
                               <p className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-primary">Histórico de Edições</p>
                               {r.historicos!.map((h, i) => (
                                 <div key={i} className="text-xs text-slate-600 mb-1">
@@ -308,6 +408,47 @@ export default function RelatorioDetalhadoPage() {
           )}
         </Card>
       </div>
+
+      {/* WU6 — Modal de justificativa para Feriado/Faltou (admin) */}
+      {statusModal && (
+        <Modal
+          title={statusModal.tipo === 'feriado' ? 'Marcar Feriado' : statusModal.tipo === 'desmarcar-feriado' ? 'Desmarcar Feriado' : statusModal.tipo === 'faltou' ? 'Marcar Falta' : 'Remover Falta'}
+          onClose={() => setStatusModal(null)}
+        >
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-slate-600">
+              {statusModal.tipo === 'feriado' && <>Confirme que <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span> será marcado como feriado. Os horários serão limpos.</>}
+              {statusModal.tipo === 'desmarcar-feriado' && <>Desmarcar o feriado de <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span>? Os horários voltarão a ser editáveis.</>}
+              {statusModal.tipo === 'faltou' && <>Confirme que <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span> será marcado como falta.</>}
+              {statusModal.tipo === 'desmarcar-faltou' && <>Remover a falta de <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span>?</>}
+            </p>
+            <div>
+              <label className={labelCls}>
+                Justificativa{' '}
+                {(statusModal.tipo === 'feriado' || statusModal.tipo === 'faltou')
+                  ? <span className="text-slate-400">(mín. 10 caracteres)</span>
+                  : <span className="text-slate-400">(opcional)</span>}
+              </label>
+              <input
+                type="text"
+                value={statusJustificativa}
+                onChange={e => setStatusJustificativa(e.target.value)}
+                placeholder="Descreva o motivo..."
+                className={inputCls}
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setStatusModal(null)} className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors">
+                Cancelar
+              </button>
+              <button onClick={confirmarStatus} disabled={statusLoading} className={btnPrimary}>
+                {statusLoading ? <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </AppShell>
   );
 }

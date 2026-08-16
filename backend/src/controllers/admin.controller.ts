@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
-import { NotFoundError, ValidationError } from '../utils/errors';
+import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { validarCPF } from '../utils/cpf';
@@ -269,4 +269,44 @@ export async function preencherDiasFaltantes(req: Request, res: Response) {
     mensagem: `${diasParaAdicionar.length} dia(s) adicionado(s) com sucesso para o colaborador editar.`,
     adicionados: diasParaAdicionar.length,
   });
+}
+
+/**
+ * PATCH /admin/usuarios/:id/inhabilitado — D5: toggle de habilitação.
+ * - Proibido em si mesmo (self) e em alvos administradores/super_admin.
+ * - Ao alterar, invalida TODAS as sessões ativas do usuário alvo.
+ */
+export async function toggleInhabilitado(req: Request, res: Response) {
+  const { id } = req.params;
+  const { inhabilitado } = req.body as { inhabilitado?: boolean };
+
+  if (id === req.usuario!.sub) {
+    throw new ForbiddenError('Você não pode alterar o seu próprio status de habilitação.');
+  }
+
+  const empresaId = req.usuario!.empresaId;
+  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+
+  const alvo = await prisma.usuario.findFirst({
+    where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) },
+  });
+  if (!alvo) throw new NotFoundError('Usuário');
+
+  if (alvo.tipo === 'administrador' || alvo.tipo === 'super_admin') {
+    throw new ForbiddenError('Não é possível inabilitar administradores.');
+  }
+
+  const atualizado = await prisma.usuario.update({
+    where: { id },
+    data: { inhabilitado: inhabilitado === true },
+    select: { id: true, inhabilitado: true },
+  });
+
+  // Invalida as sessões ativas para aplicar a restrição imediatamente.
+  await prisma.sessao.updateMany({
+    where: { usuarioId: id, isActive: true },
+    data: { isActive: false },
+  });
+
+  return res.json({ sucesso: true, dados: atualizado });
 }

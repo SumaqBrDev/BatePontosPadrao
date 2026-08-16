@@ -1,0 +1,11 @@
+-- ============================================
+-- MIG-02: update_rls_functions_for_null_empresa_id
+-- Verificação de compatibilidade RLS com NULL
+-- ============================================
+
+-- As funções existentes (fn_usuario_empresa_id, fn_usuario_eh_super_admin)
+-- já são compatíveis com empresa_id NULL.
+-- fn_usuario_empresa_id() retorna NULL se a session variable não está setada.
+-- fn_usuario_eh_super_admin() retorna false por padrão.
+-- As policies com "OR fn_usuario_eh_super_admin()" já permitem acesso total a super_admin.
+-- Nenhuma alteração de schema é necessária.

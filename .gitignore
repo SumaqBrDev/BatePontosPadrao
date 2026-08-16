@@ -41,8 +41,7 @@ frontend/dist
 backend/dist
 netlify/functions/*.js
 
-# Prisma
-backend/prisma/migrations/
+# Prisma migrations are versioned and must be available to deployment builds.
 
 # Temp scripts
 backend/check_*.js

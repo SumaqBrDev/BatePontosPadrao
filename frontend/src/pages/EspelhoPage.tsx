@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import AppShell from '../components/AppShell';
-import { Card, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
-import { Download, ChevronLeft, ChevronRight, PlusCircle, X, Pencil, Check } from 'lucide-react';
+import { Card, Spinner, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { Download, ChevronLeft, ChevronRight, PlusCircle, X, Pencil, Check, Sun, CalendarOff } from 'lucide-react';
 
 interface RegistroPonto {
   id: string;
@@ -16,6 +16,8 @@ interface RegistroPonto {
   totalTrabalhado: string | null;
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   editado: boolean;
+  feriado?: boolean;
+  faltou?: boolean;
 }
 
 interface EditForm {
@@ -24,6 +26,12 @@ interface EditForm {
   retornoAlmoco: string;
   horaSaida: string;
   justificativa: string;
+}
+
+// WU3/WU6 — ações de status (Feriado/Faltou) exigem justificativa
+interface StatusModalState {
+  tipo: 'feriado' | 'desmarcar-feriado' | 'faltou' | 'desmarcar-faltou';
+  registro: RegistroPonto;
 }
 
 const STATUS_CONFIG = {
@@ -103,10 +111,18 @@ export default function EspelhoPage() {
   const [editando, setEditando] = useState<string | null>(null); // id do registro sendo editado
   const [editForm, setEditForm] = useState<EditForm>({ horaEntrada: '', saidaAlmoco: '', retornoAlmoco: '', horaSaida: '', justificativa: '' });
   const [editLoading, setEditLoading] = useState(false);
+  const [statusModal, setStatusModal] = useState<StatusModalState | null>(null);
+  const [statusJustificativa, setStatusJustificativa] = useState('');
+  const [statusLoading, setStatusLoading] = useState(false);
 
   const mesAtual = nowBRT.getMonth() + 1;
   const anoAtual = nowBRT.getFullYear();
   const isMesAtual = mes === mesAtual && ano === anoAtual;
+
+  // D5 — inabilitado é somente leitura/exportação: esconde TODAS as mutações.
+  const ehInabilitado = usuario?.inhabilitado === true;
+  // Faltou é admin-only (verificado também no backend).
+  const ehAdmin = usuario?.tipo === 'administrador' || usuario?.tipo === 'super_admin';
 
   const carregar = useCallback(async (m: number, a: number) => {
     setLoading(true);
@@ -235,6 +251,43 @@ export default function EspelhoPage() {
     }
   };
 
+  // WU3/WU6 — Feriado (dono/admin) e Faltou (admin apenas), sempre com
+  // justificativa. O backend valida novamente e rejeita o arquivo/dia inteiro.
+  const confirmarStatus = async () => {
+    if (!statusModal) return;
+    const { tipo, registro } = statusModal;
+    const marcando = tipo === 'feriado' || tipo === 'faltou';
+    if (marcando && statusJustificativa.trim().length < 10) {
+      showToast('A justificativa deve ter no mínimo 10 caracteres.', 'erro');
+      return;
+    }
+    setStatusLoading(true);
+    try {
+      if (tipo === 'feriado' || tipo === 'desmarcar-feriado') {
+        await api.patch(`/ponto/editar/${registro.id}`, {
+          feriado: tipo === 'feriado',
+          justificativa: statusJustificativa,
+        });
+        showToast(tipo === 'feriado' ? 'Dia marcado como feriado.' : 'Feriado desmarcado.', 'ok');
+      } else {
+        await api.patch(`/ponto/faltou/${registro.id}`, {
+          faltou: tipo === 'faltou',
+          ...(statusJustificativa.trim() ? { justificativa: statusJustificativa.trim() } : {}),
+        });
+        showToast(tipo === 'faltou' ? 'Falta registrada.' : 'Falta removida.', 'ok');
+      }
+      setStatusModal(null);
+      setStatusJustificativa('');
+      setEditando(null);
+      await carregar(mes, ano);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atualizar o status.';
+      showToast(msg, 'erro');
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
   // Excel Export via backend — preserva 100% o design do template
   const exportarExcel = async () => {
     try {
@@ -281,7 +334,7 @@ export default function EspelhoPage() {
             <ChevronLeft size={16} /> Voltar
           </button>
           <div className="flex items-center gap-2">
-            {isMesAtual && diasDisponiveis.length > 0 && (
+            {!ehInabilitado && isMesAtual && diasDisponiveis.length > 0 && (
               <button
                 onClick={() => setShowAddDia(v => !v)}
                 className={btnOutline}
@@ -384,6 +437,19 @@ export default function EspelhoPage() {
                             <span className={STATUS_TEXT[r.status]}>{cfg.label}</span>
                             {r.editado && <span className="ml-1 text-primary">✎</span>}
                           </span>
+                          {/* WU3 — chips de status: Feriado/Faltou */}
+                          <span className="flex flex-wrap gap-1 mt-1">
+                            {r.feriado && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-amber-50 text-amber-700 border-amber-200">
+                                Feriado
+                              </span>
+                            )}
+                            {r.faltou && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-50 text-red-700 border-red-200">
+                                Faltou
+                              </span>
+                            )}
+                          </span>
                         </div>
                       </div>
 
@@ -408,22 +474,57 @@ export default function EspelhoPage() {
                         <p className="text-sm font-semibold text-slate-900">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</p>
                       </div>
 
-                      {/* Edit button — oculto para o dia atual */}
-                      {isToday(r.dataRegistro) ? (
-                        <div className="w-[31px]" />
-                      ) : (
-                        <button
-                          onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
-                          className={`p-2 rounded-lg transition-all ${
-                            isEditing
-                              ? 'text-primary bg-primary/10'
-                              : 'text-slate-300 hover:text-primary hover:bg-slate-100'
-                          }`}
-                          title={isEditing ? 'Cancelar edição' : 'Editar horários'}
-                          aria-label={isEditing ? 'Cancelar edição' : 'Editar horários'}
-                        >
-                          {isEditing ? <X size={15} /> : <Pencil size={15} />}
-                        </button>
+                      {/* Ações — ocultas para inabilitado (D5: leitura/exportação) */}
+                      {!ehInabilitado && (
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {isToday(r.dataRegistro) ? (
+                            <div className="w-[31px]" />
+                          ) : (
+                            <>
+                              {/* Faltou — admin only (backend rejeita não-admin com 403) */}
+                              {ehAdmin && (
+                                <button
+                                  onClick={() => { setStatusModal({ tipo: r.faltou ? 'desmarcar-faltou' : 'faltou', registro: r }); setStatusJustificativa(''); }}
+                                  className={`p-2 rounded-lg transition-all ${
+                                    r.faltou
+                                      ? 'text-red-600 bg-red-50'
+                                      : 'text-slate-300 hover:text-red-600 hover:bg-red-50'
+                                  }`}
+                                  title={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                                  aria-label={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                                >
+                                  <CalendarOff size={15} />
+                                </button>
+                              )}
+                              {/* Feriado — dono ou admin */}
+                              <button
+                                onClick={() => { setStatusModal({ tipo: r.feriado ? 'desmarcar-feriado' : 'feriado', registro: r }); setStatusJustificativa(''); }}
+                                className={`p-2 rounded-lg transition-all ${
+                                  r.feriado
+                                    ? 'text-amber-600 bg-amber-50'
+                                    : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
+                                }`}
+                                title={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                                aria-label={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                              >
+                                <Sun size={15} />
+                              </button>
+                              {/* Edit button — oculto para o dia atual */}
+                              <button
+                                onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
+                                className={`p-2 rounded-lg transition-all ${
+                                  isEditing
+                                    ? 'text-primary bg-primary/10'
+                                    : 'text-slate-300 hover:text-primary hover:bg-slate-100'
+                                }`}
+                                title={isEditing ? 'Cancelar edição' : 'Editar horários'}
+                                aria-label={isEditing ? 'Cancelar edição' : 'Editar horários'}
+                              >
+                                {isEditing ? <X size={15} /> : <Pencil size={15} />}
+                              </button>
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
 
@@ -487,6 +588,47 @@ export default function EspelhoPage() {
           </p>
         )}
       </div>
+
+      {/* Modal de justificativa para Feriado/Faltou (WU3/WU6) */}
+      {statusModal && (
+        <Modal
+          title={statusModal.tipo === 'feriado' ? 'Marcar Feriado' : statusModal.tipo === 'desmarcar-feriado' ? 'Desmarcar Feriado' : statusModal.tipo === 'faltou' ? 'Marcar Falta' : 'Remover Falta'}
+          onClose={() => setStatusModal(null)}
+        >
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-slate-600">
+              {statusModal.tipo === 'feriado' && <>Confirme que <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span> será marcado como feriado. Os horários serão limpos.</>}
+              {statusModal.tipo === 'desmarcar-feriado' && <>Desmarcar o feriado de <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span>? Os horários voltarão a ser editáveis.</>}
+              {statusModal.tipo === 'faltou' && <>Confirme que <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span> será marcado como falta.</>}
+              {statusModal.tipo === 'desmarcar-faltou' && <>Remover a falta de <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span>?</>}
+            </p>
+            <div>
+              <label className={labelCls}>
+                Justificativa{' '}
+                {(statusModal.tipo === 'feriado' || statusModal.tipo === 'faltou')
+                  ? <span className="text-slate-400">(mín. 10 caracteres)</span>
+                  : <span className="text-slate-400">(opcional)</span>}
+              </label>
+              <input
+                type="text"
+                value={statusJustificativa}
+                onChange={e => setStatusJustificativa(e.target.value)}
+                placeholder="Descreva o motivo..."
+                className={inputCls}
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setStatusModal(null)} className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors">
+                Cancelar
+              </button>
+              <button onClick={confirmarStatus} disabled={statusLoading} className={btnPrimary}>
+                {statusLoading ? <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </AppShell>
   );
 }

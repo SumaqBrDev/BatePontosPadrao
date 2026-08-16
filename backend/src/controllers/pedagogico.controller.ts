@@ -10,6 +10,8 @@ import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import { z } from 'zod';
+import { temCargoProfessor } from '../utils/professor';
+import { Prisma } from '@prisma/client';
 
 // ─── Zod Schemas ─────────────────────────────────────────────────────
 
@@ -33,6 +35,12 @@ const createTurmaSchema = z.object({
 
 const updateTurmaSchema = createTurmaSchema.partial().extend({
   ativo: z.boolean().optional(),
+  status: z.enum(['aberta', 'fechada']).optional(),
+});
+
+// WU4 — fechamento exige justificativa; a turma nunca reabre.
+const fecharTurmaSchema = z.object({
+  justificativa: z.string().min(5, 'Justificativa deve ter ao menos 5 caracteres.'),
 });
 
 const createAulaSchema = z.object({
@@ -56,6 +64,52 @@ function getEmpresaId(req: Request): string {
   const empresaId = req.usuario!.empresaId;
   if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
   return empresaId;
+}
+
+// ─── WU4 — TurmaAula idempotente e concorrente-safe ──────────────────
+// Cria (ou garante a existência de) uma linha de progresso TurmaAula para
+// cada aula do curso da turma. Dedupe por (empresaId, turmaId, aulaId) dentro da
+// MESMA empresa: reruns não geram duplicatas. A unicidade é ENFORÇADA no banco
+// (migração turma_aula_unique_constraint: índice único em
+// (empresa_id, turma_id, aula_id)) e o createMany usa skipDuplicates, de modo
+// que duas requisições concorrentes não podem inserir linhas duplicadas.
+// Aceita um client de transação (tx) opcional para rodar dentro de $transaction.
+type TurmaAulaTx = Prisma.TransactionClient;
+
+async function garantirTurmaAulas(
+  turmaId: number,
+  empresaId: string,
+  tx: TurmaAulaTx = prisma as unknown as TurmaAulaTx
+): Promise<void> {
+  const turma = await tx.turma.findFirst({
+    where: { id: turmaId, empresaId },
+    select: { id: true, cursoId: true },
+  });
+  if (!turma) throw new NotFoundError('Turma');
+
+  const aulas = await tx.aula.findMany({
+    where: { cursoId: turma.cursoId, empresaId },
+    select: { id: true },
+  });
+  if (aulas.length === 0) return;
+
+  const existentes = await tx.turmaAula.findMany({
+    where: { turmaId: turma.id, empresaId },
+    select: { aulaId: true },
+  });
+  const existentesSet = new Set(existentes.map(e => e.aulaId));
+  const faltantes = aulas.filter(a => !existentesSet.has(a.id));
+  if (faltantes.length === 0) return;
+
+  await tx.turmaAula.createMany({
+    data: faltantes.map(a => ({
+      empresaId,
+      turmaId: turma.id,
+      aulaId: a.id,
+    })),
+    // F1: dedupe a nível de banco — concorrência nunca duplica.
+    skipDuplicates: true,
+  });
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -172,11 +226,18 @@ export async function criarTurma(req: Request, res: Response) {
   });
   if (!curso) throw new NotFoundError('Curso');
 
-  // Valida que o professor pertence à empresa
+  // F3 — valida que o professor pertence à empresa E possui um cargo de
+  // Professor ATIVO (temCargoProfessor), não apenas um usuário qualquer da
+  // mesma empresa. Administradores continuam administradores; o cargo de
+  // professor deriva do FuncionarioCargo ativo (D4), nunca de claims do corpo.
   const professor = await prisma.usuario.findFirst({
-    where: { id: body.professorId, empresaId, deletedAt: null },
+    where: { id: body.professorId, empresaId, deletedAt: null, ativo: true },
   });
   if (!professor) throw new NotFoundError('Professor');
+  const ehProfessor = await temCargoProfessor(body.professorId, empresaId);
+  if (!ehProfessor) {
+    throw new ValidationError('O professor selecionado não possui cargo de Professor ativo nesta empresa.');
+  }
 
   const turma = await prisma.turma.create({
     data: {
@@ -193,6 +254,11 @@ export async function criarTurma(req: Request, res: Response) {
       professor: { select: { id: true, nomeCompleto: true } },
     },
   });
+
+  // WU4 — ativação da turma: cria uma linha de progresso TurmaAula por aula
+  // do curso (idempotente: reruns não duplicam).
+  await garantirTurmaAulas(turma.id, empresaId);
+
   return res.status(201).json({ sucesso: true, dados: turma });
 }
 
@@ -226,12 +292,25 @@ export async function atualizarTurma(req: Request, res: Response) {
   });
   if (!existente) throw new NotFoundError('Turma');
 
-  // Se mudou professor, valida
+  // WU4 — ciclo de vida: transições de status só pelos endpoints específicos.
+  // Uma turma fechada NUNCA reabre; fechar exige justificativa (fecharTurma).
+  if (body.status && body.status !== existente.status) {
+    if (existente.status === 'fechada') {
+      throw new ValidationError('Turma fechada não pode ser reaberta.');
+    }
+    throw new ValidationError('Fechamento deve ser feito pelo endpoint específico com justificativa.');
+  }
+
+  // Se mudou professor, valida cargo de Professor ATIVO (F3)
   if (body.professorId) {
     const professor = await prisma.usuario.findFirst({
-      where: { id: body.professorId, empresaId, deletedAt: null },
+      where: { id: body.professorId, empresaId, deletedAt: null, ativo: true },
     });
     if (!professor) throw new NotFoundError('Professor');
+    const ehProfessor = await temCargoProfessor(body.professorId, empresaId);
+    if (!ehProfessor) {
+      throw new ValidationError('O professor selecionado não possui cargo de Professor ativo nesta empresa.');
+    }
   }
 
   // Se mudou curso, valida
@@ -263,6 +342,100 @@ export async function desativarTurma(req: Request, res: Response) {
     data: { ativo: false, dataRemocao: new Date() },
   });
   return res.json({ sucesso: true, dados: turma });
+}
+
+// ── WU4 — Ciclo de vida da turma ─────────────────────────────────────
+
+// Fecha a turma com justificativa. Uma turma fechada NUNCA reabre (nem por
+// este endpoint — já fechada → erro — nem pelo PATCH genérico, ver
+// atualizarTurma) e não pode reiniciar ciclo.
+export async function fecharTurma(req: Request, res: Response) {
+  const empresaId = getEmpresaId(req);
+  const { id } = req.params;
+  const body = fecharTurmaSchema.parse(req.body);
+
+  const turma = await prisma.turma.findFirst({
+    where: { id: parseInt(id), empresaId },
+  });
+  if (!turma) throw new NotFoundError('Turma');
+  if (turma.status === 'fechada') {
+    throw new ValidationError('Turma já está fechada. Uma turma fechada não pode ser reaberta.');
+  }
+
+  // F4 — escrita condicional: só fecha se ainda NÃO estiver fechada. Duas
+  // requisições concorrentes: só a primeira vence (count 1); a perdedora
+  // recebe count 0 → 422. Nenhuma turma fechada é reaberta ou refechada.
+  const fechadas = await prisma.turma.updateMany({
+    where: { id: turma.id, status: { not: 'fechada' } },
+    data: {
+      status: 'fechada',
+      justificativaFechamento: body.justificativa,
+      fechadaEm: new Date(),
+    },
+  });
+  if (fechadas.count === 0) {
+    throw new ValidationError('Turma já está fechada. Uma turma fechada não pode ser reaberta.');
+  }
+
+  const atualizada = {
+    ...turma,
+    status: 'fechada',
+    justificativaFechamento: body.justificativa,
+    fechadaEm: new Date(),
+  };
+  return res.json({ sucesso: true, dados: atualizada });
+}
+
+// Reinicia o ciclo: só com TODAS as aulas concluídas; zera o progresso
+// (concluida/dataRealizacao/marcadaPor/desmarcadaPor) e reabre o ciclo.
+//
+// F2 — a validação de elegibilidade (turma aberta + todas as aulas concluídas)
+// acontece ANTES de qualquer escrita: uma requisição rejeitada NÃO cria linhas
+// TurmaAula faltantes. F4 — a reabertura é condicional (status != fechada):
+// se a turma foi fechada entre a leitura e a transação, count 0 → 422 e a
+// transação inteira (linhas garantidas + reset de progresso) é descartada.
+export async function reiniciarCiclo(req: Request, res: Response) {
+  const empresaId = getEmpresaId(req);
+  const { id } = req.params;
+  const turmaId = parseInt(id);
+
+  const turma = await prisma.turma.findFirst({
+    where: { id: turmaId, empresaId },
+  });
+  if (!turma) throw new NotFoundError('Turma');
+  if (turma.status === 'fechada') {
+    throw new ValidationError('Turma fechada não pode reiniciar o ciclo.');
+  }
+
+  // Valida a conclusão ANTES de garantir linhas (nenhuma escrita em rejeição).
+  const pendentes = await prisma.turmaAula.count({
+    where: { turmaId: turma.id, empresaId, concluida: false },
+  });
+  if (pendentes > 0) {
+    throw new ValidationError('Só é possível reiniciar o ciclo com todas as aulas concluídas.');
+  }
+
+  // F2+F4 — UMA transação atômica: garante linhas faltantes (skipDuplicates),
+  // reabre condicionalmente e zera o progresso. Estado e progresso mudam juntos
+  // ou não mudam.
+  await prisma.$transaction(async (tx) => {
+    await garantirTurmaAulas(turma.id, empresaId, tx as TurmaAulaTx);
+
+    const reabertas = await tx.turma.updateMany({
+      where: { id: turma.id, status: { not: 'fechada' } },
+      data: { status: 'aberta' },
+    });
+    if (reabertas.count === 0) {
+      throw new ValidationError('Turma fechada não pode reiniciar o ciclo.');
+    }
+
+    await tx.turmaAula.updateMany({
+      where: { turmaId: turma.id, empresaId },
+      data: { concluida: false, dataRealizacao: null, marcadaPor: null, desmarcadaPor: null },
+    });
+  });
+
+  return res.json({ sucesso: true, mensagem: 'Ciclo reiniciado com sucesso.' });
 }
 
 // ══════════════════════════════════════════════════════════════════════

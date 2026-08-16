@@ -158,6 +158,10 @@ model Turma {
   horarioInicio String      @map("horario_inicio")
   horarioFim    String?     @map("horario_fim")
   ativo         Boolean     @default(true)
+  status        String      @default("aberta")
+  tipo          String      @default("ciclica")
+  justificativaFechamento String? @map("justificativa_fechamento")
+  fechadaEm     DateTime?   @map("fechada_em") @db.Timestamptz(6)
   criadoEm      DateTime    @default(now()) @map("criado_em") @db.Timestamptz(6)
   atualizadoEm  DateTime    @updatedAt @map("atualizado_em") @db.Timestamptz(6)
   dataRemocao   DateTime?   @map("data_remocao") @db.Timestamptz(6)
@@ -254,6 +258,9 @@ model TurmaAula {
   empresa        Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   turma          Turma     @relation(fields: [turmaId], references: [id], onDelete: Cascade)
 
+  // WU4A — chave única tenant-safe: (empresaId, turmaId, aulaId). O dedupe de
+  // TurmaAula é enforced no banco, não apenas na aplicação (concorrência segura).
+  @@unique([empresaId, turmaId, aulaId], map: "unq_turma_aula_empresa_turma_aula")
   @@index([empresaId])
   @@index([turmaId])
   @@index([aulaId])

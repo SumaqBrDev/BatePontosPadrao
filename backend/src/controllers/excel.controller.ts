@@ -2,7 +2,13 @@ import { Request, Response } from 'express';
 import path from 'path';
 import ExcelJS from 'exceljs';
 import prisma from '../utils/prisma';
-import { ValidationError, NotFoundError } from '../utils/errors';
+import { ValidationError, NotFoundError, ForbiddenError } from '../utils/errors';
+import {
+  linhasParaRegistros,
+  normalizarAulasImportacao,
+  numerosDuplicados,
+  numerosSobrepostos,
+} from '../utils/excelImport';
 
 const TEMPLATE_PATH = path.join(__dirname, '..', '..', '..', 'excel_model', 'Folha Bate Pontos.xlsx');
 
@@ -146,4 +152,151 @@ async function gerarExcel(req: Request, res: Response, usuarioId: string) {
 
   await wb.xlsx.write(res);
   res.end();
+}
+
+// ══════════════════════════════════════════════════════════════════════
+//  WU5 — Atomic Excel lesson import (spec: excel-imports, design D6)
+// ══════════════════════════════════════════════════════════════════════
+//
+// Both flows pre-validate the WHOLE file before any write and persist all
+// rows inside a single Prisma $transaction (rollback on any failure):
+//   - POST /admin/cursos/importar-excel        → creates curso + aulas
+//     (lesson numbers assigned sequentially 1..N — source parity)
+//   - POST /admin/cursos/:id/importar-excel    → imports aulas into an
+//     existing curso using explicit 'Aula' column numbers
+//
+// Whole-file rejection (422, zero writes): duplicate lesson numbers in the
+// file, malformed rows/workbook, overlap with existing lessons, or a
+// conflicting course name. All lookups are scoped by req.usuario.empresaId
+// so cross-company references fail with 404/422 without leaking tenant data.
+
+function getEmpresaId(req: Request): string {
+  const empresaId = req.usuario!.empresaId;
+  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
+  return empresaId;
+}
+
+/** Parses the uploaded buffer's first worksheet into header-keyed records. */
+async function lerPlanilha(buffer: Buffer): Promise<Record<string, unknown>[]> {
+  const wb = new ExcelJS.Workbook();
+  try {
+    // exceljs/index.d.ts declares a module-local `Buffer extends ArrayBuffer`,
+    // shadowing Node's Buffer; cast via unknown keeps the Node Buffer at runtime.
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+  } catch {
+    throw new ValidationError('Arquivo Excel inválido ou ilegível.');
+  }
+  const ws = wb.worksheets[0];
+  if (!ws) throw new ValidationError('Arquivo Excel inválido ou ilegível.');
+
+  const linhas: unknown[][] = [];
+  ws.eachRow((row) => {
+    linhas.push((row.values as unknown[]).slice(1));
+  });
+  return linhasParaRegistros(linhas);
+}
+
+/** Cria um curso (nome único na empresa) e importa todas as aulas na mesma transação. */
+export async function importarCursoExcel(req: Request, res: Response) {
+  const empresaId = getEmpresaId(req);
+  const nomeCurso = typeof req.body?.nomeCurso === 'string' ? req.body.nomeCurso.trim() : '';
+  if (!nomeCurso) throw new ValidationError('Nome do curso é obrigatório.');
+  if (!req.file) throw new ValidationError('Arquivo Excel é obrigatório.');
+
+  const registros = await lerPlanilha(req.file.buffer);
+  // Números sequenciais 1..N (parity com a fonte; coluna Aula é ignorada aqui).
+  const aulas = normalizarAulasImportacao(registros, { numeracaoSequencial: true });
+
+  // Unicidade de nome scoped pela empresa do JWT — nunca global.
+  const existente = await prisma.curso.findFirst({
+    where: { nome: nomeCurso, empresaId, ativo: true },
+  });
+  if (existente) throw new ValidationError('Já existe um curso ativo com este nome.');
+
+  const curso = await prisma.$transaction(async (tx) => {
+    const criado = await tx.curso.create({
+      data: {
+        empresaId,
+        nome: nomeCurso,
+        descricao: typeof req.body?.descricao === 'string' && req.body.descricao.trim()
+          ? req.body.descricao.trim()
+          : null,
+      },
+    });
+    await tx.aula.createMany({
+      data: aulas.map((a) => ({
+        empresaId,
+        cursoId: criado.id,
+        numero: a.numero,
+        titulo: a.titulo,
+        descricao: a.descricao,
+      })),
+    });
+    return criado;
+  });
+
+  return res.status(201).json({
+    sucesso: true,
+    dados: { curso, aulasImportadas: aulas.length },
+  });
+}
+
+/** Importa aulas com números explícitos em um curso existente (mesma empresa). */
+export async function importarAulasExcel(req: Request, res: Response) {
+  const empresaId = getEmpresaId(req);
+  if (!req.file) throw new ValidationError('Arquivo Excel é obrigatório.');
+
+  const cursoId = parseInt(req.params.id, 10);
+  if (!Number.isInteger(cursoId) || cursoId <= 0) {
+    throw new ValidationError('ID do curso inválido.');
+  }
+
+  // Scoped pela empresa — curso de outra empresa → 404 (sem vazamento).
+  const curso = await prisma.curso.findFirst({
+    where: { id: cursoId, empresaId, ativo: true },
+  });
+  if (!curso) throw new NotFoundError('Curso');
+
+  const registros = await lerPlanilha(req.file.buffer);
+  const aulas = normalizarAulasImportacao(registros, { numeracaoSequencial: false });
+
+  // Duplicatas DENTRO do arquivo → rejeita o arquivo inteiro.
+  const duplicados = numerosDuplicados(aulas.map((a) => a.numero));
+  if (duplicados.length > 0) {
+    throw new ValidationError(
+      `O arquivo contém números de aula duplicados: ${duplicados.join(', ')}.`
+    );
+  }
+
+  // Sobreposição com aulas já existentes no curso → rejeita antes de qualquer escrita.
+  const existentes = await prisma.aula.findMany({
+    where: { cursoId, empresaId },
+    select: { numero: true },
+  });
+  const sobrepostos = numerosSobrepostos(
+    aulas.map((a) => a.numero),
+    new Set(existentes.map((e) => e.numero))
+  );
+  if (sobrepostos.length > 0) {
+    throw new ValidationError(
+      `O arquivo contém números de aula que já existem neste curso: ${sobrepostos.join(', ')}.`
+    );
+  }
+
+  const resultado = await prisma.$transaction(async (tx) =>
+    tx.aula.createMany({
+      data: aulas.map((a) => ({
+        empresaId,
+        cursoId,
+        numero: a.numero,
+        titulo: a.titulo,
+        descricao: a.descricao,
+      })),
+    })
+  );
+
+  return res.status(201).json({
+    sucesso: true,
+    dados: { cursoId, importadas: resultado.count },
+  });
 }

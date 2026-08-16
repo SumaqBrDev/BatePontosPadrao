@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { autenticar, exigirAdmin } from '../middlewares/auth';
+import multer from 'multer';
+import { autenticar, exigirAdmin, exigirHabilitado } from '../middlewares/auth';
 import {
   listarRelatorioGeral,
   obterRelatorioDetalhado,
@@ -8,8 +9,9 @@ import {
   atualizarUsuario,
   desativarUsuario,
   preencherDiasFaltantes,
+  toggleInhabilitado,
 } from '../controllers/admin.controller';
-import { exportarExcelAdmin } from '../controllers/excel.controller';
+import { exportarExcelAdmin, importarCursoExcel, importarAulasExcel } from '../controllers/excel.controller';
 import {
   listarCursos,
   criarCurso,
@@ -21,6 +23,8 @@ import {
   obterTurma,
   atualizarTurma,
   desativarTurma,
+  fecharTurma,
+  reiniciarCiclo,
   listarAulas,
   criarAula,
   atualizarAula,
@@ -39,6 +43,9 @@ import {
 
 const router = Router();
 
+// WU5 — multer memoryStorage: Excel importa buffers em memória (sem disco).
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
 // Todas as rotas /admin exigem autenticação + role de administrador
 router.use(autenticar, exigirAdmin);
 
@@ -52,6 +59,7 @@ router.post('/relatorio/preencher-faltantes', preencherDiasFaltantes);
 router.get('/usuarios',                      listarUsuarios);
 router.post('/usuarios',                     criarUsuario);
 router.patch('/usuarios/:id',                atualizarUsuario);
+router.patch('/usuarios/:id/inhabilitado',   toggleInhabilitado);
 router.delete('/usuarios/:id',               desativarUsuario);
 
 // ── Cursos ────────────────────────────────────────────────────────────
@@ -61,12 +69,22 @@ router.get('/cursos/:id',                    obterCurso);
 router.patch('/cursos/:id',                  atualizarCurso);
 router.delete('/cursos/:id',                 desativarCurso);
 
+// WU5 — Importação atômica de aulas via Excel (multipart, campo `file`).
+// Ordem: rota estática antes de qualquer /cursos/:id genérica (POST vs GET
+// já separa, mas mantemos a estática à frente por clareza de roteamento).
+router.post('/cursos/importar-excel',         exigirHabilitado, upload.single('file'), importarCursoExcel);
+router.post('/cursos/:id/importar-excel',     exigirHabilitado, upload.single('file'), importarAulasExcel);
+
 // ── Turmas ────────────────────────────────────────────────────────────
 router.get('/turmas',                        listarTurmas);
 router.post('/turmas',                       criarTurma);
 router.get('/turmas/:id',                    obterTurma);
 router.patch('/turmas/:id',                  atualizarTurma);
 router.delete('/turmas/:id',                 desativarTurma);
+
+// ── Turmas — ciclo de vida (WU4) ──────────────────────────────────────
+router.patch('/turmas/:id/fechar',           exigirHabilitado, fecharTurma);
+router.post('/turmas/:id/reiniciar-ciclo',   exigirHabilitado, reiniciarCiclo);
 
 // ── Aulas (scoped por curso) ──────────────────────────────────────────
 router.get('/cursos/:cursoId/aulas',         listarAulas);

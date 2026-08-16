@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
-import { Plus, BookOpen, ChevronRight, Pencil, Save } from 'lucide-react';
+import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { Plus, BookOpen, ChevronRight, Pencil, Save, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface Curso {
   id: number;
@@ -22,6 +22,7 @@ export default function CursosPage() {
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [modal, setModal] = useState<{ tipo: 'criar' | 'editar'; curso?: Curso } | null>(null);
+  const [showImport, setShowImport] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -43,9 +44,14 @@ export default function CursosPage() {
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">{cursos.length} curso{cursos.length !== 1 ? 's' : ''} cadastrado{cursos.length !== 1 ? 's' : ''}</p>
-          <button onClick={() => setModal({ tipo: 'criar' })} className={btnPrimary}>
-            <Plus size={16} /> Novo Curso
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowImport(true)} className={btnOutline}>
+              <FileSpreadsheet size={16} /> Importar Excel
+            </button>
+            <button onClick={() => setModal({ tipo: 'criar' })} className={btnPrimary}>
+              <Plus size={16} /> Novo Curso
+            </button>
+          </div>
         </div>
 
         {erro && (
@@ -102,7 +108,106 @@ export default function CursosPage() {
 
       {/* Modal Criar/Editar */}
       {modal && <CursoModal tipo={modal.tipo} curso={modal.curso} onClose={() => setModal(null)} onSaved={carregar} />}
+
+      {/* Modal Importar Excel (WU5/WU6 — POST /admin/cursos/importar-excel) */}
+      {showImport && <ImportarCursoModal onClose={() => setShowImport(false)} onSaved={carregar} />}
     </AppShell>
+  );
+}
+
+// WU5/WU6 — Importação atômica de curso + aulas via Excel (multipart `file`).
+// O backend valida o arquivo INTEIRO antes de qualquer escrita: duplicatas,
+// linhas malformadas ou nome de curso já existente → 422 sem persistir nada.
+function ImportarCursoModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [nome, setNome] = useState('');
+  const [descricao, setDescricao] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [importando, setImportando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [ok, setOk] = useState('');
+
+  const enviar = async () => {
+    setErro('');
+    setOk('');
+    if (nome.trim().length < 2) { setErro('Informe o nome do curso.'); return; }
+    if (!file) { setErro('Selecione um arquivo Excel (.xlsx).'); return; }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('nomeCurso', nome.trim());
+    if (descricao.trim()) formData.append('descricao', descricao.trim());
+
+    try {
+      setImportando(true);
+      const { data } = await api.post('/admin/cursos/importar-excel', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+      const n = data?.dados?.aulasImportadas ?? 0;
+      setOk(`Curso "${nome.trim()}" importado com ${n} aula${n !== 1 ? 's' : ''}.`);
+      onSaved();
+      setTimeout(onClose, 1500);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao importar o arquivo. Nenhum dado foi gravado.');
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  return (
+    <Modal title="Importar Curso via Excel" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        {ok && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-medium">{ok}</div>}
+
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Envie uma planilha no modelo <strong>Folha Bate Pontos.xlsx</strong>. O curso e todas as aulas são
+          criados em uma única transação: se qualquer linha for inválida ou o nome já existir, nada é gravado.
+        </p>
+
+        <div>
+          <label className={labelCls}>Nome do Curso</label>
+          <input
+            value={nome}
+            onChange={e => setNome(e.target.value)}
+            className={inputCls}
+            placeholder="Ex: Inglês Básico"
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Descrição (opcional)</label>
+          <input
+            value={descricao}
+            onChange={e => setDescricao(e.target.value)}
+            className={inputCls}
+            placeholder="Descrição opcional"
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Arquivo Excel</label>
+          <label className="flex items-center justify-center gap-2 px-4 py-6 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-primary transition-colors">
+            <Upload size={18} className="text-slate-400" />
+            <span className="text-sm text-slate-600 font-medium">
+              {file ? file.name : 'Clique para selecionar (.xlsx)'}
+            </span>
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={e => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
+
+        <button onClick={enviar} disabled={importando} className={`${btnPrimary} w-full`}>
+          {importando ? <Spinner className="size-4" /> : <FileSpreadsheet size={14} />}
+          Importar Curso e Aulas
+        </button>
+      </div>
+    </Modal>
   );
 }
 

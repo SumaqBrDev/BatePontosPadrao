@@ -3,7 +3,8 @@ import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { UnauthorizedError, NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
-import { AuthPayload } from '../middlewares/auth';
+import { AuthPayload, SESSAO_MAX_MS } from '../middlewares/auth';
+import { temCargoProfessor } from '../utils/professor';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -19,14 +20,56 @@ const trocaSenhaSchema = z.object({
     .regex(/[0-9]/, 'Deve conter ao menos um número.'),
 });
 
+const atualizarPerfilSchema = z.object({
+  telefone: z
+    .string()
+    .regex(/^\d+$/, 'Telefone deve conter apenas dígitos.')
+    .min(10, 'Telefone deve ter entre 10 e 11 dígitos (DDD + número).')
+    .max(11, 'Telefone deve ter entre 10 e 11 dígitos (DDD + número).'),
+});
+
 function gerarTokens(payload: Omit<AuthPayload, 'iat' | 'exp'>) {
   const accessToken = jwt.sign(payload, process.env.JWT_ACCESS_SECRET as string, {
-    expiresIn: (process.env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn']) || '15m',
+    expiresIn: (process.env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn']) || '10m',
   });
   const refreshToken = jwt.sign({ sub: payload.sub }, process.env.JWT_REFRESH_SECRET as string, {
     expiresIn: (process.env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn']) || '7d',
   });
   return { accessToken, refreshToken };
+}
+
+type UsuarioAutenticavel = {
+  id: string;
+  nomeCompleto: string;
+  email: string;
+  tipo: 'super_admin' | 'administrador' | 'colaborador';
+  ativo: boolean;
+  trocarSenha: boolean;
+  inhabilitado: boolean;
+  telefone: string | null;
+  empresaId: string | null;
+  empresa?: { id: string; slug: string } | null;
+};
+
+/**
+ * D4 — Deriva o papel efetivo de professor a partir de FuncionarioCargo ativo
+ * na MESMA empresa. O valor derivado ('professor') vive apenas no JWT; o enum
+ * do banco não é alterado. super_admin nunca é professor (sem empresa).
+ */
+async function montarPayload(usuario: UsuarioAutenticavel): Promise<Omit<AuthPayload, 'iat' | 'exp' | 'loginAt'>> {
+  const empresaId = usuario.tipo === 'super_admin' ? null : usuario.empresaId;
+  const temProfessor = usuario.tipo === 'colaborador'
+    ? await temCargoProfessor(usuario.id, empresaId)
+    : false;
+
+  return {
+    sub: usuario.id,
+    tipo: temProfessor ? 'professor' : usuario.tipo,
+    nome: usuario.nomeCompleto,
+    empresaId,
+    empresaSlug: empresaId ? usuario.empresa?.slug ?? null : null,
+    inhabilitado: usuario.inhabilitado,
+  };
 }
 
 export async function login(req: Request, res: Response) {
@@ -53,15 +96,10 @@ export async function login(req: Request, res: Response) {
     throw new UnauthorizedError('E-mail ou senha inválidos.');
   }
 
-  const payload: Omit<AuthPayload, 'iat' | 'exp'> = {
-    sub: usuario.id,
-    tipo: usuario.tipo,
-    nome: usuario.nomeCompleto,
-    empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
-    empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
-  };
+  const base = await montarPayload(usuario);
 
-  const { accessToken, refreshToken } = gerarTokens(payload);
+  // D1 — loginAt é cunhado no login; Sessao.criadoEm ancora a mesma linha do tempo.
+  const { accessToken, refreshToken } = gerarTokens({ ...base, loginAt: Date.now() });
 
   // Persiste refresh token
   const expiraEm = new Date();
@@ -87,7 +125,9 @@ export async function login(req: Request, res: Response) {
         id: usuario.id,
         nome: usuario.nomeCompleto,
         email: usuario.email,
-        tipo: usuario.tipo,
+        tipo: base.tipo,
+        professor: base.tipo === 'professor',
+        inhabilitado: usuario.inhabilitado,
         trocarSenha: usuario.trocarSenha,
         ...(usuario.tipo !== 'super_admin' && {
           empresaId: usuario.empresaId,
@@ -129,6 +169,16 @@ export async function refreshToken(req: Request, res: Response) {
 
   if (!sessao) throw new UnauthorizedError('Sessão não encontrada ou expirada.');
 
+  // D1 — sessão absoluta: rejeita refresh após 10 minutos do login
+  // (Sessao.criadoEm ancora o login) e invalida a sessão expirada.
+  if (Date.now() - sessao.criadoEm.getTime() >= SESSAO_MAX_MS) {
+    await prisma.sessao.updateMany({
+      where: { token, isActive: true },
+      data: { isActive: false },
+    });
+    throw new UnauthorizedError('Sessão expirada. Faça login novamente.');
+  }
+
   const usuario = await prisma.usuario.findUnique({
     where: { id: decoded.sub, deletedAt: null },
     include: {
@@ -140,15 +190,10 @@ export async function refreshToken(req: Request, res: Response) {
 
   if (!usuario || !usuario.ativo) throw new UnauthorizedError('Usuário inativo.');
 
-  const payload: Omit<AuthPayload, 'iat' | 'exp'> = {
-    sub: usuario.id,
-    tipo: usuario.tipo,
-    nome: usuario.nomeCompleto,
-    empresaId: usuario.tipo === 'super_admin' ? null : usuario.empresaId,
-    empresaSlug: usuario.tipo === 'super_admin' ? null : usuario.empresa?.slug ?? null,
-  };
+  const base = await montarPayload(usuario);
 
-  const { accessToken } = gerarTokens(payload);
+  // D1 — o novo access token carrega o loginAt original (Sessao.criadoEm).
+  const { accessToken } = gerarTokens({ ...base, loginAt: sessao.criadoEm.getTime() });
 
   return res.json({ sucesso: true, dados: { accessToken } });
 }
@@ -170,6 +215,31 @@ export async function trocarSenha(req: Request, res: Response) {
   });
 
   return res.json({ sucesso: true, mensagem: 'Senha alterada com sucesso.' });
+}
+
+/**
+ * PATCH /auth/profile — edição SOMENTE do próprio perfil (spec: Profile Update).
+ * - Apenas `telefone` é editável nesta WU; validação exige apenas dígitos.
+ * - Tentativa de mirar outro usuário (userId/usuarioId no corpo) → 403.
+ * - Usuários inabilitados são bloqueados por `exigirHabilitado` na rota.
+ */
+export async function atualizarPerfil(req: Request, res: Response) {
+  const body = req.body as Record<string, unknown>;
+
+  if (body.userId !== undefined || body.usuarioId !== undefined) {
+    throw new ForbiddenError('Você só pode alterar o seu próprio perfil.');
+  }
+
+  const { telefone } = atualizarPerfilSchema.parse(body);
+  const usuarioId = req.usuario!.sub;
+
+  const atualizado = await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { telefone },
+    select: { id: true, nomeCompleto: true, email: true, telefone: true },
+  });
+
+  return res.json({ sucesso: true, dados: atualizado });
 }
 
 export async function resetarSenha(req: Request, res: Response) {

@@ -3,6 +3,16 @@ import prisma from '../utils/prisma';
 import { ValidationError, NotFoundError, ForbiddenError } from '../utils/errors';
 import { z } from 'zod';
 import { Prisma, RegistroPonto } from '@prisma/client';
+import {
+  FUSO_PADRAO,
+  agoraEm,
+  dataLocalString,
+  offsetMinutosDoFuso,
+  resolverFusoHorario,
+  toTimeTzString,
+  toUTCNoon,
+} from '../utils/timezone';
+import { calcularTotal } from '../utils/calcularTotal';
 
 // Tipos de marcação esperados em sequência
 const SEQUENCIA_MARCACOES = ['hora_entrada', 'saida_almoco', 'retorno_almoco', 'hora_saida'] as const;
@@ -22,51 +32,47 @@ const CAMPO_MAP: Record<TipoMarcacao, keyof Pick<
 // Sábado: só aceita entrada e saída
 const MARCACOES_SABADO: TipoMarcacao[] = ['hora_entrada', 'hora_saida'];
 
-/**
- * Retorna string ISO com fuso -03:00 para o Prisma/Postgres
- */
-function getAgoraSP() {
-  const agora = new Date();
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hour12: false
-  });
-  const p = fmt.formatToParts(agora).reduce((acc, part) => {
-    acc[part.type] = part.value;
-    return acc;
-  }, {} as any);
-  
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}-03:00`;
-}
-
-/**
- * Converte string HH:mm para objeto Date com base na data do registro (fuso -03:00)
- */
-function parseHoraParaDate(horaStr: string | null | undefined, dataBase: Date): Date | null {
-  if (!horaStr) return null;
-  const [hh, mm] = horaStr.split(':').map(Number);
-  const yyyy = dataBase.getUTCFullYear();
-  const m = String(dataBase.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(dataBase.getUTCDate()).padStart(2, '0');
-  return new Date(`${yyyy}-${m}-${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00-03:00`);
-}
-
 const editarPontoSchema = z.object({
   horaEntrada:    z.string().optional().nullable(),
   saidaAlmoco:    z.string().optional().nullable(),
   retornoAlmoco:  z.string().optional().nullable(),
   horaSaida:      z.string().optional().nullable(),
   justificativa:  z.string().min(10, 'Justificativa deve ter ao menos 10 caracteres.'),
+  feriado:        z.boolean().optional(),
 });
 
-// Helper: retorna data local do Brasil como string YYYY-MM-DD
-function hojeLocal(): string {
-  return new Date().toLocaleDateString('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-  }).split('/').reverse().join('-');
+const marcarFaltouSchema = z.object({
+  faltou: z.boolean(),
+  justificativa: z.string().min(10).optional(),
+});
+
+// WU3 — fuso da empresa (ConfiguracaoEmpresa.fusoHorario) com fallback
+// America/Sao_Paulo; super_admin (sem empresa) usa o padrão.
+async function fusoHorarioDaEmpresa(empresaId: string | null | undefined): Promise<string> {
+  if (!empresaId) return FUSO_PADRAO;
+  const config = await prisma.configuracaoEmpresa.findUnique({ where: { empresaId } });
+  return resolverFusoHorario(config?.fusoHorario);
+}
+
+/**
+ * Converte string HH:mm para objeto Date com base na data do registro,
+ * usando o offset do fuso da empresa (ex.: -03:00 SP, -05:00 Lima).
+ */
+function parseHoraParaDate(
+  horaStr: string | null | undefined,
+  dataBase: Date,
+  fuso: string
+): Date | null {
+  if (!horaStr) return null;
+  const [hh, mm] = horaStr.split(':').map(Number);
+  const yyyy = dataBase.getUTCFullYear();
+  const m = String(dataBase.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dataBase.getUTCDate()).padStart(2, '0');
+  const offsetMin = offsetMinutosDoFuso(fuso, dataBase);
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMin);
+  const off = `${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  return new Date(`${yyyy}-${m}-${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00${off}`);
 }
 
 // Helper: retorna o dia da semana (0=Dom, 6=Sab) para uma data string
@@ -74,8 +80,12 @@ function diaDaSemana(dataStr: string): number {
   return new Date(dataStr + 'T12:00:00Z').getUTCDay();
 }
 
-/** Calcula status e totais com base nas marcaÃ§Ãµes do registro */
-function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
+/** Calcula status, total trabalhado (calcularTotal) e tempo de almoço. */
+function calcularTotaisERegistro(
+  registro: RegistroPonto,
+  dow: number,
+  fuso: string
+): {
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   totalTrabalhado: string | null;
   tempoAlmoco: string | null;
@@ -95,7 +105,7 @@ function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   };
 
-  // SÃ¡bado: sÃ³ entrada e saÃ­da
+  // Sábado: só entrada e saída
   if (dow === 6) {
     const temEntrada = !!registro.horaEntrada;
     const temSaida = !!registro.horaSaida;
@@ -107,11 +117,17 @@ function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
       return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
     }
     // Ambas presentes
-    const total = diffHoras(registro.horaEntrada, registro.horaSaida);
+    const total = calcularTotal(
+      registro.horaEntrada,
+      registro.saidaAlmoco,
+      registro.retornoAlmoco,
+      registro.horaSaida,
+      fuso
+    );
     return { status: 'verde', totalTrabalhado: total, tempoAlmoco: null };
   }
 
-  // Segunda a Sexta: 4 marcaÃ§Ãµes
+  // Segunda a Sexta: 4 marcações
   const marcacoes = [
     registro.horaEntrada,
     registro.saidaAlmoco,
@@ -126,21 +142,16 @@ function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
   else if (preenchidas >= 1) status = 'vermelho';
   else status = 'incompleto';
 
-  // Total trabalhado = (saidaAlmoco - entrada) + (horaSaida - retornoAlmoco)
-  const manha = diffHoras(registro.horaEntrada, registro.saidaAlmoco);
-  const tarde = diffHoras(registro.retornoAlmoco, registro.horaSaida);
+  // Total trabalhado = (saída − entrada) − almoço, no fuso da empresa
+  const totalTrabalhado = calcularTotal(
+    registro.horaEntrada,
+    registro.saidaAlmoco,
+    registro.retornoAlmoco,
+    registro.horaSaida,
+    fuso
+  );
 
-  let totalTrabalhado: string | null = null;
-  if (manha && tarde) {
-    const [h1, m1] = manha.split(':').map(Number);
-    const [h2, m2] = tarde.split(':').map(Number);
-    const totalMin = h1 * 60 + m1 + h2 * 60 + m2;
-    totalTrabalhado = `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
-  } else if (manha) {
-    totalTrabalhado = manha;
-  }
-
-  // Tempo almoÃ§o = retornoAlmoco - saidaAlmoco
+  // Tempo almoço = retornoAlmoco - saidaAlmoco
   const almoco = diffHoras(registro.saidaAlmoco, registro.retornoAlmoco);
 
   return { status, totalTrabalhado, tempoAlmoco: almoco };
@@ -150,7 +161,8 @@ function calcularTotaisERegistro(registro: RegistroPonto, dow: number): {
 
 export async function marcarPonto(req: Request, res: Response) {
   const usuarioId = req.usuario!.sub;
-  const hoje = hojeLocal();
+  const fuso = await fusoHorarioDaEmpresa(req.usuario!.empresaId);
+  const hoje = dataLocalString(fuso);
   const dow = diaDaSemana(hoje);
 
   if (dow === 0) {
@@ -164,10 +176,20 @@ export async function marcarPonto(req: Request, res: Response) {
   const sequenciaPermitida = ehSabado ? MARCACOES_SABADO : [...SEQUENCIA_MARCACOES];
 
   // Busca ou cria registro do dia — usa noon UTC para evitar off-by-one de timezone
-  const dataHoje = new Date(hoje + 'T12:00:00Z');
+  const dataHoje = toUTCNoon(hoje);
   let registro = await prisma.registroPonto.findUnique({
     where: { usuarioId_dataRegistro: { usuarioId, dataRegistro: dataHoje } },
   });
+
+  // WU3 remediation — locked days (feriado/faltou) are non-working days: direct
+  // marking must be rejected BEFORE any mutation. Only the admin-managed
+  // editar/faltou endpoints can change these states.
+  if (registro?.feriado === true) {
+    throw new ValidationError('Não é possível marcar ponto: este dia está marcado como feriado.');
+  }
+  if (registro?.faltou === true) {
+    throw new ValidationError('Não é possível marcar ponto: este dia está marcado como falta.');
+  }
 
   // Determina próxima marcação disponível
   let proximaTipo: TipoMarcacao | null = null;
@@ -184,8 +206,8 @@ export async function marcarPonto(req: Request, res: Response) {
     throw new ValidationError('Todas as marcações do dia já foram registradas.');
   }
 
-  // Captura data e hora atual do servidor ajustada para SP (GMT-3)
-  const agora = getAgoraSP();
+  // Captura data e hora atual ajustada para o fuso da empresa
+  const agora = toTimeTzString(fuso);
 
   const campo = CAMPO_MAP[proximaTipo];
 
@@ -204,8 +226,8 @@ export async function marcarPonto(req: Request, res: Response) {
     });
   }
 
-  // Recalcular status y totales
-  const calculados = calcularTotaisERegistro(registro, dow);
+  // Recalcula status e totais (WU3: total via calcularTotal no fuso da empresa)
+  const calculados = calcularTotaisERegistro(registro, dow, fuso);
   registro = await prisma.registroPonto.update({
     where: { id: registro.id },
     data: {
@@ -228,8 +250,9 @@ export async function marcarPonto(req: Request, res: Response) {
 
 export async function obterHoje(req: Request, res: Response) {
   const usuarioId = req.usuario!.sub;
-  const hoje = hojeLocal();
-  const dataHoje = new Date(hoje + 'T12:00:00Z');
+  const fuso = await fusoHorarioDaEmpresa(req.usuario!.empresaId);
+  const hoje = dataLocalString(fuso);
+  const dataHoje = toUTCNoon(hoje);
 
   const registro = await prisma.registroPonto.findUnique({
     where: { usuarioId_dataRegistro: { usuarioId, dataRegistro: dataHoje } },
@@ -243,17 +266,18 @@ export async function obterHoje(req: Request, res: Response) {
 
 export async function obterEspelho(req: Request, res: Response) {
   const usuarioId = req.usuario!.sub;
+  const fuso = await fusoHorarioDaEmpresa(req.usuario!.empresaId);
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
-  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const m = mes ? parseInt(mes) - 1 : nowBRT.getMonth();
-  const a = ano ? parseInt(ano) : nowBRT.getFullYear();
+  const agora = agoraEm(fuso);
+  const m = mes ? parseInt(mes) - 1 : agora.getMonth();
+  const a = ano ? parseInt(ano) : agora.getFullYear();
 
   // Usar noon UTC para garantir que os limites do mês não sofram off-by-one
   const mm = String(m + 1).padStart(2, '0');
   const lastDay = new Date(a, m + 1, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const registros = await prisma.registroPonto.findMany({
     where: {
@@ -263,10 +287,29 @@ export async function obterEspelho(req: Request, res: Response) {
     orderBy: { dataRegistro: 'asc' },
   });
 
+  // WU3 — backfill idempotente de totais faltantes na leitura do espelho (D3):
+  // apenas registros com entrada+saída e sem total são gravados; rerun não muda nada.
+  const sinTotal = registros.filter(r => !r.totalTrabalhado && r.horaEntrada && r.horaSaida);
+  for (const r of sinTotal) {
+    const total = calcularTotal(r.horaEntrada, r.saidaAlmoco, r.retornoAlmoco, r.horaSaida, fuso);
+    if (total) {
+      r.totalTrabalhado = total; // update in memory
+      await prisma.registroPonto.update({
+        where: { id: r.id },
+        data: { totalTrabalhado: total },
+      });
+    }
+  }
+
   const registrosConStatus = registros.map(r => {
     const dow = new Date(r.dataRegistro).getUTCDay();
-    const calculados = calcularTotaisERegistro(r, dow);
-    return { ...r, status: calculados.status, totalTrabalhado: calculados.totalTrabalhado, tempoAlmoco: calculados.tempoAlmoco };
+    const calculados = calcularTotaisERegistro(r, dow, fuso);
+    return {
+      ...r,
+      status: calculados.status,
+      totalTrabalhado: calculados.totalTrabalhado ?? r.totalTrabalhado,
+      tempoAlmoco: calculados.tempoAlmoco,
+    };
   });
   return res.json({ sucesso: true, dados: registrosConStatus });
 }
@@ -274,20 +317,29 @@ export async function obterEspelho(req: Request, res: Response) {
 // Colaborador pode adicionar um dia faltante SOMENTE do mês atual
 export async function adicionarDia(req: Request, res: Response) {
   const usuarioId = req.usuario!.sub;
+  const fuso = await fusoHorarioDaEmpresa(req.usuario!.empresaId);
   const { data } = req.body as { data: string }; // formato YYYY-MM-DD
 
   if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
     throw new ValidationError('Data inválida. Use o formato YYYY-MM-DD.');
   }
 
-  const dt = new Date(data + 'T12:00:00Z');
+  // WU3 remediation — strict calendar validation lives in toUTCNoon; surface
+  // impossible dates (e.g. 2026-02-31) as a 422 VALIDATION_ERROR instead of
+  // letting the Date constructor normalize them into a different day.
+  let dt: Date;
+  try {
+    dt = toUTCNoon(data);
+  } catch {
+    throw new ValidationError('Data inválida. A data informada não existe no calendário.');
+  }
   const dow = dt.getUTCDay();
   if (dow === 0) throw new ValidationError('Não é possível registrar pontos aos domingos.');
 
-  // Só permite dias do mês atual (GMT-3)
-  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const mesAtual = nowBRT.getMonth() + 1;
-  const anoAtual = nowBRT.getFullYear();
+  // Só permite dias do mês atual (fuso da empresa)
+  const agora = agoraEm(fuso);
+  const mesAtual = agora.getMonth() + 1;
+  const anoAtual = agora.getFullYear();
   const mesDia = dt.getUTCMonth() + 1;
   const anoDia = dt.getUTCFullYear();
 
@@ -296,8 +348,8 @@ export async function adicionarDia(req: Request, res: Response) {
   }
 
   // Não permite datas futuras
-  const diaAtualBRT = nowBRT.getDate();
-  if (dt.getUTCDate() > diaAtualBRT && mesDia === mesAtual && anoDia === anoAtual) {
+  const diaAtual = agora.getDate();
+  if (dt.getUTCDate() > diaAtual && mesDia === mesAtual && anoDia === anoAtual) {
     throw new ValidationError('Não é possível adicionar datas futuras.');
   }
 
@@ -321,7 +373,7 @@ export async function editarPonto(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
   const ehSuperAdmin = req.usuario!.tipo === 'super_admin';
 
-  const ponto = await prisma.registroPonto.findUnique({ 
+  const ponto = await prisma.registroPonto.findUnique({
     where: { id },
     include: { usuario: { select: { empresaId: true } } },
   });
@@ -340,14 +392,54 @@ export async function editarPonto(req: Request, res: Response) {
     throw new ForbiddenError('Você não tem permissão para editar este registro.');
   }
 
+  // Colaborador não pode editar dia marcado como Faltou pelo admin
+  if (ponto.faltou && !ehAdmin) {
+    throw new ForbiddenError('Este dia foi bloqueado pelo administrador e não pode ser editado.');
+  }
+
+  // Se feriado=true → limpar todos os horários e total (com justificativa)
+  if (body.feriado === true) {
+    const snapshotAnterior = { ...ponto };
+    const pontoAtualizado = await prisma.registroPonto.update({
+      where: { id },
+      data: {
+        feriado: true,
+        horaEntrada: null,
+        saidaAlmoco: null,
+        retornoAlmoco: null,
+        horaSaida: null,
+        totalTrabalhado: null,
+        tempoAlmoco: null,
+        status: 'incompleto',
+        editado: true,
+      },
+    });
+    await prisma.historicoEdicao.create({
+      data: {
+        pontoId: id,
+        editorId,
+        snapshotAnterior: JSON.parse(JSON.stringify(snapshotAnterior)) as Prisma.InputJsonValue,
+        snapshotNovo: JSON.parse(JSON.stringify(pontoAtualizado)) as Prisma.InputJsonValue,
+        justificativa: body.justificativa,
+      },
+    });
+    return res.json({ sucesso: true, mensagem: 'Dia marcado como feriado.', dados: pontoAtualizado });
+  }
+
+  // Se feriado=false → desmarcar feriado e prosseguir com edição normal
+  const feriadoUpdate = body.feriado === false ? { feriado: false } : {};
+
+  // Fuso da empresa do dono do ponto (cross-company já bloqueado acima)
+  const fuso = await fusoHorarioDaEmpresa(ponto.usuario.empresaId);
+
   // Salva snapshot para auditoria
   const snapshotAnterior = { ...ponto };
 
-  // Converte strings HH:mm para Date
-  const hEntrada = parseHoraParaDate(body.horaEntrada, ponto.dataRegistro);
-  const sAlmoco  = parseHoraParaDate(body.saidaAlmoco, ponto.dataRegistro);
-  const rAlmoco  = parseHoraParaDate(body.retornoAlmoco, ponto.dataRegistro);
-  const hSaida    = parseHoraParaDate(body.horaSaida, ponto.dataRegistro);
+  // Converte strings HH:mm para Date (offset do fuso da empresa)
+  const hEntrada = parseHoraParaDate(body.horaEntrada, ponto.dataRegistro, fuso);
+  const sAlmoco  = parseHoraParaDate(body.saidaAlmoco, ponto.dataRegistro, fuso);
+  const rAlmoco  = parseHoraParaDate(body.retornoAlmoco, ponto.dataRegistro, fuso);
+  const hSaida    = parseHoraParaDate(body.horaSaida, ponto.dataRegistro, fuso);
 
   // Validação de Coerência
   if (hEntrada && sAlmoco && hEntrada >= sAlmoco) throw new ValidationError('Entrada deve ser antes da saída para o almoço.');
@@ -358,6 +450,7 @@ export async function editarPonto(req: Request, res: Response) {
   const pontoAtualizado = await prisma.registroPonto.update({
     where: { id },
     data: {
+      ...feriadoUpdate,
       horaEntrada:    hEntrada ?? (body.horaEntrada === null ? null : ponto.horaEntrada),
       saidaAlmoco:    sAlmoco  ?? (body.saidaAlmoco === null ? null : ponto.saidaAlmoco),
       retornoAlmoco:  rAlmoco  ?? (body.retornoAlmoco === null ? null : ponto.retornoAlmoco),
@@ -366,20 +459,9 @@ export async function editarPonto(req: Request, res: Response) {
     },
   });
 
-  // Registra histórico de auditoria
-  await prisma.historicoEdicao.create({
-    data: {
-      pontoId:         id,
-      editorId,
-      snapshotAnterior: JSON.parse(JSON.stringify(snapshotAnterior)) as Prisma.InputJsonValue,
-      snapshotNovo:    JSON.parse(JSON.stringify(pontoAtualizado)) as Prisma.InputJsonValue,
-      justificativa:   body.justificativa,
-    },
-  });
-
-  // Recalcular status y totales
+  // Recalcula status e total (WU3: total via calcularTotal no fuso da empresa)
   const dowEdit = diaDaSemana(pontoAtualizado.dataRegistro.toISOString().split('T')[0]);
-  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit);
+  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit, fuso);
 
   const pontoFinal = await prisma.registroPonto.update({
     where: { id: pontoAtualizado.id },
@@ -390,6 +472,17 @@ export async function editarPonto(req: Request, res: Response) {
     },
   });
 
+  // Registra histórico de auditoria
+  await prisma.historicoEdicao.create({
+    data: {
+      pontoId:         id,
+      editorId,
+      snapshotAnterior: JSON.parse(JSON.stringify(snapshotAnterior)) as Prisma.InputJsonValue,
+      snapshotNovo:    JSON.parse(JSON.stringify(pontoFinal)) as Prisma.InputJsonValue,
+      justificativa:   body.justificativa,
+    },
+  });
+
   return res.json({
     sucesso: true,
     mensagem: 'Registro atualizado e auditoria salva.',
@@ -397,16 +490,76 @@ export async function editarPonto(req: Request, res: Response) {
   });
 }
 
+// ── MARCAR FALTOU (somente admin/super_admin) ────────────────────────────────
+export async function marcarFaltou(req: Request, res: Response) {
+  const ehAdmin = req.usuario!.tipo === 'administrador' || req.usuario!.tipo === 'super_admin';
+  if (!ehAdmin) throw new ForbiddenError('Apenas administradores podem marcar ausências.');
+
+  const { id } = req.params;
+  const body = marcarFaltouSchema.parse(req.body);
+  const editorId = req.usuario!.sub;
+  const empresaId = req.usuario!.empresaId;
+  const ehSuperAdmin = req.usuario!.tipo === 'super_admin';
+
+  const ponto = await prisma.registroPonto.findUnique({
+    where: { id },
+    include: { usuario: { select: { empresaId: true } } },
+  });
+  if (!ponto) throw new NotFoundError('Registro de ponto');
+
+  // D3 — cross-company denied; no audit record is created.
+  if (!ehSuperAdmin && ponto.usuario.empresaId !== empresaId) {
+    throw new ForbiddenError('Este registro não pertence à sua empresa.');
+  }
+
+  const snapshotAnterior = { ...ponto };
+  const data: Prisma.RegistroPontoUpdateInput = { faltou: body.faltou };
+
+  // Ao marcar como faltou → limpar horários, total e tempo de almoço
+  if (body.faltou) {
+    data.horaEntrada = null;
+    data.saidaAlmoco = null;
+    data.retornoAlmoco = null;
+    data.horaSaida = null;
+    data.totalTrabalhado = null;
+    data.tempoAlmoco = null;
+    data.status = 'incompleto';
+  }
+
+  const pontoAtualizado = await prisma.registroPonto.update({ where: { id }, data });
+
+  // Spec: toda mudança de status Feriado/Faltou gera auditoria (ator, alvo,
+  // status anterior no snapshot e timestamp via dataEdicao).
+  await prisma.historicoEdicao.create({
+    data: {
+      pontoId: id,
+      editorId,
+      snapshotAnterior: JSON.parse(JSON.stringify(snapshotAnterior)) as Prisma.InputJsonValue,
+      snapshotNovo: JSON.parse(JSON.stringify(pontoAtualizado)) as Prisma.InputJsonValue,
+      justificativa: body.justificativa ?? (body.faltou ? 'Marcado como faltou' : 'Dia desbloqueado'),
+    },
+  });
+
+  return res.json({
+    sucesso: true,
+    mensagem: body.faltou ? 'Dia marcado como faltou.' : 'Dia desbloqueado.',
+    dados: pontoAtualizado,
+  });
+}
+
 export async function exportarEspelho(req: Request, res: Response) {
   const usuarioId = req.usuario!.sub;
+  const fuso = await fusoHorarioDaEmpresa(req.usuario!.empresaId);
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
-  const now = new Date();
-  const m = mes ? parseInt(mes) - 1 : now.getMonth();
-  const a = ano ? parseInt(ano) : now.getFullYear();
+  const agora = agoraEm(fuso);
+  const m = mes ? parseInt(mes) - 1 : agora.getMonth();
+  const a = ano ? parseInt(ano) : agora.getFullYear();
 
-  const inicio = new Date(a, m, 1);
-  const fim = new Date(a, m + 1, 0);
+  const mm = String(m + 1).padStart(2, '0');
+  const lastDay = new Date(a, m + 1, 0).getDate();
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId } });
   const registros = await prisma.registroPonto.findMany({

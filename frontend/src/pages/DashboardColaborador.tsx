@@ -45,6 +45,9 @@ export default function DashboardColaborador() {
   const [toast, setToast] = useState<{ msg: string; cor: 'ok' | 'erro' } | null>(null);
   const [loading, setLoading] = useState<TipoMarcacao | null>(null);
 
+  // D5 — inabilitado é somente leitura/exportação: esconde as marcações.
+  const ehInabilitado = usuario?.inhabilitado === true;
+
   // Relógio em tempo real
   useEffect(() => {
     const tick = () => setHora(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
@@ -137,36 +140,45 @@ export default function DashboardColaborador() {
           </div>
         </Card>
 
-        {/* Punch Buttons */}
-        <div className={`grid gap-3 ${ehSabado ? 'grid-cols-1' : 'grid-cols-2'}`}>
-          {botoesExibidos.map(({ tipo, label, icone }) => {
-            const marcado = isMarcado(tipo);
-            const eProximo = proximoTipo() === tipo;
-            const isLoading_ = loading === tipo;
+        {/* Punch Buttons — ocultos para inabilitado (D5) */}
+        {ehInabilitado ? (
+          <Card className="p-6 text-center">
+            <p className="text-sm font-semibold text-slate-700">Acesso somente leitura</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Marcações de ponto desabilitadas. Consulte seu espelho e exporte o Excel normalmente.
+            </p>
+          </Card>
+        ) : (
+          <div className={`grid gap-3 ${ehSabado ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {botoesExibidos.map(({ tipo, label, icone }) => {
+              const marcado = isMarcado(tipo);
+              const eProximo = proximoTipo() === tipo;
+              const isLoading_ = loading === tipo;
 
-            return (
-              <button
-                key={tipo}
-                onClick={() => marcar(tipo)}
-                disabled={marcado || !eProximo || !!loading}
-                className={`flex flex-col items-center gap-3 p-6 rounded-xl transition-all active:scale-[0.98] text-xs font-semibold uppercase tracking-wider
-                  ${marcado
-                    ? 'border border-primary/25 bg-primary/10 text-primary cursor-default'
-                    : eProximo
-                      ? 'bg-primary text-primary-text hover:bg-primary-hover shadow-sm'
-                      : 'hidden'
-                  }`}
-              >
-                {isLoading_
-                  ? <div className="size-7 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  : icone
-                }
-                {label}
-                {marcado && <span className="text-[10px] opacity-70 font-medium normal-case">✓ Registrado</span>}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={tipo}
+                  onClick={() => marcar(tipo)}
+                  disabled={marcado || !eProximo || !!loading}
+                  className={`flex flex-col items-center gap-3 p-6 rounded-xl transition-all active:scale-[0.98] text-xs font-semibold uppercase tracking-wider
+                    ${marcado
+                      ? 'border border-primary/25 bg-primary/10 text-primary cursor-default'
+                      : eProximo
+                        ? 'bg-primary text-primary-text hover:bg-primary-hover shadow-sm'
+                        : 'hidden'
+                    }`}
+                >
+                  {isLoading_
+                    ? <div className="size-7 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    : icone
+                  }
+                  {label}
+                  {marcado && <span className="text-[10px] opacity-70 font-medium normal-case">✓ Registrado</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Daily Summary */}
         {registro && (

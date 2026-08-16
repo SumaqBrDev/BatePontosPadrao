@@ -21,6 +21,8 @@ const CursosPage = lazy(() => import('./pages/CursosPage'));
 const TurmasPage = lazy(() => import('./pages/TurmasPage'));
 const AulasPage = lazy(() => import('./pages/AulasPage'));
 const CargosPage = lazy(() => import('./pages/CargosPage'));
+const ProfessorTurmasPage = lazy(() => import('./pages/ProfessorTurmasPage'));
+const ProfessorTurmaDetailPage = lazy(() => import('./pages/ProfessorTurmaDetailPage'));
 
 // Stripe pages (lazy loaded)
 const SolicitarAssinaturaPage = lazy(() => import('./pages/SolicitarAssinaturaPage'));
@@ -43,11 +45,21 @@ export default function App() {
           {/* Rota pública */}
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Rotas para ambos os perfis */}
-          <Route element={<ProtectedRoute allowedRoles={['colaborador', 'administrador']} />}>
+          {/* Rotas para colaborador, professor e administrador (preserva capacidade original) */}
+          <Route element={<ProtectedRoute allowedRoles={['colaborador', 'professor', 'administrador']} />}>
             <Route path="/dashboard"   element={<DashboardColaborador />} />
             <Route path="/espelho"     element={<EspelhoPage />} />
+          </Route>
+
+          {/* Rota de utilidade: qualquer perfil autenticado (whitelist) */}
+          <Route element={<ProtectedRoute whitelist={['/trocar-senha']} />}>
             <Route path="/trocar-senha" element={<TrocaSenhaPage />} />
+          </Route>
+
+          {/* Rotas exclusivas do Professor — Diário (D8, WU4 backend) */}
+          <Route element={<ProtectedRoute allowedRoles={['professor']} />}>
+            <Route path="/professor"            element={<Suspense fallback={<Spinner />}><ProfessorTurmasPage /></Suspense>} />
+            <Route path="/professor/turmas/:id" element={<Suspense fallback={<Spinner />}><ProfessorTurmaDetailPage /></Suspense>} />
           </Route>
 
           {/* Rotas exclusivas do Administrador */}

@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
-import { ArrowLeft, Plus, BookOpen, Pencil, Trash2, Save, Check, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Plus, BookOpen, Pencil, Trash2, Save, Check, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface Aula {
   id: number;
@@ -39,6 +39,7 @@ export default function AulasPage() {
   const [erro, setErro] = useState('');
   const [modalAula, setModalAula] = useState<{ tipo: 'criar' | 'editar'; aula?: Aula } | null>(null);
   const [modalProf, setModalProf] = useState(false);
+  const [modalImportar, setModalImportar] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -77,9 +78,14 @@ export default function AulasPage() {
           <button onClick={() => navigate('/admin/cursos')} className={btnOutline}>
             <ArrowLeft size={16} /> Voltar para Cursos
           </button>
-          <button onClick={() => setModalAula({ tipo: 'criar' })} className={btnPrimary}>
-            <Plus size={16} /> Nova Aula
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setModalImportar(true)} className={btnOutline}>
+              <FileSpreadsheet size={16} /> Importar Excel
+            </button>
+            <button onClick={() => setModalAula({ tipo: 'criar' })} className={btnPrimary}>
+              <Plus size={16} /> Nova Aula
+            </button>
+          </div>
         </div>
 
         {erro && (
@@ -177,6 +183,7 @@ export default function AulasPage() {
 
       {modalAula && <AulaModal tipo={modalAula.tipo} aula={modalAula.aula} cursoId={Number(id)} onClose={() => setModalAula(null)} onSaved={carregar} />}
       {modalProf && curso && <ProfessorModal cursoId={curso.id} professores={professores} onClose={() => setModalProf(false)} onSaved={carregar} />}
+      {modalImportar && curso && <ImportarAulasModal cursoId={curso.id} nomeCurso={curso.nome} onClose={() => setModalImportar(false)} onSaved={carregar} />}
     </AppShell>
   );
 }
@@ -275,6 +282,83 @@ function ProfessorModal({ cursoId, professores, onClose, onSaved }: {
         <button onClick={atribuir} disabled={saving || !profId} className={`${btnPrimary} w-full`}>
           {saving ? <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
           Atribuir
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// WU6 — Importação atômica de aulas em curso existente via Excel (multipart `file`).
+// Backend: POST /admin/cursos/:id/importar-excel. O arquivo é validado INTEIRO
+// antes de qualquer escrita: números duplicados, sobreposição com aulas já
+// existentes no curso ou linhas malformadas → 422 sem persistir nada.
+function ImportarAulasModal({ cursoId, nomeCurso, onClose, onSaved }: {
+  cursoId: number; nomeCurso: string;
+  onClose: () => void; onSaved: () => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [importando, setImportando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [ok, setOk] = useState('');
+
+  const enviar = async () => {
+    setErro('');
+    setOk('');
+    if (!file) { setErro('Selecione um arquivo Excel (.xlsx).'); return; }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      setImportando(true);
+      const { data } = await api.post(`/admin/cursos/${cursoId}/importar-excel`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+      const n = data?.dados?.importadas ?? 0;
+      setOk(`${n} aula${n !== 1 ? 's' : ''} importada${n !== 1 ? 's' : ''} com sucesso.`);
+      onSaved();
+      setTimeout(onClose, 1500);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao importar o arquivo. Nenhum dado foi gravado.');
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  return (
+    <Modal title="Importar Aulas via Excel" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        {ok && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-medium">{ok}</div>}
+
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Importa aulas para o curso <strong>{nomeCurso}</strong> a partir de uma planilha no modelo{' '}
+          <strong>Folha Bate Pontos.xlsx</strong>. O arquivo é validado por inteiro antes de qualquer escrita:
+          números de aula duplicados, números que já existem neste curso ou linhas malformadas rejeitam a
+          importação sem gravar nada.
+        </p>
+
+        <div>
+          <label className={labelCls}>Arquivo Excel</label>
+          <label className="flex items-center justify-center gap-2 px-4 py-6 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-primary transition-colors">
+            <Upload size={18} className="text-slate-400" />
+            <span className="text-sm text-slate-600 font-medium">
+              {file ? file.name : 'Clique para selecionar (.xlsx)'}
+            </span>
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={e => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
+
+        <button onClick={enviar} disabled={importando} className={`${btnPrimary} w-full`}>
+          {importando ? <Spinner className="size-4" /> : <FileSpreadsheet size={14} />}
+          Importar Aulas
         </button>
       </div>
     </Modal>

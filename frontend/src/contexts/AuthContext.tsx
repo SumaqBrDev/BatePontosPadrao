@@ -7,7 +7,10 @@ export interface UsuarioLogado {
   id: string;
   nome: string;
   email: string;
-  tipo: 'super_admin' | 'administrador' | 'colaborador';
+  tipo: 'super_admin' | 'administrador' | 'colaborador' | 'professor';
+  professor?: boolean;
+  inhabilitado?: boolean;
+  telefone?: string | null;
   trocarSenha: boolean;
   empresaId: string | null;
   empresaSlug?: string | null;
@@ -22,6 +25,11 @@ export interface UsuarioLogado {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string | null;
 }
+
+// D1 — sessão absoluta de 10 minutos espelhando o backend (SESSAO_MAX_MS).
+// O loginAt é cunhado no login e NUNCA desliza: expirou → sessão encerrada.
+export const SESSAO_MAX_MS = 10 * 60 * 1000;
+export const SESSAO_CHECK_INTERVAL_MS = 15 * 1000;
 
 export interface EmpresaBranding {
   nome: string;
@@ -119,7 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (usuario.tipo === 'administrador') {
         const response = await api.get('/admin/empresa');
         data = response.data.dados;
-      } else if (usuario.tipo === 'colaborador') {
+      } else if (usuario.tipo === 'colaborador' || usuario.tipo === 'professor') {
         const response = await api.get('/empresa/config');
         data = response.data.dados;
       } else {
@@ -162,13 +170,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Força tema BatePontosApp (verde padrão) — usado exclusivamente em LoginPage
 
-  // Restaura sessão do localStorage ao recarregar a página
+  // Restaura sessão do localStorage ao recarregar a página.
+  // D1 — fail closed: loginAt ausente OU sessão com mais de 10 minutos é
+  // tratada como expirada (nada de restauração parcial nem timer pendente).
   useEffect(() => {
     const user = localStorage.getItem('usuario');
     const token = localStorage.getItem('accessToken');
-    
+    const loginAt = Number(localStorage.getItem('loginAt') || 0);
+
     if (user && token) {
       try {
+        if (!loginAt || !Number.isFinite(loginAt) || Date.now() - loginAt >= SESSAO_MAX_MS) {
+          localStorage.clear();
+          setAuthState({ status: 'NO_AUTH', isLoading: false });
+          return;
+        }
         const parsedUser: UsuarioLogado = JSON.parse(user);
         setAuthState({ status: 'RESTORING', isLoading: true, usuario: parsedUser });
       } catch {
@@ -202,8 +218,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = await api.post('/auth/login', { email, senha });
     const { accessToken, refreshToken, usuario: user } = data.dados;
 
+    // D1 — cunha o loginAt no momento do login; o timer absoluto de 10 min
+    // usa exatamente este valor (nunca desliza com refresh).
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
+    localStorage.setItem('loginAt', String(Date.now()));
     localStorage.setItem('usuario', JSON.stringify(user));
 
     if (user.tipo === 'super_admin') {
@@ -233,6 +252,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthState({ status: 'NO_AUTH', isLoading: false });
     }
   }, [resetarBranding]);
+
+  // D1 — timer absoluto de 10 minutos (espelha o backend). Enquanto houver
+  // sessão, verifica a idade do loginAt a cada 15s; ao expirar, encerra a
+  // sessão SEM mutação de dados e redireciona para o login. O cleanup do
+  // effect garante que nenhum timer órfão sobreviva ao logout/unmount.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const verificarSessao = () => {
+      const loginAt = Number(localStorage.getItem('loginAt') || 0);
+      if (!loginAt || !Number.isFinite(loginAt) || Date.now() - loginAt >= SESSAO_MAX_MS) {
+        localStorage.clear();
+        resetarBranding();
+        setAuthState({ status: 'NO_AUTH', isLoading: false });
+        navigate('/login', { replace: true });
+      }
+    };
+
+    const id = setInterval(verificarSessao, SESSAO_CHECK_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [isAuthenticated, navigate, resetarBranding]);
 
   return (
     <AuthContext.Provider value={{

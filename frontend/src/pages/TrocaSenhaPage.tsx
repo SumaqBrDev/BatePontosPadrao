@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { useAuth, updateLocalUsuario } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
-import { Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
+import { Lock, Eye, EyeOff, ShieldCheck, Phone, Ban, Check } from 'lucide-react';
 
 const schema = z.object({
   senhaAtual: z.string().min(1, 'Informe a senha atual.'),
@@ -21,6 +21,15 @@ const schema = z.object({
   path: ['confirmar'],
 });
 type FormData = z.infer<typeof schema>;
+
+// WU2 — PATCH /auth/profile só aceita telefone com dígitos (10–11).
+const telefoneSchema = z.object({
+  telefone: z.string()
+    .regex(/^\d+$/, 'Telefone deve conter apenas dígitos.')
+    .min(10, 'Telefone deve ter entre 10 e 11 dígitos (DDD + número).')
+    .max(11, 'Telefone deve ter entre 10 e 11 dígitos (DDD + número).'),
+});
+type TelefoneForm = z.infer<typeof telefoneSchema>;
 
 function PasswordInput({ label, reg, error, ...props }: { label: string; reg: object; error?: string; [k: string]: unknown }) {
   const [show, setShow] = useState(false);
@@ -49,6 +58,18 @@ export default function TrocaSenhaPage() {
   const [success, setSuccess] = useState(false);
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // WU2 — telefone editável via PATCH /auth/profile (somente o próprio perfil)
+  const [phoneLoading, setPhoneLoading] = useState(false);
+  const [phoneErro, setPhoneErro] = useState('');
+  const [phoneOk, setPhoneOk] = useState('');
+  const telefoneForm = useForm<TelefoneForm>({
+    resolver: zodResolver(telefoneSchema),
+    defaultValues: { telefone: usuario?.telefone ?? '' },
+  });
+
+  // D5 — inabilitado é somente leitura: bloqueia alteração de senha E telefone.
+  const ehInabilitado = usuario?.inhabilitado === true;
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -110,6 +131,24 @@ export default function TrocaSenhaPage() {
     }
   };
 
+  // WU2 — PATCH /auth/profile { telefone }: persiste e atualiza o localStorage.
+  const salvarTelefone = useCallback(async (data: TelefoneForm) => {
+    try {
+      setPhoneErro('');
+      setPhoneOk('');
+      setPhoneLoading(true);
+      const { data: res } = await api.patch('/auth/profile', { telefone: data.telefone });
+      const telefoneSalvo = res?.dados?.telefone ?? data.telefone;
+      updateLocalUsuario({ telefone: telefoneSalvo });
+      setPhoneOk('Telefone atualizado com sucesso.');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atualizar telefone.';
+      setPhoneErro(msg);
+    } finally {
+      setPhoneLoading(false);
+    }
+  }, []);
+
   if (success) {
     return (
       <AppShell title="Segurança" subtitle="Alterar senha">
@@ -129,61 +168,134 @@ export default function TrocaSenhaPage() {
 
   return (
     <AppShell title="Segurança" subtitle="Alterar senha de acesso">
-      <div className="max-w-md mx-auto">
-        <Card className="p-6 space-y-6">
+      <div className="max-w-md mx-auto space-y-5">
+        {/* D5 — inabilitado: somente leitura, mutações bloqueadas */}
+        {ehInabilitado && (
+          <Card className="p-5 border-red-200 bg-red-50/50">
+            <div className="flex items-start gap-3">
+              <div className="size-10 rounded-lg bg-red-100 border border-red-200 flex items-center justify-center flex-shrink-0">
+                <Ban size={18} className="text-red-600" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-red-700">Acesso somente leitura</h2>
+                <p className="text-xs text-red-600/80 mt-1">
+                  Seu acesso está restrito a consulta e exportação. Não é possível alterar senha ou telefone.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Telefone — PATCH /auth/profile */}
+        <Card className="p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="size-10 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center">
-              <Lock size={18} className="text-primary" />
+              <Phone size={18} className="text-primary" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Alterar Senha</h2>
-              <p className="text-xs text-slate-500">Usuário: <span className="font-medium text-slate-700">{usuario?.email}</span></p>
+              <h2 className="text-base font-semibold text-slate-900">Telefone</h2>
+              <p className="text-xs text-slate-500">Usado para contato e recuperação de acesso</p>
             </div>
           </div>
 
-          {erro && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
+          {phoneErro && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{phoneErro}</div>
+          )}
+          {phoneOk && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-medium">{phoneOk}</div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            <PasswordInput
-              label="Senha Atual"
-              reg={register('senhaAtual')}
-              error={errors.senhaAtual?.message}
-              placeholder="••••••••"
-            />
+          {ehInabilitado ? (
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <span className="text-sm text-slate-500">Telefone cadastrado</span>
+              <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                {usuario?.telefone || '—'}
+              </span>
+            </div>
+          ) : (
+            <form onSubmit={telefoneForm.handleSubmit(salvarTelefone)} className="space-y-4">
+              <div>
+                <label className={labelCls}>Telefone (DDD + número, só dígitos)</label>
+                <input
+                  {...telefoneForm.register('telefone')}
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="47999999999"
+                  className={inputCls}
+                  onInput={(e) => {
+                    const v = e.currentTarget.value.replace(/\D/g, '').slice(0, 11);
+                    e.currentTarget.value = v;
+                  }}
+                />
+                {telefoneForm.formState.errors.telefone && (
+                  <p className="mt-1 text-xs text-red-600">{telefoneForm.formState.errors.telefone.message}</p>
+                )}
+              </div>
+              <button type="submit" disabled={phoneLoading} className={`${btnOutline} w-full`}>
+                {phoneLoading ? <Spinner className="size-4" /> : <Check size={14} />}
+                Salvar Telefone
+              </button>
+            </form>
+          )}
+        </Card>
 
-            <div className="space-y-2">
-              <PasswordInput
-                label="Nova Senha"
-                reg={register('novaSenha')}
-                error={errors.novaSenha?.message}
-                placeholder="Mínimo 8 caracteres"
-              />
-              {novaSenha && (
-                <div className="space-y-1">
-                  <div className="flex gap-1">
-                    {[0,1,2,3].map(i => (
-                      <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${getStrengthColor(i)}`} />
-                    ))}
-                  </div>
-                  <p className="text-xs font-medium text-slate-500">Força: <span className="text-slate-700">{strengthLabel}</span></p>
-                </div>
-              )}
+        {/* Senha — PATCH /auth/password (bloqueado para inabilitado) */}
+        {!ehInabilitado && (
+          <Card className="p-6 space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="size-10 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center">
+                <Lock size={18} className="text-primary" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Alterar Senha</h2>
+                <p className="text-xs text-slate-500">Usuário: <span className="font-medium text-slate-700">{usuario?.email}</span></p>
+              </div>
             </div>
 
-            <PasswordInput
-              label="Confirmar Nova Senha"
-              reg={register('confirmar')}
-              error={errors.confirmar?.message}
-              placeholder="Repita a nova senha"
-            />
+            {erro && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
+            )}
 
-            <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
-              {loading ? <Spinner className="size-5" /> : <><ShieldCheck size={16} /> Salvar Nova Senha</>}
-            </button>
-          </form>
-        </Card>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+              <PasswordInput
+                label="Senha Atual"
+                reg={register('senhaAtual')}
+                error={errors.senhaAtual?.message}
+                placeholder="••••••••"
+              />
+
+              <div className="space-y-2">
+                <PasswordInput
+                  label="Nova Senha"
+                  reg={register('novaSenha')}
+                  error={errors.novaSenha?.message}
+                  placeholder="Mínimo 8 caracteres"
+                />
+                {novaSenha && (
+                  <div className="space-y-1">
+                    <div className="flex gap-1">
+                      {[0,1,2,3].map(i => (
+                        <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${getStrengthColor(i)}`} />
+                      ))}
+                    </div>
+                    <p className="text-xs font-medium text-slate-500">Força: <span className="text-slate-700">{strengthLabel}</span></p>
+                  </div>
+                )}
+              </div>
+
+              <PasswordInput
+                label="Confirmar Nova Senha"
+                reg={register('confirmar')}
+                error={errors.confirmar?.message}
+                placeholder="Repita a nova senha"
+              />
+
+              <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
+                {loading ? <Spinner className="size-5" /> : <><ShieldCheck size={16} /> Salvar Nova Senha</>}
+              </button>
+            </form>
+          </Card>
+        )}
       </div>
     </AppShell>
   );

@@ -38,6 +38,14 @@ function useNavItems(): NavItem[] {
       { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} /> },
     ];
   }
+  if (role === 'professor') {
+    return [
+      { to: '/dashboard', label: 'Ponto', icon: <Fingerprint size={18} /> },
+      { to: '/espelho', label: 'Espelho', icon: <CalendarDays size={18} /> },
+      { to: '/professor', label: 'Diário', icon: <BookOpen size={18} />, section: 'Pedagógico' },
+      { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} /> },
+    ];
+  }
   if (role === 'super_admin') {
     return [
       { to: '/super', label: 'Empresas', icon: <Building2 size={18} /> },
@@ -85,7 +93,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       {/* Company context */}
       <div className="px-5 py-5 border-b border-slate-200">
         <button
-          onClick={() => go(usuario?.tipo === 'super_admin' ? '/super' : usuario?.tipo === 'colaborador' ? '/dashboard' : '/admin')}
+          onClick={() => go(usuario?.tipo === 'super_admin' ? '/super' : usuario?.tipo === 'colaborador' ? '/dashboard' : usuario?.tipo === 'professor' ? '/professor' : '/admin')}
           className="flex items-center gap-3 w-full text-left group"
         >
           {logoUrl ? (
@@ -103,7 +111,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-900 truncate">{nome}</p>
             <p className="text-xs text-slate-500 capitalize">
-              {usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Administrador' : 'Colaborador'}
+              {usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Administrador' : usuario?.tipo === 'professor' ? 'Professor' : 'Colaborador'}
             </p>
           </div>
         </button>
@@ -230,7 +238,7 @@ export default function AppShell({
               {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
             </div>
             <div className="hidden sm:flex items-center gap-2">
-              <StatusPill tone="primary">{usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Admin' : 'Colaborador'}</StatusPill>
+              <StatusPill tone="primary">{usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Admin' : usuario?.tipo === 'professor' ? 'Professor' : 'Colaborador'}</StatusPill>
             </div>
           </div>
         </header>
