@@ -1,68 +1,68 @@
 -- DropForeignKey
-ALTER TABLE "tb_aulas" DROP CONSTRAINT "fk_aulas_empresa";
+ALTER TABLE "tb_aulas" DROP CONSTRAINT IF EXISTS "fk_aulas_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_aulas" DROP CONSTRAINT "tb_aulas_curso_id_fkey";
+ALTER TABLE "tb_aulas" DROP CONSTRAINT IF EXISTS "tb_aulas_curso_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_cargos" DROP CONSTRAINT "fk_cargos_empresa";
+ALTER TABLE "tb_cargos" DROP CONSTRAINT IF EXISTS "fk_cargos_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_configuracoes_empresa" DROP CONSTRAINT "tb_configuracoes_empresa_empresa_id_fkey";
+ALTER TABLE "tb_configuracoes_empresa" DROP CONSTRAINT IF EXISTS "tb_configuracoes_empresa_empresa_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_cursos" DROP CONSTRAINT "fk_cursos_empresa";
+ALTER TABLE "tb_cursos" DROP CONSTRAINT IF EXISTS "fk_cursos_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT "fk_funcionario_cargos_empresa";
+ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT IF EXISTS "fk_funcionario_cargos_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT "tb_funcionario_cargos_atribuido_por_fkey";
+ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT IF EXISTS "tb_funcionario_cargos_atribuido_por_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT "tb_funcionario_cargos_removido_por_fkey";
+ALTER TABLE "tb_funcionario_cargos" DROP CONSTRAINT IF EXISTS "tb_funcionario_cargos_removido_por_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_professor_cursos" DROP CONSTRAINT "fk_professor_cursos_empresa";
+ALTER TABLE "tb_professor_cursos" DROP CONSTRAINT IF EXISTS "fk_professor_cursos_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT "fk_turma_aulas_empresa";
+ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT IF EXISTS "fk_turma_aulas_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT "tb_turma_aulas_aula_id_fkey";
+ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT IF EXISTS "tb_turma_aulas_aula_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT "tb_turma_aulas_desmarcada_por_fkey";
+ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT IF EXISTS "tb_turma_aulas_desmarcada_por_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT "tb_turma_aulas_marcada_por_fkey";
+ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT IF EXISTS "tb_turma_aulas_marcada_por_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT "tb_turma_aulas_turma_id_fkey";
+ALTER TABLE "tb_turma_aulas" DROP CONSTRAINT IF EXISTS "tb_turma_aulas_turma_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_turmas" DROP CONSTRAINT "fk_turmas_empresa";
+ALTER TABLE "tb_turmas" DROP CONSTRAINT IF EXISTS "fk_turmas_empresa";
 
 -- DropForeignKey
-ALTER TABLE "tb_turmas" DROP CONSTRAINT "tb_turmas_curso_id_fkey";
+ALTER TABLE "tb_turmas" DROP CONSTRAINT IF EXISTS "tb_turmas_curso_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "tb_usuarios" DROP CONSTRAINT "fk_usuarios_empresa";
+ALTER TABLE "tb_usuarios" DROP CONSTRAINT IF EXISTS "fk_usuarios_empresa";
 
 -- DropIndex
-DROP INDEX "unq_curso_numero";
+DROP INDEX IF EXISTS "unq_curso_numero";
 
 -- DropIndex
-DROP INDEX "tb_cargos_nome_key";
+DROP INDEX IF EXISTS "tb_cargos_nome_key";
 
 -- DropIndex
-DROP INDEX "unq_funcionario_cargo";
+DROP INDEX IF EXISTS "unq_funcionario_cargo";
 
 -- DropIndex
-DROP INDEX "unq_professor_curso";
+DROP INDEX IF EXISTS "unq_professor_curso";
 
 -- DropIndex
-DROP INDEX "unq_turma_aula";
+DROP INDEX IF EXISTS "unq_turma_aula";
 
 -- AlterTable
 ALTER TABLE "tb_cargos" ALTER COLUMN "atualizado_em" DROP DEFAULT;
@@ -83,31 +83,31 @@ ALTER COLUMN "atualizado_em" SET NOT NULL,
 ALTER COLUMN "atualizado_em" DROP DEFAULT;
 
 -- DropTable
-DROP TABLE "tb_configuracoes";
+DROP TABLE IF EXISTS "tb_configuracoes";
 
 -- CreateIndex
-CREATE INDEX "tb_historico_edicoes_ponto_id_idx" ON "tb_historico_edicoes"("ponto_id");
+CREATE INDEX IF NOT EXISTS "tb_historico_edicoes_ponto_id_idx" ON "tb_historico_edicoes"("ponto_id");
 
 -- CreateIndex
-CREATE INDEX "tb_historico_edicoes_editor_id_idx" ON "tb_historico_edicoes"("editor_id");
+CREATE INDEX IF NOT EXISTS "tb_historico_edicoes_editor_id_idx" ON "tb_historico_edicoes"("editor_id");
 
 -- CreateIndex
-CREATE INDEX "tb_registros_ponto_usuario_id_data_registro_idx" ON "tb_registros_ponto"("usuario_id", "data_registro");
+CREATE INDEX IF NOT EXISTS "tb_registros_ponto_usuario_id_data_registro_idx" ON "tb_registros_ponto"("usuario_id", "data_registro");
 
 -- CreateIndex
-CREATE INDEX "tb_sessoes_usuario_id_idx" ON "tb_sessoes"("usuario_id");
+CREATE INDEX IF NOT EXISTS "tb_sessoes_usuario_id_idx" ON "tb_sessoes"("usuario_id");
 
 -- CreateIndex
-CREATE INDEX "tb_sessoes_token_idx" ON "tb_sessoes"("token");
+CREATE INDEX IF NOT EXISTS "tb_sessoes_token_idx" ON "tb_sessoes"("token");
 
 -- CreateIndex
-CREATE INDEX "tb_sessoes_expira_em_idx" ON "tb_sessoes"("expira_em");
+CREATE INDEX IF NOT EXISTS "tb_sessoes_expira_em_idx" ON "tb_sessoes"("expira_em");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "tb_usuarios_cpf_key" ON "tb_usuarios"("cpf");
+CREATE UNIQUE INDEX IF NOT EXISTS "tb_usuarios_cpf_key" ON "tb_usuarios"("cpf");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "tb_usuarios_email_key" ON "tb_usuarios"("email");
+CREATE UNIQUE INDEX IF NOT EXISTS "tb_usuarios_email_key" ON "tb_usuarios"("email");
 
 -- AddForeignKey
 ALTER TABLE "tb_configuracoes_empresa" ADD CONSTRAINT "tb_configuracoes_empresa_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "tb_empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;

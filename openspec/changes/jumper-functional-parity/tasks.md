@@ -67,6 +67,6 @@ Decision needed before apply: Yes
 ## Phase 7: Verification (PR 7)
 
 - [ ] 7.1 Run backend tests, frontend build, migration dry-run, and manual QA.
-  - Automated backend/frontend gates pass; migration artifacts are now unignored and visible to Git, but `prisma migrate diff` is blocked without a safe shadow database, and manual browser QA remains pending.
+  - Automated backend/frontend gates pass; shadow diff reports no difference; staging migration history is up to date after a reviewed baseline/Stripe transition; API smoke passed, but full browser scenario coverage remains pending.
 - [x] 7.2 Confirm no changes to legacy OpenSpec, Stripe/RLS, or deployment manifests.
-  - Verified clean scope; migration files are now visible to Git, but still require staging/commit and deployment verification.
+  - Verified clean scope; migrations are versioned and staging is up to date after reviewed `migrate resolve` operations.
