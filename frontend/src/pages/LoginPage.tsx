@@ -9,8 +9,8 @@ import { resetPalette, forceBatePontosDefaults } from '../utils/palette';
 import BrandMark from '../components/BrandMark';
 
 const loginSchema = z.object({
-  email: z.string().email('E-mail inválido.'),
-  senha: z.string().min(6, 'A senha deve ter ao menos 6 caracteres.'),
+  email: z.string().max(50, 'O e-mail deve ter no máximo 50 caracteres.').email('E-mail inválido.'),
+  senha: z.string().min(6, 'A senha deve ter ao menos 6 caracteres.').max(25, 'A senha deve ter no máximo 25 caracteres.'),
 });
 
 type FormData = z.infer<typeof loginSchema>;
@@ -138,6 +138,7 @@ export default function LoginPage() {
                   <input
                     {...register('email')}
                     type="email"
+                    maxLength={50}
                     placeholder="seu@email.com"
                     autoComplete="email"
                     className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/12"
@@ -151,6 +152,7 @@ export default function LoginPage() {
                     <input
                       {...register('senha')}
                       type={showSenha ? 'text' : 'password'}
+                      maxLength={25}
                       placeholder="Sua senha"
                       autoComplete="current-password"
                       className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 pr-12 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/12"
