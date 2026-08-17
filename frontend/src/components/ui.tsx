@@ -73,6 +73,24 @@ const ACCENT_BORDER: Record<AccentTone, string> = {
   slate: 'border-t-slate-400',
 };
 
+const ACCENT_SURFACE: Record<AccentTone, string> = {
+  blue: 'bg-primary/[0.08] border-primary/25',
+  emerald: 'bg-emerald-50/90 border-emerald-200',
+  amber: 'bg-amber-50/90 border-amber-200',
+  violet: 'bg-violet-50/90 border-violet-200',
+  red: 'bg-red-50/90 border-red-200',
+  slate: 'bg-slate-50/90 border-slate-200',
+};
+
+const ACCENT_VALUE: Record<AccentTone, string> = {
+  blue: 'text-primary',
+  emerald: 'text-emerald-700',
+  amber: 'text-amber-700',
+  violet: 'text-violet-700',
+  red: 'text-red-700',
+  slate: 'text-slate-700',
+};
+
 /** Colored icon chip used inside metric cards and quick actions. */
 export function IconChip({
   tone = 'blue',
@@ -112,12 +130,12 @@ export function MetricCard({
   className?: string;
 }) {
   return (
-    <Card className={`p-5 border-t-4 ${ACCENT_BORDER[tone]} ${className}`}>
+    <Card className={`p-5 border-t-4 ${ACCENT_BORDER[tone]} ${ACCENT_SURFACE[tone]} shadow-[0_14px_30px_rgba(15,23,42,0.08)] ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
         <IconChip tone={tone}>{icon}</IconChip>
       </div>
-      <p className="text-2xl font-bold text-slate-900 capitalize truncate">{value}</p>
+      <p className={`text-3xl font-extrabold tracking-tight ${ACCENT_VALUE[tone]} capitalize truncate`}>{value}</p>
       {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
     </Card>
   );
