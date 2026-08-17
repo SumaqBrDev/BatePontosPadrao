@@ -183,7 +183,7 @@ export default function EmpresaConfigPage() {
               <>
                 {/* Live Preview Card */}
                 {config && (
-                  <Card className="p-6 bg-primary/5 border-primary/20">
+                  <Card className="p-6 border-l-4 border-l-primary hover:-translate-y-0.5 hover:shadow-md transition-all">
                     <p className="text-xs font-semibold mb-3" style={{ color: 'var(--color-primary)' }}>
                       Pré-visualização
                     </p>
@@ -214,7 +214,7 @@ export default function EmpresaConfigPage() {
                 )}
 
                 {/* Branding Section */}
-                <Card className="p-6 space-y-5">
+                <Card className="p-6 space-y-5 border-l-4 border-l-primary hover:-translate-y-0.5 hover:shadow-md transition-all">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <Palette size={16} className="text-primary" />
                     Marca & Aparência
@@ -279,7 +279,7 @@ export default function EmpresaConfigPage() {
                         </span>
                         <button
                           onClick={removerLogo}
-                          className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors"
                           title="Remover logo"
                         >
                           <Trash2 size={15} />
@@ -314,7 +314,7 @@ export default function EmpresaConfigPage() {
             )}
 
             {tab === 'jornada' && (
-              <Card className="p-6 space-y-5">
+              <Card className="p-6 space-y-5 border-l-4 border-l-emerald-500 hover:-translate-y-0.5 hover:shadow-md transition-all">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <Clock size={16} className="text-primary" />
                   Jornada & Horários
@@ -367,7 +367,7 @@ export default function EmpresaConfigPage() {
             )}
 
             {tab === 'info' && (
-              <Card className="p-6">
+              <Card className="p-6 border-l-4 border-l-violet-500 hover:-translate-y-0.5 hover:shadow-md transition-all">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-4">
                   <Globe size={16} className="text-primary" />
                   Informações

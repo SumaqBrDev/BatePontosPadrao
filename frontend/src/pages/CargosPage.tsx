@@ -66,7 +66,7 @@ export default function CargosPage() {
         ) : (
           <div className="space-y-3">
             {cargos.map(cargo => (
-              <Card key={cargo.id} className="p-5">
+              <Card key={cargo.id} className={`p-5 border-l-4 ${cargo.isProtegido ? 'border-l-amber-500' : 'border-l-emerald-500'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="size-11 rounded-lg flex items-center justify-center text-white font-semibold text-sm flex-shrink-0" style={{ backgroundColor: primaria }}>
@@ -92,7 +92,7 @@ export default function CargosPage() {
                       <button onClick={() => setModal({ tipo: 'editar', cargo })} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label={`Editar ${cargo.nome}`}>
                         <Pencil size={15} />
                       </button>
-                      <button onClick={() => handleDelete(cargo)} className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors" aria-label={`Remover ${cargo.nome}`}>
+                      <button onClick={() => handleDelete(cargo)} className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors" aria-label={`Remover ${cargo.nome}`}>
                         <Trash2 size={15} />
                       </button>
                     </div>

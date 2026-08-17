@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
-import { Plus, GraduationCap, Pencil, Save, LockKeyhole } from 'lucide-react';
+import { Plus, GraduationCap, Pencil, Save, LockKeyhole, CalendarDays, Clock3 } from 'lucide-react';
 
 interface Turma {
   id: number;
@@ -24,6 +24,7 @@ interface Curso { id: number; nome: string }
 interface Professor { id: string; nomeCompleto: string; email: string }
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DIAS_SEMANA_COMPLETO = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
 export default function TurmasPage() {
   const { empresaBranding } = useAuth();
@@ -44,6 +45,14 @@ export default function TurmasPage() {
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  const turmasPorDia = DIAS_SEMANA.map((nome, dia) => ({
+    nome,
+    dia,
+    turmas: turmas
+      .filter(turma => turma.diaSemana === dia)
+      .sort((a, b) => a.horarioInicio.localeCompare(b.horarioInicio)),
+  })).filter(grupo => grupo.turmas.length > 0);
 
   return (
     <AppShell title="Turmas" subtitle="Agrupamento de alunos por curso e professor">
@@ -69,59 +78,81 @@ export default function TurmasPage() {
             <p className="text-xs text-slate-400 mt-1">Crie a primeira turma para começar.</p>
           </Card>
         ) : (
-          turmas.map(turma => (
-            <Card key={turma.id} className="p-5 hover:shadow-sm hover:border-slate-300 transition-all">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div
-                    className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
-                    style={{ backgroundColor: primaria }}
-                  >
-                    {turma.nome.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-slate-900">{turma.nome}</p>
-                    <div className="flex items-center gap-3 mt-1.5">
-                      <span
-                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                        style={{ backgroundColor: primaria + '12', color: primaria }}
-                      >
-                        {DIAS_SEMANA[turma.diaSemana]} {turma.horarioInicio}{turma.horarioFim ? `-${turma.horarioFim}` : ''}
-                      </span>
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${turma.status === 'fechada' ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {turma.status === 'fechada' ? 'Fechada' : 'Aberta'}
-                      </span>
-                    </div>
-                    <div className="flex gap-4 mt-2 text-xs font-medium text-slate-500">
-                      <span>Curso: {turma.curso.nome}</span>
-                      <span>Prof: {turma.professor.nomeCompleto}</span>
-                      <span>{turma._count.aulas} aula{turma._count.aulas !== 1 ? 's' : ''}</span>
+          <div className="space-y-6">
+            {turmasPorDia.map(grupo => (
+              <section key={grupo.dia} aria-labelledby={`dia-${grupo.dia}`}>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <CalendarDays size={17} />
+                    </span>
+                    <div>
+                      <h2 id={`dia-${grupo.dia}`} className="text-sm font-bold text-slate-900">{DIAS_SEMANA_COMPLETO[grupo.dia]}</h2>
+                      <p className="text-xs text-slate-500">{grupo.turmas.length} turma{grupo.turmas.length !== 1 ? 's' : ''}</p>
                     </div>
                   </div>
+                  <div className="hidden h-px flex-1 bg-primary/10 sm:block" />
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => setModal({ tipo: 'editar', turma })}
-                    className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                    aria-label="Editar turma"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  {turma.status !== 'fechada' && (
-                    <button
-                      onClick={() => setModal({ tipo: 'fechar', turma })}
-                      className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 hover:border-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 transition-all"
-                      aria-label="Fechar turma"
-                      title="Fechar turma"
-                    >
-                      <LockKeyhole size={15} strokeWidth={2} />
-                      <span>Fechar</span>
-                    </button>
-                  )}
+
+                <div className="space-y-3">
+                  {grupo.turmas.map(turma => (
+                    <Card key={turma.id} className={`p-5 border-l-4 ${turma.status === 'fechada' ? 'border-l-slate-400' : 'border-l-primary'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div
+                            className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                            style={{ backgroundColor: primaria }}
+                          >
+                            {turma.nome.charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-slate-900">{turma.nome}</p>
+                            <div className="flex flex-wrap items-center gap-2.5 mt-1.5">
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+                                style={{ backgroundColor: primaria + '12', color: primaria }}
+                              >
+                                <Clock3 size={13} />
+                                {turma.horarioInicio}{turma.horarioFim ? `-${turma.horarioFim}` : ''}
+                              </span>
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${turma.status === 'fechada' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                {turma.status === 'fechada' ? 'Fechada' : 'Aberta'}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-medium text-slate-500">
+                              <span>Curso: {turma.curso.nome}</span>
+                              <span>Prof: {turma.professor.nomeCompleto}</span>
+                              <span>{turma._count.aulas} aula{turma._count.aulas !== 1 ? 's' : ''}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => setModal({ tipo: 'editar', turma })}
+                            className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                            aria-label="Editar turma"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          {turma.status !== 'fechada' && (
+                            <button
+                              onClick={() => setModal({ tipo: 'fechar', turma })}
+                              className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 hover:border-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 transition-all"
+                              aria-label="Fechar turma"
+                              title="Fechar turma"
+                            >
+                              <LockKeyhole size={15} strokeWidth={2} />
+                              <span>Fechar</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
                 </div>
-              </div>
-            </Card>
-          ))
+              </section>
+            ))}
+          </div>
         )}
       </div>
 

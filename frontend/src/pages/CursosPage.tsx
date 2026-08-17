@@ -70,7 +70,7 @@ export default function CursosPage() {
           cursos.map(curso => (
             <Card
               key={curso.id}
-              className="p-5 hover:shadow-sm hover:border-slate-300 transition-all cursor-pointer"
+              className="p-5 border-l-4 border-l-primary hover:-translate-y-0.5 hover:shadow-md hover:border-primary/30 transition-all cursor-pointer"
               onClick={() => navigate(`/admin/cursos/${curso.id}`)}
             >
               <div className="flex items-start justify-between gap-4">
