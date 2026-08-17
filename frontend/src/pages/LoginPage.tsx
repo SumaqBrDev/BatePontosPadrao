@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, LogIn, ShieldCheck, CheckCircle2, Clock3, LayoutDashboard, Users } from 'lucide-react';
+import { Eye, EyeOff, LogIn, CheckCircle2, Clock3, LayoutDashboard, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { resetPalette, forceBatePontosDefaults } from '../utils/palette';
 import BrandMark from '../components/BrandMark';
@@ -17,7 +17,7 @@ type FormData = z.infer<typeof loginSchema>;
 
 const HIGHLIGHTS = [
   { icon: <CheckCircle2 size={16} />, title: 'Ponto, relatórios e equipe', copy: 'Tudo no mesmo lugar, sem trocar de sistema a cada tarefa.' },
-  { icon: <LayoutDashboard size={16} />, title: 'Visão clara por perfil', copy: 'Colaborador, administrador e super admin entram no fluxo certo.' },
+  { icon: <LayoutDashboard size={16} />, title: 'Visão clara por perfil', copy: 'Colaborador, administrador e superadministrador entram no fluxo certo.' },
   { icon: <Clock3 size={16} />, title: 'Branding consistente', copy: 'Login neutro, área interna com a identidade da empresa.' },
 ];
 
@@ -68,148 +68,164 @@ export default function LoginPage() {
   }, [login, navigate]);
 
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden bg-canvas text-slate-900">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-primary/8 to-transparent" />
+    <div className="min-h-[100dvh] bg-[#f4f7fb] text-slate-900">
+      <main className="grid min-h-[100dvh] lg:grid-cols-[1.08fr_0.92fr]">
+        <section className="relative min-h-[42rem] overflow-hidden bg-slate-950 lg:min-h-[100dvh]">
+          <img
+            src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1600&q=80"
+            alt="Edifício corporativo moderno"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(22,84,216,0.82)_0%,rgba(26,98,216,0.68)_45%,rgba(14,23,38,0.14)_100%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(255,204,122,0.34),transparent_28%),linear-gradient(180deg,transparent_20%,rgba(6,11,24,0.18)_100%)]" />
 
-      <main className="relative mx-auto grid min-h-[100dvh] max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:px-8 lg:py-12">
-        <section className="order-2 lg:order-1 lg:pr-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-            <ShieldCheck size={12} className="text-primary" />
-            Novo sistema visual
-          </div>
+          <div className="relative flex h-full min-h-[42rem] flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
+            <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.22)]" />
 
-          <div className="mt-6 max-w-2xl space-y-6">
-            <BrandMark variant="stacked" tone="light" className="max-w-[170px] sm:max-w-[210px]" />
-
-            <div className="space-y-4">
-              <h1 className="max-w-xl text-4xl font-bold leading-[1.05] tracking-tight text-slate-900 sm:text-5xl">
-                Controle de ponto com aparência mais clara, confiável e consistente.
+            <div className="max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
+              <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
+                Acesso seguro para equipes
+              </p>
+              <h1 className="max-w-[11ch] text-5xl font-extrabold leading-[0.96] tracking-[-0.05em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-6xl lg:text-[4.35rem]">
+                Controle de ponto mais confiável do Brasil
               </h1>
-              <p className="max-w-xl text-base leading-7 text-slate-500 sm:text-lg">
-                A mesma plataforma de sempre, agora com identidade Educore, navegação mais limpa e uma base visual pronta para escalar entre login, dashboards e áreas administrativas.
+              <p className="mt-6 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
+                Um login com a mesma seriedade da operação: visual claro, hierarquia forte e a segurança que o seu time precisa para entrar sem distrações.
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid max-w-[26rem] gap-3 sm:grid-cols-3">
               {HIGHLIGHTS.map((item) => (
-                <article key={item.title} className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="mb-3 inline-flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <article key={item.title} className="rounded-2xl border border-white/18 bg-white/10 p-4 text-white shadow-[0_16px_40px_rgba(5,14,32,0.18)] backdrop-blur-md">
+                  <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl bg-white/12 text-white">
                     {item.icon}
                   </div>
-                  <h2 className="text-sm font-semibold text-slate-900">{item.title}</h2>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">{item.copy}</p>
+                  <h2 className="text-sm font-semibold leading-5">{item.title}</h2>
+                  <p className="mt-1 text-sm leading-6 text-white/75">{item.copy}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="order-1 lg:order-2">
-          <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <BrandMark variant="horizontal" tone="light" className="max-w-[160px]" />
-                <p className="mt-4 max-w-sm text-sm leading-6 text-slate-500">
-                  Acceso seguro para colaboradores, administradores y super administradores.
+        <section className="flex items-center justify-center px-4 py-8 sm:px-8 lg:px-12 lg:py-10">
+          <div className="w-full max-w-[29rem]">
+            <div className="rounded-[28px] border border-slate-200 bg-white px-5 py-6 shadow-[0_18px_60px_rgba(15,23,42,0.07)] sm:px-8 sm:py-8 lg:px-10 lg:py-9">
+              <div className="text-center">
+                <BrandMark variant="horizontal" tone="light" className="mx-auto max-w-[165px]" />
+                <h2 className="mt-7 text-3xl font-bold tracking-[-0.04em] text-slate-900 sm:text-[2rem]">
+                  Bem-vindo de volta
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-slate-500 sm:text-base">
+                  Faça login para continuar.
                 </p>
               </div>
-              <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                Acesso seguro
-              </div>
-            </div>
 
-            <div className="relative mt-8 space-y-2">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Entrar no sistema
-              </h2>
-              <p className="text-sm leading-6 text-slate-500">
-                Usa teu e-mail e tua senha para seguir o fluxo da empresa.
-              </p>
-            </div>
+              {erro && (
+                <div className={`mt-6 rounded-2xl border p-4 text-sm ${
+                  isRateLimit
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}>
+                  {isRateLimit && <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700">Acesso temporariamente bloqueado</span>}
+                  <p>{erro}</p>
+                </div>
+              )}
 
-            {erro && (
-              <div className={`relative mt-6 rounded-lg border p-4 text-sm ${
-                isRateLimit
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
-                  : 'border-red-200 bg-red-50 text-red-700'
-              }`}>
-                {isRateLimit && <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700">Acceso temporalmente bloqueado</span>}
-                <p>{erro}</p>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit(onSubmit)} className="relative mt-6 space-y-5">
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-600">Correo electrónico</label>
-                <input
-                  {...register('email')}
-                  type="email"
-                  placeholder="tu@email.com"
-                  autoComplete="email"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15"
-                />
-                {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-600">Contraseña</label>
-                <div className="relative">
+              <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
+                <div className="space-y-2.5">
+                  <label className="block text-sm font-medium text-slate-700">Email</label>
                   <input
-                    {...register('senha')}
-                    type={showSenha ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 pr-12 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    {...register('email')}
+                    type="email"
+                    placeholder="seu@email.com"
+                    autoComplete="email"
+                    className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/12"
                   />
+                  {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="block text-sm font-medium text-slate-700">Senha</label>
+                  <div className="relative">
+                    <input
+                      {...register('senha')}
+                      type={showSenha ? 'text' : 'password'}
+                      placeholder="Sua senha"
+                      autoComplete="current-password"
+                      className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 pr-12 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSenha((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                      aria-label={showSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                    >
+                      {showSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  {errors.senha && <p className="text-xs text-red-600">{errors.senha.message}</p>}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-1 text-sm">
+                  <label className="inline-flex items-center gap-2 text-slate-600">
+                    <input type="checkbox" className="size-4 rounded border-slate-300 text-primary focus:ring-primary/30" />
+                    Lembrar de mim
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setShowSenha(v => !v)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
-                    aria-label={showSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                    disabled
+                    className="font-medium text-slate-400"
+                    aria-disabled="true"
+                    title="Funcionalidad pendiente"
                   >
-                    {showSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+                    Esqueceu sua senha?
                   </button>
                 </div>
-                {errors.senha && <p className="text-xs text-red-600">{errors.senha.message}</p>}
-              </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3.5 text-sm font-semibold text-primary-text shadow-sm transition-all hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? (
-                  <div className="size-5 animate-spin rounded-full border-2 border-white/70 border-t-transparent" />
-                ) : (
-                  <>
-                    <LogIn size={16} />
-                    Entrar
-                  </>
-                )}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-text shadow-[0_12px_30px_rgba(30,79,214,0.24)] transition-all hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2"
+                >
+                  {loading ? (
+                    <div className="size-5 animate-spin rounded-full border-2 border-white/70 border-t-transparent" />
+                  ) : (
+                    <>
+                      Entrar
+                      <LogIn size={16} />
+                    </>
+                  )}
+                </button>
+              </form>
 
-            <div className="relative mt-7 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                <Users size={12} className="text-primary" />
-                O que você verá ao entrar
+              <p className="mt-5 text-center text-sm text-slate-600">
+                Não tem uma conta?{' '}
+                <button
+                  onClick={() => navigate('/solicitar-assinatura')}
+                  className="font-medium text-primary transition-colors hover:text-primary-hover"
+                >
+                  Cadastre-se
+                </button>
               </p>
-              <ul className="space-y-2 text-sm leading-6 text-slate-600">
-                <li>• Painel de assistência com indicadores claros</li>
-                <li>• Gestão de usuários, cursos, turmas e cargos</li>
-                <li>• Faturamento e status de assinatura para administradores</li>
-              </ul>
+
+              <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  <Users size={12} className="text-primary" />
+                  O que você verá ao entrar
+                </p>
+                <ul className="space-y-2 text-sm leading-6 text-slate-600">
+                  <li>• Painel de ponto com indicadores claros</li>
+                  <li>• Gestão de usuários, cursos, turmas e cargos</li>
+                  <li>• Faturamento e status de assinatura para administradores</li>
+                </ul>
+              </div>
             </div>
 
-            <div className="relative mt-6 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              <span>© BatePontos Padrão</span>
-              <button
-                onClick={() => navigate('/solicitar-assinatura')}
-                className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-primary"
-              >
-                Solicitar teste
-                <span aria-hidden>→</span>
-              </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+              <button onClick={() => navigate('/solicitar-assinatura')} className="transition-colors hover:text-slate-800">Termos de Uso</button>
+              <button onClick={() => navigate('/solicitar-assinatura')} className="transition-colors hover:text-slate-800">Privacidade</button>
+              <span>© 2024 BatePontos Brasil</span>
             </div>
           </div>
         </section>
