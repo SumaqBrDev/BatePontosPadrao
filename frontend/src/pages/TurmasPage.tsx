@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
-import { Plus, GraduationCap, Pencil, Save } from 'lucide-react';
+import { Plus, GraduationCap, Pencil, Save, LockKeyhole } from 'lucide-react';
 
 interface Turma {
   id: number;
@@ -12,6 +12,9 @@ interface Turma {
   horarioInicio: string;
   horarioFim: string | null;
   ativo: boolean;
+  status: 'aberta' | 'fechada';
+  justificativaFechamento: string | null;
+  fechadaEm: string | null;
   curso: { id: number; nome: string };
   professor: { id: string; nomeCompleto: string };
   _count: { aulas: number };
@@ -28,7 +31,7 @@ export default function TurmasPage() {
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
-  const [modal, setModal] = useState<{ tipo: 'criar' | 'editar'; turma?: Turma } | null>(null);
+  const [modal, setModal] = useState<{ tipo: 'criar' | 'editar' | 'fechar'; turma?: Turma } | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -85,6 +88,9 @@ export default function TurmasPage() {
                       >
                         {DIAS_SEMANA[turma.diaSemana]} {turma.horarioInicio}{turma.horarioFim ? `-${turma.horarioFim}` : ''}
                       </span>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${turma.status === 'fechada' ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                        {turma.status === 'fechada' ? 'Fechada' : 'Aberta'}
+                      </span>
                     </div>
                     <div className="flex gap-4 mt-2 text-xs font-medium text-slate-500">
                       <span>Curso: {turma.curso.nome}</span>
@@ -101,6 +107,16 @@ export default function TurmasPage() {
                   >
                     <Pencil size={14} />
                   </button>
+                  {turma.status !== 'fechada' && (
+                    <button
+                      onClick={() => setModal({ tipo: 'fechar', turma })}
+                      className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50 transition-colors"
+                      aria-label="Fechar turma"
+                      title="Fechar turma"
+                    >
+                      <LockKeyhole size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
             </Card>
@@ -114,7 +130,7 @@ export default function TurmasPage() {
 }
 
 function TurmaModal({ tipo, turma, onClose, onSaved }: {
-  tipo: 'criar' | 'editar'; turma?: Turma;
+  tipo: 'criar' | 'editar' | 'fechar'; turma?: Turma;
   onClose: () => void; onSaved: () => void;
 }) {
   const [cursos, setCursos] = useState<Curso[]>([]);
@@ -128,8 +144,13 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState('');
   const [loadingDeps, setLoadingDeps] = useState(true);
+  const [justificativa, setJustificativa] = useState('');
 
   useEffect(() => {
+    if (tipo === 'fechar') {
+      setLoadingDeps(false);
+      return;
+    }
     Promise.all([
       api.get('/admin/cursos'),
       api.get('/admin/professores'),
@@ -160,11 +181,39 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
     } finally { setSaving(false); }
   };
 
+  const fechar = async () => {
+    setErro('');
+    if (justificativa.trim().length < 5) {
+      setErro('A justificativa deve ter ao menos 5 caracteres.');
+      return;
+    }
+    try {
+      setSaving(true);
+      await api.patch(`/admin/turmas/${turma!.id}/fechar`, { justificativa: justificativa.trim() });
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      setErro(err?.response?.data?.mensagem || 'Erro ao fechar turma.');
+    } finally { setSaving(false); }
+  };
+
   return (
-    <Modal title={tipo === 'criar' ? 'Nova Turma' : 'Editar Turma'} onClose={onClose}>
+    <Modal title={tipo === 'criar' ? 'Nova Turma' : tipo === 'editar' ? 'Editar Turma' : 'Fechar Turma'} onClose={onClose}>
       <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
         {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
-        {loadingDeps ? (
+        {tipo === 'fechar' ? (
+          <>
+            <p className="text-sm text-slate-600">A turma <strong>{turma?.nome}</strong> não poderá ser reaberta depois do fechamento.</p>
+            <div>
+              <label className={labelCls}>Justificativa</label>
+              <textarea value={justificativa} onChange={e => setJustificativa(e.target.value)} className={`${inputCls} min-h-24 resize-y`} placeholder="Informe o motivo do fechamento" />
+            </div>
+            <button onClick={fechar} disabled={saving} className={`${btnPrimary} w-full`}>
+              {saving ? <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <LockKeyhole size={14} />}
+              Fechar Turma
+            </button>
+          </>
+        ) : loadingDeps ? (
           <div className="flex justify-center py-8"><Spinner className="size-6" /></div>
         ) : (
           <>
