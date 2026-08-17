@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, StatusPill } from '../components/ui';
+import { Card, StatusPill, MetricCard, SectionHeading, IconChip, quickActionCls, quickActionPrimaryCls, theadCls, thCls } from '../components/ui';
 
 interface ResumoItem {
   id: string;
@@ -146,30 +146,41 @@ export default function DashboardAdmin() {
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'Colaboradores',  value: totalColaboradores, icone: <Users size={18} />,         sub: 'ativos' },
-            { label: 'Dias Completos', value: totalCompletos,    icone: <TrendingUp size={18} />,    sub: 'este mês' },
-            { label: 'Irregulares',    value: totalProblemas,    icone: <AlertTriangle size={18} />, sub: 'este mês' },
-            { label: 'Período',        value: mesAtual,          icone: <Clock size={18} />,         sub: String(anoAtual) },
-          ].map(c => (
-            <Card key={c.label} className="p-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-medium text-slate-500">{c.label}</p>
-                <span className="size-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: primaria + '18', color: primaria }}>
-                  {c.icone}
-                </span>
-              </div>
-              <p className="text-2xl font-bold text-slate-900 capitalize truncate">{c.value}</p>
-              <p className="text-xs text-slate-400 mt-1">{c.sub}</p>
-            </Card>
-          ))}
+          <MetricCard
+            label="Colaboradores"
+            value={totalColaboradores}
+            sub="ativos"
+            icon={<Users size={18} />}
+            tone="blue"
+          />
+          <MetricCard
+            label="Dias Completos"
+            value={totalCompletos}
+            sub="este mês"
+            icon={<TrendingUp size={18} />}
+            tone="emerald"
+          />
+          <MetricCard
+            label="Irregulares"
+            value={totalProblemas}
+            sub="este mês"
+            icon={<AlertTriangle size={18} />}
+            tone="amber"
+          />
+          <MetricCard
+            label="Período"
+            value={mesAtual}
+            sub={String(anoAtual)}
+            icon={<Clock size={18} />}
+            tone="violet"
+          />
         </div>
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <button
             onClick={() => navigate('/admin/usuarios')}
-            className="p-5 rounded-xl flex items-center justify-between cursor-pointer bg-primary text-primary-text hover:bg-primary-hover transition-all active:scale-[0.99] text-left"
+            className={quickActionPrimaryCls}
           >
             <div className="flex items-center gap-4">
               <div className="bg-white/15 p-3 rounded-lg"><UserCog size={22} /></div>
@@ -182,77 +193,73 @@ export default function DashboardAdmin() {
           </button>
           <button
             onClick={() => navigate('/admin/empresa/config')}
-            className="p-5 bg-white border border-slate-200 rounded-xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.99] text-left"
+            className={quickActionCls}
           >
             <div className="flex items-center gap-4">
-              <div className="p-3 rounded-lg" style={{ backgroundColor: primaria + '18' }}>
-                <Palette size={22} style={{ color: primaria }} />
-              </div>
+              <IconChip tone="blue" className="size-11 rounded-xl"><Palette size={22} /></IconChip>
               <div>
                 <p className="font-semibold text-sm text-slate-900">Config. Empresa</p>
                 <p className="text-xs text-slate-500">Logo, cores e horários</p>
               </div>
             </div>
-            <ChevronRight size={20} className="text-slate-400" />
+            <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
           </button>
         </div>
 
         {/* Gestão Pedagógica */}
         <div>
-          <h3 className="text-sm font-semibold text-slate-700 mb-3">Gestão Pedagógica</h3>
+          <SectionHeading
+            title="Gestão Pedagógica"
+            description="Cursos, turmas e cargos"
+            className="mb-3"
+          />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <button
               onClick={() => navigate('/admin/cursos')}
-              className="p-5 bg-white border border-slate-200 rounded-xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.99] text-left"
+              className={quickActionCls}
             >
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg" style={{ backgroundColor: primaria + '18' }}>
-                  <BookOpen size={22} style={{ color: primaria }} />
-                </div>
+                <IconChip tone="blue" className="size-11 rounded-xl"><BookOpen size={22} /></IconChip>
                 <div>
                   <p className="font-semibold text-sm text-slate-900">Cursos</p>
                   <p className="text-xs text-slate-500">Cadastro e aulas</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400" />
+              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
             </button>
             <button
               onClick={() => navigate('/admin/turmas')}
-              className="p-5 bg-white border border-slate-200 rounded-xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.99] text-left"
+              className={quickActionCls}
             >
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg" style={{ backgroundColor: primaria + '18' }}>
-                  <GraduationCap size={22} style={{ color: primaria }} />
-                </div>
+                <IconChip tone="violet" className="size-11 rounded-xl"><GraduationCap size={22} /></IconChip>
                 <div>
                   <p className="font-semibold text-sm text-slate-900">Turmas</p>
                   <p className="text-xs text-slate-500">Agrupamento de alunos</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400" />
+              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
             </button>
             <button
               onClick={() => navigate('/admin/cargos')}
-              className="p-5 bg-white border border-slate-200 rounded-xl flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.99] text-left"
+              className={quickActionCls}
             >
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg" style={{ backgroundColor: primaria + '18' }}>
-                  <Briefcase size={22} style={{ color: primaria }} />
-                </div>
+                <IconChip tone="emerald" className="size-11 rounded-xl"><Briefcase size={22} /></IconChip>
                 <div>
                   <p className="font-semibold text-sm text-slate-900">Cargos</p>
                   <p className="text-xs text-slate-500">Funções da equipe</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400" />
+              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
             </button>
           </div>
         </div>
 
         {/* Team Table */}
         <Card className="overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
-            <h2 className="text-sm font-semibold text-slate-900">Equipe — {mesAtual} {anoAtual}</h2>
+          <div className="px-6 py-4 border-b border-slate-200">
+            <SectionHeading title={`Equipe — ${mesAtual} ${anoAtual}`} />
           </div>
 
           {loading ? (
@@ -263,16 +270,16 @@ export default function DashboardAdmin() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <th className="text-left p-4 pl-6">Colaborador</th>
-                    <th className="text-center p-4">Dias Reg.</th>
-                    <th className="text-center p-4">Completos</th>
-                    <th className="text-center p-4">Parciais</th>
-                    <th className="text-center p-4">Irregular</th>
-                    <th className="p-4 pr-6" />
+                  <tr className={theadCls}>
+                    <th className={`${thCls} text-left pl-6`}>Colaborador</th>
+                    <th className={`${thCls} text-center`}>Dias Reg.</th>
+                    <th className={`${thCls} text-center`}>Completos</th>
+                    <th className={`${thCls} text-center`}>Parciais</th>
+                    <th className={`${thCls} text-center`}>Irregular</th>
+                    <th className={`${thCls} pr-6`} />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/60">
                   {relatorio.map(r => (
                     <tr
                       key={r.id}

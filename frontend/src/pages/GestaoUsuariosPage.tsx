@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
+import { Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
 import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight } from 'lucide-react';
 
 interface Usuario {
@@ -309,7 +309,7 @@ export default function GestaoUsuariosPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtrados.map(u => (
-              <Card key={u.id} className={`p-5 ${u.ativo ? '' : 'opacity-60'}`}>
+              <Card key={u.id} className={`p-5 border-l-4 ${u.tipo === 'administrador' ? 'border-l-violet-500' : 'border-l-primary'} hover:-translate-y-0.5 hover:shadow-md transition-all ${u.ativo ? '' : 'opacity-60'}`}>
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar name={u.nomeCompleto} />
@@ -336,22 +336,22 @@ export default function GestaoUsuariosPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-4 border-t border-slate-100">
+                <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-slate-100">
                   <button
                     onClick={() => setResetTarget(u)}
-                    className={btnOutline}
+                    className={btnOutlineSm}
                   >
                     <KeyRound size={14} /> Senha
                   </button>
                   <button
                     onClick={() => setEditTarget(u)}
-                    className={btnOutline}
+                    className={btnOutlineSm}
                   >
                     <UserPlus size={14} /> Editar
                   </button>
                   <button
                     onClick={() => toggleAtivo(u)}
-                    className={`${btnOutline} ${u.ativo ? 'text-red-600 border-red-200 hover:bg-red-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
+                    className={`${btnOutlineSm} ${u.ativo ? 'text-red-600 border-red-200 hover:bg-red-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
                   >
                     {u.ativo ? <><ToggleLeft size={14} /> Desativar</> : <><ToggleRight size={14} /> Ativar</>}
                   </button>
@@ -359,7 +359,7 @@ export default function GestaoUsuariosPage() {
                   {u.tipo === 'colaborador' && logado?.id !== u.id && (
                     <button
                       onClick={() => toggleInhabilitado(u)}
-                      className={`${btnOutline} ${u.inhabilitado === true ? 'text-emerald-700 border-emerald-200 hover:bg-emerald-50' : 'text-red-600 border-red-200 hover:bg-red-50'}`}
+                      className={`${btnOutlineSm} ${u.inhabilitado === true ? 'text-emerald-700 border-emerald-200 hover:bg-emerald-50' : 'text-red-600 border-red-200 hover:bg-red-50'}`}
                       title={u.inhabilitado === true ? 'Reabilitar acesso de leitura/escrita' : 'Restringir a somente leitura/exportação'}
                     >
                       {u.inhabilitado === true ? <><ToggleRight size={14} /> Reabilitar</> : <><ToggleLeft size={14} /> Inabilitar</>}

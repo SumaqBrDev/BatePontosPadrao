@@ -6,25 +6,33 @@ import { X } from 'lucide-react';
 /* ------------------------------------------------------------------ */
 
 export const cardCls =
-  'bg-white border border-slate-200 rounded-xl';
+  'bg-white border border-slate-200/80 rounded-xl shadow-sm';
 
 export const inputCls =
   'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15';
+
+/** Compact variant of inputCls without `w-full` — for inline filters and toolbar controls. */
+export const inputCompactCls =
+  'px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15';
 
 export const labelCls =
   'block text-xs font-semibold text-slate-600 mb-1.5';
 
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-text text-sm font-semibold hover:bg-primary-hover active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-text text-sm font-semibold hover:bg-primary-hover active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2';
 
 export const btnOutline =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 
 export const btnGhost =
-  'inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 
 export const btnDanger =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 active:scale-[0.99] transition-all disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 active:scale-[0.99] transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/70 focus-visible:ring-offset-2';
+
+/** Compact outline button for dense card actions (same vocabulary as btnOutline). */
+export const btnOutlineSm =
+  'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 
 /* ------------------------------------------------------------------ */
 /* Card                                                                */
@@ -40,6 +48,111 @@ export function Card({
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Semantic accent tones (brand blue + status hues)                    */
+/* ------------------------------------------------------------------ */
+export type AccentTone = 'blue' | 'emerald' | 'amber' | 'violet' | 'red' | 'slate';
+
+/** Icon-chip / tint surface per tone. Blue uses the brand primary so it adapts to each empresa's palette. */
+export const ACCENT_CHIP: Record<AccentTone, string> = {
+  blue: 'bg-primary/10 text-primary',
+  emerald: 'bg-emerald-50 text-emerald-600',
+  amber: 'bg-amber-50 text-amber-600',
+  violet: 'bg-violet-50 text-violet-600',
+  red: 'bg-red-50 text-red-600',
+  slate: 'bg-slate-100 text-slate-500',
+};
+
+/** Colored icon chip used inside metric cards and quick actions. */
+export function IconChip({
+  tone = 'blue',
+  className = '',
+  children,
+}: {
+  tone?: AccentTone;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center justify-center size-8 rounded-lg flex-shrink-0 ${ACCENT_CHIP[tone]} ${className}`}
+      aria-hidden="true"
+    >
+      {children}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* MetricCard — semantic-tone KPI card                                 */
+/* ------------------------------------------------------------------ */
+export function MetricCard({
+  label,
+  value,
+  sub,
+  icon,
+  tone = 'blue',
+  className = '',
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  icon: React.ReactNode;
+  tone?: AccentTone;
+  className?: string;
+}) {
+  return (
+    <Card className={`p-5 ${className}`}>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <IconChip tone={tone}>{icon}</IconChip>
+      </div>
+      <p className="text-2xl font-bold text-slate-900 capitalize truncate">{value}</p>
+      {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* SectionHeading — scannable corporate section title + optional action */
+/* ------------------------------------------------------------------ */
+export function SectionHeading({
+  title,
+  description,
+  action,
+  className = '',
+}: {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 ${className}`}>
+      <div>
+        <h2 className="text-sm font-bold tracking-tight text-slate-900">{title}</h2>
+        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Table primitives — consistent corporate header styling              */
+/* ------------------------------------------------------------------ */
+export const theadCls = 'bg-slate-50/70 border-b border-slate-200';
+export const thCls = 'px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap';
+
+/* ------------------------------------------------------------------ */
+/* Quick action tiles                                                  */
+/* ------------------------------------------------------------------ */
+export const quickActionCls =
+  'group p-5 bg-white border border-slate-200/80 rounded-xl flex items-center justify-between cursor-pointer text-left hover:border-slate-300 hover:shadow-sm active:scale-[0.99] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+
+export const quickActionPrimaryCls =
+  'group p-5 bg-primary text-primary-text rounded-xl flex items-center justify-between cursor-pointer text-left shadow-sm hover:bg-primary-hover active:scale-[0.99] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2';
 
 /* ------------------------------------------------------------------ */
 /* StatusPill — clean enterprise status markers                        */

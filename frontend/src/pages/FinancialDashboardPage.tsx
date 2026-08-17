@@ -14,7 +14,7 @@ import {
   Eye,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, Modal, StatusPill, Spinner, inputCls, btnOutline } from '../components/ui';
+import { Card, Modal, StatusPill, Spinner, MetricCard, inputCls, inputCompactCls, btnOutline, theadCls, thCls } from '../components/ui';
 import api from '../services/api';
 
 interface EmpresaFinanceira {
@@ -231,9 +231,6 @@ export default function FinancialDashboardPage() {
 
   const activeFilters = Object.values(filters).filter(v => v).length;
 
-  const compactInputCls =
-    'px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15';
-
   return (
     <AppShell title="Painel Financeiro" subtitle="Super Admin · Controle de assinaturas">
       <div className="space-y-6">
@@ -245,42 +242,42 @@ export default function FinancialDashboardPage() {
 
         {/* Metrics Cards */}
         {metrics && (
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
             <MetricCard
               label="MRR Mensal"
               value={formatCurrency(metrics.mrr)}
               icon={<DollarSign size={18} />}
-              iconClass="bg-emerald-50 text-emerald-600"
+              tone="emerald"
             />
             <MetricCard
               label="Churn Rate"
               value={`${metrics.churnRate.toFixed(1)}%`}
               icon={<TrendingDown size={18} />}
-              iconClass="bg-red-50 text-red-600"
+              tone="red"
             />
             <MetricCard
               label="Trials Ativos"
               value={metrics.activeTrials.toString()}
               icon={<Clock size={18} />}
-              iconClass="bg-amber-50 text-amber-600"
+              tone="amber"
             />
             <MetricCard
               label="Trials Expirados"
               value={(metrics.expiredTrials ?? metrics.expiredTrialsNoPayment ?? 0).toString()}
               icon={<Clock size={18} />}
-              iconClass="bg-red-50 text-red-600"
+              tone="red"
             />
             <MetricCard
               label="Total Empresas"
               value={metrics.totalEmpresas.toString()}
               icon={<Building2 size={18} />}
-              iconClass="bg-primary/10 text-primary"
+              tone="blue"
             />
             <MetricCard
               label="Assinaturas Ativas"
               value={metrics.activeSubscriptions.toString()}
               icon={<CreditCard size={18} />}
-              iconClass="bg-blue-50 text-blue-600"
+              tone="violet"
             />
           </div>
         )}
@@ -303,7 +300,7 @@ export default function FinancialDashboardPage() {
               <select
                 value={filters.status}
                 onChange={e => handleFilterChange('status', e.target.value)}
-                className={compactInputCls}
+                className={inputCompactCls}
               >
                 <option value="">Todos os status</option>
                 <option value="trialing">Trial</option>
@@ -320,14 +317,14 @@ export default function FinancialDashboardPage() {
                   type="date"
                   value={filters.dateFrom}
                   onChange={e => handleFilterChange('dateFrom', e.target.value)}
-                  className={compactInputCls}
+                  className={inputCompactCls}
                 />
                 <span className="text-xs font-semibold text-slate-500">Até:</span>
                 <input
                   type="date"
                   value={filters.dateTo}
                   onChange={e => handleFilterChange('dateTo', e.target.value)}
-                  className={compactInputCls}
+                  className={inputCompactCls}
                 />
               </div>
               {activeFilters > 0 && (
@@ -343,7 +340,7 @@ export default function FinancialDashboardPage() {
               <select
                 value={pageSize}
                 onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
-                className={compactInputCls}
+                className={inputCompactCls}
               >
                 <option value={10}>10 por página</option>
                 <option value={20}>20 por página</option>
@@ -375,29 +372,29 @@ export default function FinancialDashboardPage() {
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                      <th className="text-left p-4 pl-6 cursor-pointer hover:text-primary" onClick={() => handleSort('nome')}>
+                    <tr className={theadCls}>
+                      <th className={`${thCls} text-left pl-6 cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('nome')}>
                         Empresa {sortConfig?.key === 'nome' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="text-left p-4 cursor-pointer hover:text-primary" onClick={() => handleSort('adminEmail')}>
+                      <th className={`${thCls} text-left cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('adminEmail')}>
                         Admin {sortConfig?.key === 'adminEmail' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="text-center p-4 cursor-pointer hover:text-primary" onClick={() => handleSort('status')}>
+                      <th className={`${thCls} text-center cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('status')}>
                         Status {sortConfig?.key === 'status' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="text-center p-4 cursor-pointer hover:text-primary" onClick={() => handleSort('trialEndsAt')}>
+                      <th className={`${thCls} text-center cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('trialEndsAt')}>
                         Trial / Período {sortConfig?.key === 'trialEndsAt' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="text-center p-4 cursor-pointer hover:text-primary" onClick={() => handleSort('nextBillingDate')}>
+                      <th className={`${thCls} text-center cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('nextBillingDate')}>
                         Próximo / Último {sortConfig?.key === 'nextBillingDate' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="text-right p-4 pr-6 cursor-pointer hover:text-primary" onClick={() => handleSort('amountPaid')}>
+                      <th className={`${thCls} text-right pr-6 cursor-pointer select-none hover:text-primary`} onClick={() => handleSort('amountPaid')}>
                         Total Pago {sortConfig?.key === 'amountPaid' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                       </th>
-                      <th className="p-4 pr-6" />
+                      <th className={`${thCls} pr-6`} />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200/60">
                     {sortedEmpresas.map(emp => {
                       const statusInfo = STATUS_INFO[emp.status] || { label: emp.status, tone: 'neutral' as const };
                       const isTrialExpired = emp.status === 'trialing' && emp.trialEndsAt && new Date(emp.trialEndsAt) <= new Date();
@@ -537,17 +534,5 @@ export default function FinancialDashboardPage() {
         </Card>
       </div>
     </AppShell>
-  );
-}
-
-function MetricCard({ label, value, icon, iconClass }: { label: string; value: string; icon: React.ReactNode; iconClass: string }) {
-  return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-medium text-slate-500">{label}</p>
-        <span className={`size-8 rounded-lg flex items-center justify-center ${iconClass}`}>{icon}</span>
-      </div>
-      <p className="text-2xl font-bold text-slate-900">{value}</p>
-    </Card>
   );
 }

@@ -10,7 +10,7 @@
   --color-primary-border: var(--color-primary-border, rgba(30, 79, 214, 0.28));
 
   /* Light Stitch-aligned system tokens */
-  --color-canvas: #f3f4f6;        /* light gray application canvas */
+  --color-canvas: #f4f6f9;        /* cool light-gray application canvas */
   --color-surface: #ffffff;       /* white content surfaces / cards */
   --color-ink: #111827;           /* primary text */
   --color-ink-muted: #6b7280;     /* secondary text */
@@ -41,7 +41,7 @@ body,
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   background-color: var(--color-canvas);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
