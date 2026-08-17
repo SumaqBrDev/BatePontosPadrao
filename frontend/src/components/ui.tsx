@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 /* ------------------------------------------------------------------ */
 
 export const cardCls =
-  'bg-white border border-slate-200/80 rounded-xl shadow-sm';
+  'card-surface rounded-2xl';
 
 export const inputCls =
   'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15';
@@ -64,6 +64,15 @@ export const ACCENT_CHIP: Record<AccentTone, string> = {
   slate: 'bg-slate-100 text-slate-500',
 };
 
+const ACCENT_BORDER: Record<AccentTone, string> = {
+  blue: 'border-t-primary',
+  emerald: 'border-t-emerald-500',
+  amber: 'border-t-amber-500',
+  violet: 'border-t-violet-500',
+  red: 'border-t-red-500',
+  slate: 'border-t-slate-400',
+};
+
 /** Colored icon chip used inside metric cards and quick actions. */
 export function IconChip({
   tone = 'blue',
@@ -103,7 +112,7 @@ export function MetricCard({
   className?: string;
 }) {
   return (
-    <Card className={`p-5 ${className}`}>
+    <Card className={`p-5 border-t-4 ${ACCENT_BORDER[tone]} ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
         <IconChip tone={tone}>{icon}</IconChip>
@@ -149,7 +158,7 @@ export const thCls = 'px-4 py-3 text-[11px] font-semibold uppercase tracking-wid
 /* Quick action tiles                                                  */
 /* ------------------------------------------------------------------ */
 export const quickActionCls =
-  'group p-5 bg-white border border-slate-200/80 rounded-xl flex items-center justify-between cursor-pointer text-left hover:border-slate-300 hover:shadow-sm active:scale-[0.99] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+  'group p-5 card-surface border-primary/15 flex items-center justify-between cursor-pointer text-left hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md active:scale-[0.99] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 
 export const quickActionPrimaryCls =
   'group p-5 bg-primary text-primary-text rounded-xl flex items-center justify-between cursor-pointer text-left shadow-sm hover:bg-primary-hover active:scale-[0.99] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2';

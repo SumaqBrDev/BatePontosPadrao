@@ -48,6 +48,12 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+.card-surface {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 5%, #ffffff), #ffffff 72%);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 15%, #dbe3f0);
+  box-shadow: 0 12px 30px rgba(30, 79, 214, 0.08);
+}
+
 ::selection {
   background: rgba(30, 79, 214, 0.18);
   color: #0b1b4d;
