@@ -110,11 +110,12 @@ export default function TurmasPage() {
                   {turma.status !== 'fechada' && (
                     <button
                       onClick={() => setModal({ tipo: 'fechar', turma })}
-                      className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50 transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 hover:border-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 transition-all"
                       aria-label="Fechar turma"
                       title="Fechar turma"
                     >
-                      <LockKeyhole size={14} />
+                      <LockKeyhole size={15} strokeWidth={2} />
+                      <span>Fechar</span>
                     </button>
                   )}
                 </div>
