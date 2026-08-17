@@ -294,7 +294,7 @@ export default function FinancialDashboardPage() {
                   placeholder="Buscar empresa, slug, admin..."
                   value={filters.search}
                   onChange={e => handleFilterChange('search', e.target.value)}
-                  className={`${inputCls} pl-8 !w-64`}
+                  className={`${inputCls} pl-8 w-64!`}
                 />
               </div>
               <select
