@@ -20,7 +20,7 @@ CREATE TABLE "tb_consentimentos" (
     "usuario_id" UUID NOT NULL,
     "documento_id" UUID NOT NULL,
     "finalidade" TEXT NOT NULL,
-    "base_legal" TEXT NOT NULL,
+    "baseLegal" TEXT NOT NULL,
     "concedido" BOOLEAN NOT NULL,
     "concedido_em" TIMESTAMPTZ(6),
     "revogado_em" TIMESTAMPTZ(6),
