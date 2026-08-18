@@ -4,7 +4,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
-  ExternalLink,
+
   History,
   Loader2,
   RefreshCw,
@@ -345,11 +345,9 @@ export default function ConsentimentosPage() {
             Preferências de cookies e scripts opcionais
             <a
               href="/cookies"
-              target="_blank"
-              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline decoration-primary/40 underline-offset-2"
             >
-              Política de Cookies <ExternalLink size={12} />
+              Política de Cookies
             </a>
           </h2>
           <div className="mt-4">

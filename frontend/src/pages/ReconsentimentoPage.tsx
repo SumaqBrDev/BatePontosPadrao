@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Loader2, LogOut, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import { btnOutline, btnPrimary } from '../components/ui';
 import api from '../services/api';
@@ -184,8 +184,8 @@ export default function ReconsentimentoPage() {
               </h1>
               <p className="mt-2 text-sm leading-6 text-slate-600">
                 Novas versões dos documentos legais entraram em vigor. Para continuar usando o
-                BatePontos, leia e aceite os documentos abaixo. Você pode abri-los em outra aba
-                sem perder esta página.
+                BatePontos, leia e aceite os documentos abaixo. Os documentos abrem na mesma página
+                do site.
               </p>
 
               <ul className="mt-6 space-y-3">
@@ -202,11 +202,9 @@ export default function ReconsentimentoPage() {
                       </div>
                       <a
                         href={rota}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className={`${btnOutline} px-3 py-2 text-xs`}
                       >
-                        Ler documento <ExternalLink size={13} />
+                        Ler documento
                       </a>
                     </li>
                   );
@@ -264,8 +262,6 @@ export default function ReconsentimentoPage() {
                 informações ficam guardadas. Dúvidas? Consulte a{' '}
                 <a
                   href="/privacidade"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="font-semibold text-primary underline decoration-primary/40 underline-offset-2"
                 >
                   Política de Privacidade

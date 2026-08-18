@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, Loader2, AlertTriangle } from 'lucide-react';
+import { Home, FileText, Loader2, AlertTriangle } from 'lucide-react';
 import api from '../services/api';
 import { btnOutline } from './ui';
 import BrandMark from './BrandMark';
@@ -106,7 +105,6 @@ interface Props {
 }
 
 export default function LegalDocViewer({ tipo, tituloPagina }: Props) {
-  const navigate = useNavigate();
   const [doc, setDoc] = useState<DocumentoLegalPublico | null>(null);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -151,12 +149,12 @@ export default function LegalDocViewer({ tipo, tituloPagina }: Props) {
               <a href="/privacidade" className={`rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100 hover:text-slate-900${tipo === 'privacy' ? ' bg-slate-100 text-slate-900' : ''}`}>Privacidade</a>
               <a href="/cookies" className={`rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100 hover:text-slate-900${tipo === 'cookies' ? ' bg-slate-100 text-slate-900' : ''}`}>Cookies</a>
             </nav>
-            <button
-              onClick={() => navigate(-1)}
+            <a
+              href="/"
               className={`${btnOutline} px-3 py-2 text-xs`}
             >
-              <ArrowLeft size={14} /> Voltar
-            </button>
+              <Home size={14} /> Início
+            </a>
           </div>
         </div>
       </header>

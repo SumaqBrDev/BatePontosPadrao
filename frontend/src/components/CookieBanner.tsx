@@ -147,8 +147,6 @@ export default function CookieBanner() {
                   opcional (analytics, marketing, anúncios) está ativa hoje.{' '}
                   <a
                     href="/cookies"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="font-semibold text-primary underline decoration-primary/40 underline-offset-2"
                   >
                     Política de Cookies

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, ExternalLink } from 'lucide-react';
+import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck } from 'lucide-react';
 import { btnPrimary, inputCls, labelCls, btnOutline } from '../components/ui';
 import api from '../services/api';
 import type { DocumentoLegalPublico } from '../components/LegalDocViewer';
@@ -360,22 +360,16 @@ export default function SolicitarAssinaturaPage() {
                   Li e aceito os{' '}
                   <a
                     href="/termos"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
                   >
                     Termos de Serviço
-                    <ExternalLink size={12} className="ml-1 inline" aria-hidden="true" />
                   </a>{' '}
                   e a{' '}
                   <a
                     href="/privacidade"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
                   >
                     Política de Privacidade
-                    <ExternalLink size={12} className="ml-1 inline" aria-hidden="true" />
                   </a>
                   . <strong>Obrigatório</strong> para criar a conta.
                 </span>
@@ -415,7 +409,7 @@ export default function SolicitarAssinaturaPage() {
                 Você pode revogar esses consentimentos a qualquer momento em{' '}
                 <span className="font-medium text-slate-500">Privacidade → Consentimentos</span>{' '}
                 após entrar no sistema. Consulte a{' '}
-                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+                <a href="/cookies" className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
                   Política de Cookies
                 </a>{' '}
                 para detalhes.
