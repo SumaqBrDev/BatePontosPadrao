@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
@@ -97,7 +97,7 @@ export default function DashboardAdmin() {
                   onClick={() => navigate('/admin/assinatura')}
                   className="px-4 py-2 rounded-lg bg-primary text-primary-text text-xs font-semibold hover:bg-primary-hover transition-colors shrink-0"
                 >
-                  Assinar R$ 60/mês
+                  Assinar R$ 450/mês
                 </button>
               </div>
             )}
@@ -107,14 +107,14 @@ export default function DashboardAdmin() {
                   <AlertCircle size={22} className="text-red-600" />
                   <div>
                     <p className="text-sm font-semibold text-red-700">Trial expirado</p>
-                    <p className="text-xs text-slate-500">Seus 15 dias grátis acabaram. Assine para continuar.</p>
+                    <p className="text-xs text-slate-500">Seu 1º mês grátis acabou. Assine para continuar.</p>
                   </div>
                 </div>
                 <button
                   onClick={() => navigate('/admin/assinatura')}
                   className="px-4 py-2 rounded-lg bg-primary text-primary-text text-xs font-semibold hover:bg-primary-hover transition-colors shrink-0"
                 >
-                  Assinar R$ 60/mês
+                  Assinar R$ 450/mês
                 </button>
               </div>
             )}

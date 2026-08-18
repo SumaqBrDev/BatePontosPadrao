@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { Card, StatusPill, btnPrimary, btnOutline, btnDanger } from '../components/ui';
@@ -19,8 +19,15 @@ interface SubscriptionStatus {
   stripeSubscriptionId: string | null;
 }
 
+type PlanId = 'monthly' | 'annual';
+
+const PLANS: { id: PlanId; name: string; price: string; per: string; note: string }[] = [
+  { id: 'monthly', name: 'Mensal', price: 'R$ 450', per: '/mês', note: 'Cobrança mensal automática' },
+  { id: 'annual', name: 'Anual', price: 'R$ 5.100', per: '/ano', note: 'Equivale a R$ 425/mês' },
+];
+
 const STATUS_META: Record<string, { label: string; tone: 'amber' | 'green' | 'red' | 'neutral'; icon: React.ReactNode }> = {
-  trialing: { label: 'Trial (15 dias grátis)', tone: 'amber', icon: <Calendar size={13} /> },
+  trialing: { label: 'Trial (1º mês grátis)', tone: 'amber', icon: <Calendar size={13} /> },
   active: { label: 'Ativa', tone: 'green', icon: <CheckCircle size={13} /> },
   past_due: { label: 'Pagamento pendente', tone: 'red', icon: <AlertCircle size={13} /> },
   canceled: { label: 'Cancelada', tone: 'neutral', icon: <AlertCircle size={13} /> },
@@ -47,6 +54,7 @@ export default function SubscriptionPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [plan, setPlan] = useState<PlanId>('monthly');
 
   const loadStatus = useCallback(async () => {
     try {
@@ -87,7 +95,7 @@ export default function SubscriptionPage() {
     setActionLoading('checkout');
     setError('');
     try {
-      const { data } = await api.post('/stripe/checkout');
+      const { data } = await api.post('/stripe/checkout', { plan });
       if (data.sucesso && data.dados?.url) {
         window.location.href = data.dados.url;
       }
@@ -103,7 +111,7 @@ export default function SubscriptionPage() {
     setActionLoading('portal');
     setError('');
     try {
-      const { data } = await api.post('/stripe/portal');
+      const { data } = await api.get('/stripe/portal');
       if (data.sucesso && data.dados?.url) {
         window.location.href = data.dados.url;
       }
@@ -163,8 +171,10 @@ export default function SubscriptionPage() {
   const isCanceled = status?.status === 'canceled';
   const isPaymentIssue = ['past_due', 'incomplete', 'incomplete_expired', 'unpaid'].includes(status?.status || '');
 
+  const planLabel = plan === 'annual' ? 'Assinar R$ 5.100/ano' : 'Assinar R$ 450/mês';
+
   const primaryAction = isTrialExpired || isPaymentIssue || !isActive
-    ? { label: 'Assinar R$ 60/mês', onClick: handleCheckout, variant: 'primary' as const }
+    ? { label: planLabel, onClick: handleCheckout, variant: 'primary' as const }
     : isCanceled
       ? { label: 'Reativar', onClick: handleReactivate, variant: 'primary' as const }
       : { label: 'Gerenciar no Portal', onClick: handlePortal, variant: 'outline' as const };
@@ -210,7 +220,7 @@ export default function SubscriptionPage() {
                 </p>
                 <p className="text-xs text-slate-500">
                   {isTrialExpired
-                    ? 'Seus 15 dias grátis acabaram. Assine para continuar.'
+                    ? 'Seu 1º mês grátis acabou. Assine para continuar.'
                     : 'Pagamento falhou. Regularize para manter acesso.'}
                 </p>
               </div>
@@ -267,6 +277,37 @@ export default function SubscriptionPage() {
               </div>
             )}
           </div>
+
+          {/* Plan Selector (only when subscription is needed) */}
+          {(isTrialExpired || isPaymentIssue || !isActive) && (
+            <div className="mb-4">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Escolha seu plano</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {PLANS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPlan(p.id)}
+                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+                      plan === p.id
+                        ? 'border-primary bg-primary/5 ring-2 ring-primary/25'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                    <p className="text-lg font-bold text-primary">
+                      {p.price}
+                      <span className="text-sm font-semibold text-slate-500">{p.per}</span>
+                    </p>
+                    <p className="text-xs text-slate-500">{p.note}</p>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500 mt-2">
+                ✓ Primeiro mês grátis em qualquer plano — sem cobrança durante o trial.
+              </p>
+            </div>
+          )}
 
           {/* Actions */}
           <div className="space-y-3">
@@ -325,8 +366,8 @@ export default function SubscriptionPage() {
         <Card className="p-5">
           <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Informações</h3>
           <ul className="text-sm text-slate-600 space-y-2">
-            <li className="flex items-start gap-2">✓ <strong>R$ 60/mês</strong> — cobrança mensal automática no cartão</li>
-            <li className="flex items-start gap-2">✓ <strong>15 dias grátis</strong> — trial começa na criação da empresa</li>
+            <li className="flex items-start gap-2">✓ <strong>R$ 450/mês</strong> ou <strong>R$ 5.100/ano</strong> — cobrança automática no cartão</li>
+            <li className="flex items-start gap-2">✓ <strong>1º mês grátis</strong> — trial de 30 dias, sem cobrança</li>
             <li className="flex items-start gap-2">✓ <strong>Cancelamento flexível</strong> — acesso mantido até fim do período pago</li>
             <li className="flex items-start gap-2">✓ <strong>Portal do Cliente</strong> — gerencie cartão, faturas e dados</li>
             <li className="flex items-start gap-2">✓ <strong>Sem multa</strong> — cancele quando quiser</li>

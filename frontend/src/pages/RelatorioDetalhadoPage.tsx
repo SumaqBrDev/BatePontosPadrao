@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import AppShell from '../components/AppShell';
 import { Card, Spinner, StatusPill, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Download, ChevronLeft, ChevronRight, CalendarPlus, Sun, CalendarOff, Check } from 'lucide-react';

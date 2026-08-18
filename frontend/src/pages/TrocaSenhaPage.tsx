@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, updateLocalUsuario } from '../contexts/AuthContext';
+import { useAuth, updateLocalUsuario } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';

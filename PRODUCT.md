@@ -4,7 +4,7 @@
 > **Propósito:** Documento oficial com TODAS as funcionalidades planejadas e implementadas do sistema **Bate Pontos Padrão**.
 > Versão consolidada a partir de: código-fonte (backend/src, frontend/src), schema Prisma, docs/ e testes de regressão.
 >
-> **Versão:** 2.1.0 | **Última atualização:** 2026-08-15
+> **Versão:** 2.2.0 | **Última atualização:** 2026-08-17
 > **Origem:** Nasceu do projeto **BatePontos** (Jumper Escola) e evoluiu para SaaS multi-empresa com Stripe.
 
 ### Legenda de Status
@@ -52,7 +52,7 @@
 - Multi-tenancy nativo (dados 100% isolados por empresa)
 - Branding dinâmico por empresa (logo, cor primária)
 - Super Admin para gestão centralizada de múltiplas empresas
-- Stripe integrado (trial 15 dias + assinatura mensal de R$ 60,00)
+- Stripe integrado (1º mês grátis via trial de 30 dias + planos mensal R$ 450,00 ou anual R$ 5.100,00)
 - Self-service de criação de empresa (`/solicitar-assinatura`) — cria empresa + admin + trial automaticamente
 - Dashboard financeiro para Super Admin (MRR, churn, trials, timeline de eventos Stripe)
 - Tema neutro na página de login (BatePontosApp) + tema da empresa pós-autenticação
@@ -65,9 +65,9 @@
 | **Frontend** | React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + React Hook Form 7 + Zod 4 + React Router 7 + Lucide + xlsx | ✅ |
 | **Backend** | Node.js 20 + Express 4 + TypeScript + Prisma ORM 5 + Zod 3 + ExcelJS + Stripe SDK | ✅ |
 | **Banco de dados** | PostgreSQL (Neon) + RLS policies (safety net) | ✅ |
-| **Auth** | JWT — Access 15 min + Refresh 7 dias (sessão persistida em `tb_sessoes`; **sem rotação** — ver RN-07) | ⚠️ |
+| **Auth** | JWT — sessão absoluta de 10 min, refresh persistido em `tb_sessoes`; **sem rotação** — ver RN-07 | ⚠️ |
 | **Deploy** | Netlify (Frontend) + Render/Ubuntu+Nginx+PM2 (Backend) | ✅ |
-| **Pagamentos** | Stripe (Checkout subscription, trial de 15 dias, R$ 60,00/mês) | ✅ |
+| **Pagamentos** | Stripe (Checkout subscription, 1º mês grátis via trial de 30 dias, R$ 450,00/mês ou R$ 5.100,00/ano) | ✅ |
 | **CI** | GitHub Actions | ⏳ — `.github/workflows/` não existe |
 
 ---
@@ -121,6 +121,7 @@ O sistema possui **3 camadas de variáveis CSS** para garantir isolamento visual
 | **Super Admin** | `super_admin` | `null` | Global — todas as empresas |
 | **Administrador** | `administrador` | UUID da empresa | Restrito à própria empresa |
 | **Colaborador** | `colaborador` | UUID da empresa | Apenas próprio usuário |
+| **Professor** | derivado no JWT | UUID da empresa | Diário das próprias turmas; leitura/exportação quando inabilitado |
 
 ### 3.2 Matriz de Permissões
 
@@ -145,6 +146,7 @@ O sistema possui **3 camadas de variáveis CSS** para garantir isolamento visual
 | `GET /api/ponto/hoje` | ✅ (próprio) | ✅ (próprio) | ✅ (próprio) |
 | `GET /api/ponto/espelho` | ✅ (próprio) | ✅ (próprio) | ✅ (próprio) |
 | `GET /api/ponto/exportar` | ✅ (JSON) | ✅ | ✅ |
+| `PATCH /api/ponto/faltou/:id` | ❌ | ✅ | ✅ |
 | `GET /api/ponto/exportar-excel` | ✅ (próprio) | ✅ (próprio) | ✅ |
 | `PATCH /api/ponto/editar/:id` | ✅ (próprio) | ✅ (da empresa) | ✅ (qualquer) |
 
@@ -160,6 +162,7 @@ O sistema possui **3 camadas de variáveis CSS** para garantir isolamento visual
 | `POST /api/admin/usuarios` | ❌ | ✅ (da empresa) | ⚠️ (cria sem `empresaId` — BUG-010) |
 | `PATCH /api/admin/usuarios/:id` | ❌ | ✅ (da empresa) | ✅ (qualquer) |
 | `DELETE /api/admin/usuarios/:id` | ❌ | ✅ (soft delete) | ✅ (soft delete) |
+| `PATCH /api/admin/usuarios/:id/inhabilitado` | ❌ | ✅ | ✅ |
 | `GET /api/admin/empresa` | ❌ | ✅ (própria) | ❌ (403 — usar `/api/super/empresas/:id`) |
 | `PATCH /api/admin/empresa` | ❌ | ✅ (logo, cor, carga horária, almoço) | ❌ (403) |
 
@@ -271,12 +274,12 @@ BATE PONTOS PADRÃO
 │   └── Dashboard financeiro (ver 4.11)
 │
 ├── 4.8 Pagamentos (Stripe)
-│   ├── Trial de 15 dias (assinatura `trialing` criada no auto-signup ou no 1º checkout)
-│   ├── Checkout session (modo subscription, R$ 60/mês, `STRIPE_PRICE_ID`)
+│   ├── 1º mês grátis: trial de 30 dias (assinatura `trialing` criada no auto-signup ou no 1º checkout; `trial_period_days: 30` no Stripe)
+│   ├── Checkout session (modo subscription, R$ 450/mês ou R$ 5.100/ano, `STRIPE_MONTHLY_PRICE_ID`/`STRIPE_ANNUAL_PRICE_ID`)
 │   ├── Status: trialing, active, past_due, canceled, incomplete, incomplete_expired, unpaid, none
 │   ├── Cancelar assinatura (cancelAtPeriodEnd)
 │   ├── Reativar (remove cancel_at_period_end — mesmo endpoint PATCH /cancel)
-│   ├── Portal Stripe para gestão de pagamento (⚠️ bug de método — ver BUG-002)
+│   ├── Portal Stripe para gestão de pagamento (GET /api/stripe/portal)
 │   └── Webhook com idempotência (tb_stripe_events) — ver §12.2
 │
 ├── 4.9 Auto-signup (Solicitar Assinatura)
@@ -293,7 +296,7 @@ BATE PONTOS PADRÃO
 │
 ├── 4.11 Dashboard Financeiro (Super Admin)
 │   ├── Lista paginada de empresas com status de assinatura (filtros por status/data)
-│   ├── Métricas agregadas: MRR (ativas × R$60), churn, trials ativos/expirados/7 dias
+│   ├── Métricas agregadas: MRR (ativas × R$450/mês), churn, trials ativos/expirados/7 dias
 │   ├── Timeline de eventos Stripe por empresa (tb_stripe_events)
 │   └── Exportar relatório financeiro em CSV
 │
@@ -354,6 +357,7 @@ Bloqueios:
 Cálculo de status:
   - calcularTotaisERegistro(registro, dow) → status, totalTrabalhado, tempoAlmoco
   - Recalculado em: marcarPonto, editarPonto, obterEspelho
+  - Dias marcados como `feriado` ou `faltou` ficam bloqueados para novas marcações; somente fluxos administrativos podem alterar esses estados
 ```
 
 ### 5.3 Fluxo de Edição de Ponto
@@ -387,7 +391,7 @@ Cálculo de status:
     ↓ Redireciona para detalhe da empresa
 ```
 
-> **Nota:** a criação via Super Admin **não** cria registro de assinatura. O status fica `none` (acesso liberado pelo frontend) até o 1º checkout, quando `getOrCreateAssinatura()` cria o registro `trialing` com `trialEndsAt = criadoEm + 15 dias`.
+> **Nota:** a criação via Super Admin **não** cria registro de assinatura. O status fica `none` (acesso liberado pelo frontend) até o 1º checkout, quando `getOrCreateAssinatura()` cria o registro `trialing` com `trialEndsAt = criadoEm + 30 dias`.
 
 ### 5.5 Fluxo de Criação de Admin por Empresa
 
@@ -408,7 +412,7 @@ Cálculo de status:
 ```
 [Admin acessa /admin/assinatura]
     ↓ Visualiza status atual (GET /stripe/status)
-    ├── trialing → badge "Trial (15 dias grátis)" + dias restantes
+    ├── trialing → badge "Trial (1º mês grátis)" + dias restantes
     ├── active → badge "Ativa"
     ├── past_due → badge "Pagamento pendente" + alerta
     ├── canceled → badge "Cancelada" + acesso mantido até o fim do período
@@ -416,10 +420,10 @@ Cálculo de status:
     ├── unpaid → "Não paga"
     └── none → "Sem assinatura"
     ↓ Ações disponíveis:
-      ├── Assinar (R$ 60/mês) → POST /stripe/checkout → redireciona ao Stripe Checkout
+      ├── Assinar (R$ 450/mês ou R$ 5.100/ano — seleção de plano na UI) → POST /stripe/checkout { plan } → redireciona ao Stripe Checkout
       ├── Cancelar → PATCH /stripe/cancel { cancelAtPeriodEnd: true } (com confirmação)
       ├── Reativar → PATCH /stripe/cancel { cancelAtPeriodEnd: false } (se cancelada)
-      └── Portal → GET /stripe/portal ⚠️ (frontend chama POST — ver BUG-002)
+      └── Portal → GET /stripe/portal ✅ (frontend usa GET — BUG-002 resolvido)
 ```
 
 > **Nota:** o middleware `exigirAssinaturaAtiva` existe no backend, mas só protege as rotas `/api/stripe/*`. O bloqueio de acesso por assinatura vencida é feito **apenas no frontend** (ProtectedRoute redireciona para `/admin/assinatura`). Endpoints `/api/ponto/*` e `/api/admin/*` continuam acessíveis sem assinatura ativa (ver BUG-007).
@@ -435,7 +439,7 @@ Cálculo de status:
       → tb_empresas (nome = "<primeiro nome> - Bate Pontos", slug com sufixo aleatório)
       → tb_configuracoes_empresa (480 min / 60 min)
       → tb_usuarios (admin, trocarSenha=true, senha ALEATÓRIA)
-      → tb_assinaturas (status trialing, 15 dias)
+      → tb_assinaturas (status trialing, 30 dias — 1º mês grátis)
     ↓ Resposta: "Empresa criada com sucesso! Verifique seu e-mail para acessar."
     ↓ Frontend mostra sucesso e redireciona para /login?subscription=created
     ⚠️ Nenhum e-mail é enviado com a senha — o admin criado não consegue logar
@@ -465,8 +469,8 @@ Cálculo de status:
 
 | Campo | Tipo | Validação | Obrigatório |
 |---|---|---|---|
-| Email | email | formato válido | ✅ |
-| Senha | password | min 6 chars | ✅ |
+| Email | email | formato válido, máximo 50 caracteres | ✅ |
+| Senha | password | min 6 e máximo 25 caracteres | ✅ |
 
 **Comportamentos:**
 - Tema SEMPRE neutro BatePontosApp (**azul #1e4fd6**) — NUNCA exibe logo/cor de empresa
@@ -538,7 +542,7 @@ Cálculo de status:
 - Dias irregulares (status vermelho)
 
 **Banner de assinatura** (de `GET /stripe/status`):
-- Trial ativo → banner âmbar com dias restantes + botão "Assinar R$ 60/mês"
+- Trial ativo → banner âmbar com dias restantes + botão "Assinar R$ 450/mês"
 - Trial expirado → banner vermelho
 - canceled/past_due/incomplete/unpaid → banner de pagamento pendente
 
@@ -639,7 +643,7 @@ Cálculo de status:
 
 - Formulário: e-mail, nome completo, CPF (máscara)
 - Envia `POST /api/public/solicitar-assinatura`
-- Sucesso → "Empresa criada com sucesso! Você tem 15 dias grátis" → redireciona para `/login?subscription=created`
+- Sucesso → "Empresa criada com sucesso! Você tem 30 dias de teste grátis (primeiro mês grátis)" → redireciona para `/login?subscription=created`
 - ⚠️ O admin criado recebe senha aleatória que **não é entregue** (sem e-mail — BUG-006)
 
 #### Subscription (`/admin/assinatura`)
@@ -647,7 +651,7 @@ Cálculo de status:
 
 | Status Stripe | Label | Cor |
 |---|---|---|
-| trialing | Trial (15 dias grátis) | Âmbar |
+| trialing | Trial (1º mês grátis) | Âmbar |
 | active | Ativa | Verde |
 | past_due | Pagamento pendente | Vermelho |
 | canceled | Cancelada | Cinza |
@@ -655,7 +659,7 @@ Cálculo de status:
 | unpaid | Não paga | Vermelho |
 | none | Sem assinatura | Cinza |
 
-**Ações:** Assinar (checkout Stripe, R$ 60/mês), Cancelar (confirmação), Reativar (remove cancelamento), Portal Stripe.
+**Ações:** Assinar (checkout Stripe, R$ 450/mês ou R$ 5.100/ano — seleção de plano), Cancelar (confirmação), Reativar (remove cancelamento), Portal Stripe.
 
 ### 6.11 Módulo Pedagógico (admin de empresa apenas)
 
@@ -702,7 +706,7 @@ Cálculo de status:
 Layer 1 — Default (global.css @theme / :root)
   ├── Cor: #1e4fd6 (azul BatePontosApp)
   ├── Ativação: sempre — fallback global
-  └── Tokens "Stitch light": canvas #f3f4f6, surface #fff, ink #111827,
+  └── Tokens "Stitch light": canvas #f4f6f9, surface #ffffff, ink #111827,
       ink-muted #6b7280, ink-faint #9ca3af, border-subtle #e5e7eb, border-strong #d1d5db
 
 Layer 2 — LoginPage (forced override)
@@ -743,7 +747,7 @@ Layer 3 — Empresa (pós-auth)
 --logo-url                /* URL da logo (removida no login/logout) */
 
 /* Tokens do sistema Stitch light (global.css) */
---color-canvas            /* #f3f4f6 — fundo da aplicação */
+--color-canvas            /* #f4f6f9 — fundo da aplicação */
 --color-surface           /* #ffffff — cards/superfícies */
 --color-ink               /* #111827 — texto primário */
 --color-ink-muted         /* #6b7280 — texto secundário */
@@ -772,8 +776,8 @@ Layer 3 — Empresa (pós-auth)
 - Super Admin é a única exceção (acesso global, empresaId=null)
 - **Exceções:** reset de senha não valida empresa (BUG-005); pedagógico rejeita super admin (RN-16)
 
-### RN-04: Timezone Brasil
-- Todos registros usam `America/Sao_Paulo` (GMT-3)
+### RN-04: Timezone por Empresa
+- Cada empresa usa `ConfiguracaoEmpresa.fusoHorario`; o padrão é `America/Sao_Paulo` (GMT-3)
 - Horário do servidor é confiável, não do cliente
 - Relógio no dashboard reflete BRT
 
@@ -787,11 +791,24 @@ Layer 3 — Empresa (pós-auth)
 - **Empresas:** soft padrão (`ativo=false`), hard via `/permanente` (cascade total com DUPLA confirmação)
 - **Turmas:** soft (`ativo=false` + `dataRemocao`)
 
-### RN-07: Tokens JWT (SEM rotação)
-- Access Token: 15 min (localStorage)
-- Refresh Token: 7 dias, persistido em `tb_sessoes` (tokenType='refresh'), revogado no logout
+### RN-07: Sessão JWT absoluta (SEM rotação)
+- A sessão absoluta expira em 10 minutos a partir de `loginAt`; o limite é validado no backend e no frontend
+- Access Token: 10 min; a sessão absoluta é ancorada em `loginAt` e não desliza com refresh
+- Refresh Token: persistido em `tb_sessoes` (tokenType='refresh'), revogado no logout
 - 401 → interceptor Axios faz refresh (gera novo access token) → se falhar → logout automático
 - ⚠️ **Não há rotação:** o refresh token não é trocado a cada uso e continua válido até expirar; reuso do mesmo refresh (replay) é aceito enquanto a sessão estiver ativa (ver BUG-004)
+
+### RN-17: Usuário Inabilitado — Somente Leitura
+- `inhabilitado=true` bloqueia todas as operações de escrita por `exigirHabilitado`
+- Leituras e exportações de ponto permanecem disponíveis
+- O diário do professor pode ser consultado, mas não alterado
+
+### RN-18: Diário e Ciclo de Vida de Turmas
+- O papel `professor` é derivado exclusivamente em claim JWT e não é persistido como enum de usuário
+- Criar uma turma inicializa uma linha `tb_turma_aulas` por aula do curso
+- Fechar turma exige justificativa e não permite reabertura direta
+- Reiniciar ciclo só é permitido quando não há aulas concluídas; o progresso é resetado de forma idempotente
+- Alterações do diário em lote são validadas integralmente antes de qualquer escrita
 
 ### RN-08: Branding Dinâmico
 - Admin/colaborador → cor primária + logo da empresa (Layer 3)
@@ -855,6 +872,7 @@ Layer 3 — Empresa (pós-auth)
 | POST | `/api/auth/logout` | Token | todos | Invalida refresh token (sessão isActive=false) |
 | POST | `/api/auth/refresh` | — | — | Renova access token (body: refreshToken) |
 | PATCH | `/api/auth/password` | Token | todos | Troca a própria senha |
+| PATCH | `/api/auth/profile` | Token | todos habilitados | Atualiza o próprio perfil, incluindo telefone |
 | POST | `/api/auth/admin/reset-password/:userId` | Token | admin, super_admin | Admin reseta senha de usuário (trocarSenha=true) |
 
 ### 9.2 Ponto
@@ -913,7 +931,16 @@ Layer 3 — Empresa (pós-auth)
 | POST | `/api/admin/funcionarios/:funcionarioId/cargos/:cargoId` | Token | admin | Atribuir cargo ao funcionário |
 | DELETE | `/api/admin/funcionarios/:funcionarioId/cargos/:cargoId` | Token | admin | Remover cargo do funcionário |
 
-### 9.5 Super Admin (Gestão Global)
+### 9.5 Professor — Diário
+
+| Método | Endpoint | Auth | Roles | Descrição |
+|---|---|---|---|---|
+| GET | `/api/professor/turmas` | Token | professor | Listar turmas abertas atribuídas ao professor |
+| GET | `/api/professor/turmas/:id` | Token | professor | Obter diário e progresso das aulas |
+| PUT | `/api/professor/turmas/:id/aulas/batch` | Token | professor habilitado | Atualizar várias aulas atomicamente |
+| PUT | `/api/professor/turmas/:id/aulas/:aulaId` | Token | professor habilitado | Atualizar uma aula |
+
+### 9.6 Super Admin (Gestão Global)
 
 | Método | Endpoint | Auth | Roles | Descrição |
 |---|---|---|---|---|
@@ -934,18 +961,18 @@ Layer 3 — Empresa (pós-auth)
 
 > **Nota (ordem de rotas):** as rotas estáticas `/empresas/financiero*` são registradas **antes** das rotas dinâmicas `/empresas/:id` — correção aplicada para impedir que `:id` capturasse o segmento `financiero`.
 
-### 9.6 Stripe
+### 9.7 Stripe
 
 | Método | Endpoint | Auth | Roles | Descrição |
 |---|---|---|---|---|
-| POST | `/api/stripe/checkout` | Token | admin | Cria sessão de Checkout (subscription, `STRIPE_PRICE_ID`) |
+| POST | `/api/stripe/checkout` | Token | admin | Cria sessão de Checkout (subscription, `{ plan: 'monthly' | 'annual' }`, `STRIPE_MONTHLY_PRICE_ID`/`STRIPE_ANNUAL_PRICE_ID`, trial de 30 dias) |
 | GET | `/api/stripe/portal` | Token | admin | Cria sessão do Customer Portal Stripe |
 | GET | `/api/stripe/status` | Token | admin, super_admin | Status da assinatura (super admin: `?empresaId=`) |
 | PATCH | `/api/stripe/cancel` | Token | admin | Cancelar (`cancelAtPeriodEnd=true`) ou reativar (`false`) |
 | POST | `/api/stripe/webhook` | Público | — | Webhook Stripe (raw body, idempotente) |
 | POST | `/api/stripe/public/solicitar-assinatura` | Público | — | Auto-signup (implementação alternativa em stripe.controller) |
 
-### 9.7 Públicas e Especiais
+### 9.8 Públicas e Especiais
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
@@ -953,7 +980,7 @@ Layer 3 — Empresa (pós-auth)
 | GET | `/api/empresa/config?slug=` | Público | Branding público (por slug, empresaId do token ou 1ª ativa) |
 | GET | `/health` | Público | Health check: `{ status: "ok", timestamp, env }` |
 
-### 9.8 Formato de Respostas
+### 9.9 Formato de Respostas
 
 **Sucesso:**
 ```json
@@ -980,7 +1007,7 @@ Layer 3 — Empresa (pós-auth)
 |---|---|---|
 | `tb_empresas` | Empresas cadastradas (multi-tenancy) | `id` UUID; `slug` único; `stripe_customer_id` único; `trial_ends_at` |
 | `tb_configuracoes_empresa` | Config (carga horária, almoço, fuso) | `empresa_id` FK único (1:1) |
-| `tb_usuarios` | Todos os usuários (super_admin, admin, colaborador) | `id` UUID; `email` único; `cpf` único; `empresa_id` FK (nullable) |
+| `tb_usuarios` | Todos os usuários (super_admin, admin, colaborador) | `id` UUID; `email` único; `cpf` único; `telefone`; `inhabilitado`; `empresa_id` FK (nullable) |
 | `tb_registros_ponto` | Registros diários de ponto | `id` UUID; `UNIQUE(usuario_id, data_registro)`; `faltou`, `feriado`, `editado` |
 | `tb_historico_edicoes` | Auditoria de edições | `id` UUID; `ponto_id` FK; snapshots JSON |
 | `tb_sessoes` | Refresh tokens (persistidos, sem rotação) | `id` UUID; `token` único; `is_active` |
@@ -990,7 +1017,7 @@ Layer 3 — Empresa (pós-auth)
 | `tb_cargos` | Cargos (isProtegido) | `id` Int; `empresa_id` FK |
 | `tb_funcionario_cargos` | Atribuição cargo ↔ funcionário | `id` Int; `ativo`, `data_remocao`, `atribuido_por` |
 | `tb_professor_cursos` | Atribuição professor ↔ curso | `id` Int; `ativo` |
-| `tb_turma_aulas` | Aulas marcadas por turma (schema apenas — sem API) | `id` Int; `concluida`, `data_realizacao` |
+| `tb_turma_aulas` | Progresso das aulas por turma e professor | `id` Int; unique `(empresa_id, turma_id, aula_id)`; `concluida`, `data_realizacao` |
 | `tb_assinaturas` | Assinaturas Stripe | `id` UUID; `empresa_id` único; `stripe_subscription_id` único |
 | `tb_stripe_events` | Log de webhooks Stripe (idempotência) | `id` UUID; `stripe_event_id` único; payload JSON |
 
@@ -1045,7 +1072,7 @@ UNIQUE(stripe_event_id)                  -- Idempotência de webhook
 | Rota protegida sem token | 401 Unauthorized |
 | Rota admin com token de colaborador | 403 Forbidden |
 | Rota super_admin com token de admin | 403 Forbidden |
-| Token expirado (15 min) | 401 → refresh automático (Axios interceptor) |
+| Sessão absoluta expirada (10 min) | 401 → refresh automático não estende a sessão; exige novo login |
 | Refresh expirado/sessão inativa | 401 → logout automático → /login |
 | Dados de outra empresa | 403 ou resultado vazio |
 | Admin empresa acessa /api/super/* | 403 Forbidden |
@@ -1106,9 +1133,10 @@ PostgreSQL RLS (safety net — migrations rls_empresa_policies / update_rls_func
 
 ### 12.1 Fluxo de Assinatura
 
-1. **Trial de 15 dias:**
-   - Auto-signup (`/api/public/solicitar-assinatura`): cria `tb_assinaturas` com `status=trialing` e `trialEndsAt=+15 dias` imediatamente
-   - Empresa criada por Super Admin: sem assinatura até o 1º acesso a `/stripe/checkout` ou `/stripe/status` — `getOrCreateAssinatura()` cria `trialing` com `trialEndsAt = criadoEm + 15 dias`
+1. **1º mês grátis (trial de 30 dias):**
+   - Auto-signup (`/api/public/solicitar-assinatura`): cria `tb_assinaturas` com `status=trialing` e `trialEndsAt=+30 dias` imediatamente
+   - Empresa criada por Super Admin: sem assinatura até o 1º acesso a `/stripe/checkout` ou `/stripe/status` — `getOrCreateAssinatura()` cria `trialing` com `trialEndsAt = criadoEm + 30 dias`
+   - Checkout: `subscription_data.trial_period_days = 30` — o Stripe não cobra o primeiro mês (trial aplicado uma única vez na primeira assinatura do cliente)
 2. Admin vê status em `/admin/assinatura` (GET `/api/stripe/status`):
    - **trialing:** badge âmbar + dias restantes
    - **active:** badge verde
@@ -1117,11 +1145,11 @@ PostgreSQL RLS (safety net — migrations rls_empresa_policies / update_rls_func
    - **incomplete / incomplete_expired / unpaid:** pendências de pagamento
    - **none:** sem assinatura
 3. Ações do admin:
-   - **Assinar (R$ 60/mês):** `POST /api/stripe/checkout` → sessão Stripe Checkout (`mode=subscription`, `STRIPE_PRICE_ID`, `allow_promotion_codes`, billing address obrigatório) → redirect para sucesso/cancelamento em `/admin/assinatura`
-   - **Cancelar:** `PATCH /api/stripe/cancel { cancelAtPeriodEnd: true }` (fim do período atual)
+   - **Assinar:** `POST /api/stripe/checkout` com `{ plan: 'monthly' | 'annual' }` → sessão Stripe Checkout (`mode=subscription`, price ID do plano selecionado via `STRIPE_MONTHLY_PRICE_ID`/`STRIPE_ANNUAL_PRICE_ID`, `allow_promotion_codes`, billing address obrigatório) → redirect para sucesso/cancelamento em `/admin/assinatura`
+   - **Cancelar:** `PATCH /api/stripe/cancel { cancelAtPeriodEnd: true }` (fim do período atual — acesso mantido até lá)
    - **Reativar:** `PATCH /api/stripe/cancel { cancelAtPeriodEnd: false }` — remove o cancelamento agendado (não existe endpoint `/reactivate`)
-   - **Portal Stripe:** `GET /api/stripe/portal` ⚠️ (frontend chama POST — BUG-002)
-4. **Plano fixo:** R$ 60,00/mês (valor também usado no cálculo de MRR e no CSV)
+   - **Portal Stripe:** `GET /api/stripe/portal` ✅ (frontend usa GET — BUG-002 resolvido)
+4. **Planos:** mensal **R$ 450,00/mês** ou anual **R$ 5.100,00/ano** (equivale a R$ 425/mês). Valor mensal também usado no cálculo de MRR e no CSV.
 
 ### 12.2 Webhooks Stripe
 
@@ -1139,7 +1167,7 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 ### 12.3 Dashboard Financeiro (Super Admin)
 
 **Métricas (`GET /api/super/empresas/financiero/metrics`):**
-- MRR: assinaturas ativas × R$ 60,00
+- MRR: assinaturas ativas × R$ 450,00 (plano mensal; anual equivale a R$ 425/mês)
 - Churn rate: canceladas no mês / (ativas + canceladas no mês) × 100 (aproximação)
 - Trials ativos (trialing com trialEndsAt > now)
 - Trials expirados sem pagamento (trialing com trialEndsAt < now)
@@ -1151,7 +1179,7 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 
 **Timeline (`GET /api/super/empresas/financiero/:id/timeline`):** últimos 50 eventos de `tb_stripe_events` da empresa com descrição amigável.
 
-**Export CSV (`GET /api/super/empresas/financiero/export`):** relatório com os mesmos filtros; coluna `amount_paid_brl` fixa em 60,00.
+**Export CSV (`GET /api/super/empresas/financiero/export`):** relatório com os mesmos filtros; coluna `amount_paid_brl` fixa em 450,00 (valor do plano mensal).
 
 > **Estado atual em produção (2026-08-15):** endpoint financeiro retorna 200 e as métricas carregam; há **0 assinaturas ativas** — nenhuma empresa concluiu o checkout.
 
@@ -1185,11 +1213,19 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 - **Professores:** qualquer usuário ativo da empresa (colaborador ou admin) pode ser atribuído a cursos (`tb_professor_cursos`); reatribuição reativa registro inativo
 - **Cargos de funcionários:** atribuição cargo ↔ funcionário com auditoria (`atribuido_por`/`removido_por`/`data_remocao` em `tb_funcionario_cargos`)
 
-### 13.5 Integração com Ponto
+### 13.5 Diário do Professor e Ciclo de Vida
+
+- O frontend expõe `/professor` e `/professor/turmas/:id` exclusivamente para o papel derivado `professor`.
+- O professor consulta suas turmas abertas e o progresso das aulas vinculadas.
+- O progresso pode ser alterado individualmente ou em lote; o lote é validado antes de persistir.
+- Usuário inabilitado permanece em modo somente leitura; turma fechada também bloqueia alterações.
+- O administrador habilitado pode fechar turma com justificativa ou reiniciar um ciclo sem aulas concluídas.
+
+### 13.6 Integração com Ponto
 
 - Professores (colaboradores com cargo vinculado) marcam ponto normalmente
 - Turmas e cursos são dados complementares para relatórios administrativos
-- ⏳ `tb_turma_aulas` (marcar aula realizada/concluída) está no schema, mas **sem endpoints nem UI**
+- ✅ `tb_turma_aulas` é atualizado pelo diário do professor, com `concluida` e `dataRealizacao`.
 - ⏳ Futuro: relatório de horas por curso/turma
 
 ---
@@ -1207,7 +1243,7 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 | Notificações por email/WhatsApp | Média | ⏳ | Lembrete de marcar ponto, alerta de inconsistência |
 | Relatório de horas por curso/turma | Média | ⏳ | Integração módulo pedagógico + ponto |
 | Notificações via Evolution API | Média | ⏳ | Integração com WhatsApp Business |
-| Endpoints de turma-aula | Média | ⏳ | `tb_turma_aulas` já modelado, sem API |
+| Endpoints de turma-aula | Média | ✅ | Diário do professor implementado; relatório de horas ainda é futuro |
 
 ### 14.2 Médio Prazo
 
@@ -1215,7 +1251,7 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 |---|---|---|---|
 | Upload de logo para storage externo (S3/Cloudinary) | Média | ⏳ | Em vez de base64/URL no banco |
 | CI/CD GitHub Actions completo | Média | ⏳ | `.github/workflows/` inexistente |
-| Testes de integração API | Média | ⏳ | Suíte de testes automatizados (hoje: 2 arquivos de teste básicos) |
+| Testes de integração API | Média | ✅ Parcial | Suíte Jest/Supertest implementada; cobertura adicional continua planejada |
 | Testes E2E (Playwright) | Média | ⏳ | Testes de interface completos |
 | Relatórios avançados com gráficos | Baixa | ⏳ | Dashboard com gráficos de horas, atrasos, etc. |
 | Exportar relatórios em PDF | Baixa | ⏳ | Espelho de ponto em PDF |
@@ -1326,7 +1362,7 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 
 | ID | Severidade | Descrição | Impacto |
 |---|---|---|---|
-| BUG-002 | Média | Frontend chama `POST /api/stripe/portal`, backend define apenas `GET /api/stripe/portal` | Botão "Portal" retorna 404 — portal Stripe inacessível pela UI |
+| BUG-002 | Média | ~~Frontend chama `POST /api/stripe/portal`, backend define apenas `GET /api/stripe/portal`~~ ✅ **Resolvido (2026-08-17):** frontend usa `GET /api/stripe/portal` | Botão "Portal" retornava 404 — portal Stripe inacessível pela UI |
 | BUG-003 | Média | Frontend financeiro envia `date_from/date_to/search/sort_by/sort_dir`; backend espera `trialEndFrom/trialEndTo/periodEndFrom/periodEndTo` e ignora search/sort | Filtros de data, busca e ordenação não funcionam no dashboard financeiro |
 | BUG-004 | Média | Refresh token sem rotação: reuso do mesmo token é aceito enquanto a sessão estiver ativa | Replay de refresh token não é detectado |
 | BUG-005 | Alta | `resetarSenha` não valida que o usuário pertence à empresa do admin | Admin pode resetar senha de usuário de outra empresa (se souber o UUID) |
@@ -1343,11 +1379,11 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 | Tolerância configurável entrada/saída | ⏳ Não implementada | Documentada na UI sem campos no banco |
 | Intervalo mínimo de almoço | ⏳ Não implementada | Apenas tempo máximo |
 | CI/CD GitHub Actions | ⏳ Pendente | `.github/workflows/` não existe |
-| Testes de integração API | ⏳ Planejado | Apenas 2 arquivos de teste (errors, server) |
+| Testes de integração API | ✅ Parcial | Suíte Jest/Supertest implementada; cobertura ainda pode crescer |
 | Testes E2E (Playwright) | ⏳ Planejado | Não implementado |
 | RLS com Prisma queries | ⚠️ Limitado | Prisma usa connection pooling; session vars não persistem. RLS é safety net para SQL direto |
 | Envio de e-mail | ⏳ Não implementado | Sem serviço de e-mail (nodemailer/Resend) no projeto |
-| Turma-aula (marcar aula concluída) | ⏳ Schema apenas | `tb_turma_aulas` sem endpoints |
+| **Turma-aula (marcar aula concluída)** | ✅ Implementado | Diário do professor, atualização individual/lote, fechamento e reinício de ciclo |
 | Assinatura ativa em produção | ⚠️ 0 assinaturas | Nenhuma empresa concluiu checkout até 2026-08-15 |
 
 ---
@@ -1366,8 +1402,8 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 | **Layer 1/2/3** | Camadas de tematização: default azul / login neutro / empresa pós-auth |
 | **Stitch** | Sistema de design light adotado no frontend (tokens canvas/surface/ink) |
 | **Slug** | Identificador único URL-friendly (ex: `jumper-escola`) |
-| **Access Token** | JWT de 15min para autenticar requisições |
-| **Refresh Token** | JWT de 7 dias para renovar o access token (persistido em tb_sessoes; sem rotação) |
+| **Access Token** | JWT usado para autenticar requisições dentro da sessão absoluta de 10 min |
+| **Refresh Token** | Token persistido em tb_sessoes para renovar o access token (sem rotação; sessão absoluta de 10 min) |
 | **Rotação de Token** | Cada uso do refresh gera novo par de tokens (replay protection) — **não implementado** |
 | **Checkout Session** | Sessão de pagamento Stripe (modo subscription) criada via `/api/stripe/checkout` |
 | **Customer Portal** | Portal Stripe para o cliente gerenciar cartão/faturas |
@@ -1379,8 +1415,8 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 | **Cargo Protegido** | Cargo que não pode ser editado nem excluído |
 | **trocarSenha** | Flag que força troca de senha no próximo login |
 | **BRT** | Brasilia Time — fuso horário padrão (GMT-3) |
-| **MRR** | Monthly Recurring Revenue — receita recorrente mensal (ativas × R$ 60) |
-| **Trial** | Período gratuito de 15 dias para testar a plataforma |
+| **MRR** | Monthly Recurring Revenue — receita recorrente mensal (ativas × R$ 450) |
+| **Trial** | Período gratuito de 30 dias (1º mês grátis) para testar a plataforma |
 | **Stripe** | Gateway de pagamento para assinaturas |
 | **Prisma** | ORM usado para acesso ao PostgreSQL |
 | **JWT** | JSON Web Token — autenticação stateless |
@@ -1398,4 +1434,4 @@ Eventos tratados (`handleStripeEvent`), com log em `tb_stripe_events` e idempot�
 
 ---
 
-*Documento atualizado em 2026-08-15 (v2.1.0) a partir de auditoria do código-fonte: backend/src (routes, controllers, middlewares), backend/prisma/schema.prisma, frontend/src (App.tsx, páginas, serviços, theming), package.json, docs/ e qa/. Contém as funcionalidades implementadas, parciais e planejadas, com status explícito.*
+*Documento atualizado em 2026-08-17 (v2.2.0) a partir de auditoria do código-fonte atual: backend/src (routes, controllers, middlewares), backend/prisma/schema.prisma, frontend/src (App.tsx, páginas, serviços, theming), package.json, testes de ciclo de vida e histórico Git posterior à auditoria anterior. Contém as funcionalidades implementadas, parciais e planejadas, com status explícito.*
