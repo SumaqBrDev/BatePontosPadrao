@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, LogIn, CheckCircle2, Clock3, LayoutDashboard, Users } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { resetPalette, forceBatePontosDefaults } from '../utils/palette';
 import BrandMark from '../components/BrandMark';
 
@@ -225,8 +225,9 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
-              <button onClick={() => navigate('/solicitar-assinatura')} className="transition-colors hover:text-slate-800">Termos de Uso</button>
-              <button onClick={() => navigate('/solicitar-assinatura')} className="transition-colors hover:text-slate-800">Privacidade</button>
+              <a href="/termos" className="transition-colors hover:text-slate-800">Termos de Uso</a>
+              <a href="/privacidade" className="transition-colors hover:text-slate-800">Privacidade</a>
+              <a href="/cookies" className="transition-colors hover:text-slate-800">Cookies</a>
               <span>© 2024 BatePontos Brasil</span>
             </div>
           </div>

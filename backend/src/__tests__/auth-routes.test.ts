@@ -12,6 +12,9 @@ jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
     usuario: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    // PER-18 gate (middlewares/consentimento) consulta estes modelos; [] = sem pendências.
+    documentoLegal: { findMany: jest.fn().mockResolvedValue([]) },
+    consentimento: { findMany: jest.fn().mockResolvedValue([]) },
     sessao: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
     funcionarioCargo: { findFirst: jest.fn() },
     registroPonto: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), findMany: jest.fn() },

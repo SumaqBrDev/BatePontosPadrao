@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
@@ -213,8 +213,8 @@ function AulaModal({ tipo, aula, cursoId, onClose, onSaved }: {
       }
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao salvar aula.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao salvar aula.');
     } finally { setSaving(false); }
   };
 
@@ -261,8 +261,8 @@ function ProfessorModal({ cursoId, professores, onClose, onSaved }: {
       await api.post(`/admin/professores/${profId}/cursos/${cursoId}`);
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao atribuir professor.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atribuir professor.');
     } finally { setSaving(false); }
   };
 

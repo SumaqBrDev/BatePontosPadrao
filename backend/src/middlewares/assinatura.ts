@@ -34,7 +34,9 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
   }
 
   // Rotas que não precisam de assinatura ativa
-  const path = req.path;
+  // Inside a mounted Express router, req.path is relative to the router
+  // (for example `/checkout`). Include baseUrl to evaluate the full API path.
+  const path = `${req.baseUrl}${req.path}`;
   const allowlistPaths = [
     '/api/stripe/checkout',
     '/api/stripe/portal',
@@ -121,7 +123,7 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
     let daysRemaining = 0;
 
     if (status === 'trialing' && assinatura.trialEndsAt && new Date(assinatura.trialEndsAt) <= now) {
-      message = 'Seu período de teste de 15 dias expirou. Assine para continuar usando o sistema.';
+      message = 'Seu período de teste de 30 dias (1º mês grátis) expirou. Assine para continuar usando o sistema.';
       trialEndsAt = assinatura.trialEndsAt;
     } else if (status === 'canceled') {
       message = 'Sua assinatura foi cancelada. Renove na página de assinatura para reativar.';

@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 
 import authRoutes from './routes/auth.routes';
+import consentRoutes from './routes/consent.routes';
 import pontoRoutes from './routes/ponto.routes';
 import adminRoutes from './routes/admin.routes';
 import professorRoutes from './routes/professor.routes';
@@ -107,6 +108,9 @@ console.log('superAdminRoutes:', typeof superAdminRoutes);
 console.log('publicRoutes:', typeof publicRoutes);
 
 app.use('/api/auth',    authRoutes);
+// PER-18 — rotas de consentimento autenticadas (recuperação do gate
+// CONSENT_REQUIRED: status/aceite/revogação/export ficam SEMPRE acessíveis).
+app.use('/api/auth/consentimentos', consentRoutes);
 app.use('/api/ponto',   pontoRoutes);
 app.use('/api/admin',   adminRoutes);
 app.use('/api/professor', professorRoutes);

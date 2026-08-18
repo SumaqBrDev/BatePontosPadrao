@@ -134,6 +134,3 @@ export default function UsuarioForm({
     </Modal>
   );
 }
-
-export { usuarioSchema };
-export type { UsuarioFormData };

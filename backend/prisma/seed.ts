@@ -22,6 +22,7 @@
 
 import { PrismaClient, TipoUsuario } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { seedLegalDocs } from './seedLegalDocs';
 
 const prisma = new PrismaClient();
 
@@ -403,6 +404,14 @@ async function main() {
     }
   }
   log(`✅ ${registrosCriados} registros de ponto criados`);
+
+  // ══════════════════════════════════════════════════════════════════════
+  //  7. DOCUMENTOS LEGAIS — LGPD (PER-18)
+  // ══════════════════════════════════════════════════════════════════════
+  // Placeholders de desenvolvimento. Ver docs/legal-approval-record.md —
+  // produção permanece bloqueada até aprovação legal/DPO.
+  const legal = await seedLegalDocs(prisma);
+  log(`✅ Documentos legais: ${legal.criados} criados, ${legal.existentes} já existentes (placeholders de dev)`);
 
   // ══════════════════════════════════════════════════════════════════════
   //  RESUMO

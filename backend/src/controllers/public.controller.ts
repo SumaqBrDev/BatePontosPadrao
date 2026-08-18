@@ -5,16 +5,104 @@ import { randomUUID } from 'crypto';
 import prisma from '../utils/prisma';
 import { ConflictError, ValidationError } from '../utils/errors';
 import { validarCPF } from '../utils/cpf';
+import {
+  FINALIDADE_POR_TIPO,
+  BASE_LEGAL_POR_FINALIDADE,
+  TIPOS_OBRIGATORIOS,
+  isTipoDocumento,
+} from '../utils/legalDocs';
 
 // ── Schema ──────────────────────────────────────────────────────────────
+
+const consentimentoItemSchema = z.object({
+  // O cliente envia APENAS intenção (tipo). A versão vigente é resolvida no
+  // servidor; `versao` aqui é opcional e serve apenas para detectar clientes
+  // com informação desatualizada (LGPD: nunca confiar no browser como prova).
+  tipo: z.string().min(1, 'Tipo de documento é obrigatório.'),
+  concedido: z.boolean(),
+  versao: z.number().int().positive().optional(),
+});
 
 const solicitarAssinaturaSchema = z.object({
   email: z.string().email('E-mail inválido.'),
   nomes: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
   cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.').refine(validarCPF, { message: 'CPF inválido.' }),
+  consentimentos: z.array(consentimentoItemSchema).min(1, 'Consentimentos são obrigatórios (LGPD).'),
+  locale: z.string().min(2).max(10).optional(),
 });
 
 // ── Helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * LGPD (PER-18) — valida os consentimentos de signup e resolve as versões
+ * vigentes NO SERVIDOR. Lança ValidationError com mensagens pt-BR claras.
+ *
+ * Regras:
+ * - Obrigatórios exatos: terms e privacy, concedido = true, sem duplicatas.
+ * - Tipos desconhecidos → rejeitados.
+ * - `versao` enviada pelo cliente diferente da vigente → rejeitada (stale).
+ * - Opcionais (marketing/newsletter/cookies-analytics) são independentes.
+ */
+async function validarConsentimentos(
+  itens: z.infer<typeof solicitarAssinaturaSchema>['consentimentos']
+): Promise<Map<string, { id: string; versao: number }>> {
+  // 1. Duplicatas e tipos desconhecidos
+  const vistos = new Set<string>();
+  for (const item of itens) {
+    if (!isTipoDocumento(item.tipo)) {
+      throw new ValidationError(`Tipo de consentimento desconhecido: ${item.tipo}.`);
+    }
+    if (vistos.has(item.tipo)) {
+      throw new ValidationError(`Consentimento duplicado para: ${item.tipo}.`);
+    }
+    vistos.add(item.tipo);
+  }
+
+  // 2. Obrigatórios presentes e concedidos
+  for (const tipo of TIPOS_OBRIGATORIOS) {
+    const item = itens.find((i) => i.tipo === tipo);
+    if (!item) {
+      throw new ValidationError(
+        tipo === 'terms'
+          ? 'Aceitação dos Termos de Serviço é obrigatória.'
+          : 'Aceitação da Política de Privacidade é obrigatória.'
+      );
+    }
+    if (item.concedido !== true) {
+      throw new ValidationError(
+        tipo === 'terms'
+          ? 'Aceitação dos Termos de Serviço é obrigatória.'
+          : 'Aceitação da Política de Privacidade é obrigatória.'
+      );
+    }
+  }
+
+  // 3. Resolve as versões ativas no servidor (fonte de verdade)
+  const tiposRequisitados = [...vistos];
+  const documentos = await prisma.documentoLegal.findMany({
+    where: { tipo: { in: tiposRequisitados }, ativo: true },
+  });
+  const docPorTipo = new Map(documentos.map((d) => [d.tipo, d]));
+
+  const resolvidos = new Map<string, { id: string; versao: number }>();
+  for (const item of itens) {
+    const doc = docPorTipo.get(item.tipo);
+    if (!doc) {
+      // Tipo conhecido sem versão ativa publicada → não há base verificável.
+      throw new ValidationError(
+        `Documento "${item.tipo}" não está disponível no momento. Tente novamente mais tarde.`
+      );
+    }
+    if (item.versao !== undefined && item.versao !== doc.versao) {
+      throw new ValidationError(
+        `Versão desatualizada para "${item.tipo}". Recarregue a página e tente novamente.`
+      );
+    }
+    resolvidos.set(item.tipo, { id: doc.id, versao: doc.versao });
+  }
+
+  return resolvidos;
+}
 
 function gerarSlug(nome: string): string {
   const base = nome
@@ -44,10 +132,16 @@ export async function solicitarAssinatura(req: Request, res: Response) {
   const cpfExistente = await prisma.usuario.findUnique({ where: { cpf: body.cpf } });
   if (cpfExistente) throw new ConflictError('CPF já está cadastrado.');
 
+  // LGPD (PER-18) — valida consentimentos e resolve versões vigentes no
+  // servidor ANTES de qualquer escrita. Sem evidência válida → sem conta.
+  const consentimentosResolvidos = await validarConsentimentos(body.consentimentos);
+
   // Gerar slug único baseado no nome
   const slug = gerarSlug(body.nomes);
 
-  // Criar empresa + config + admin + assinatura em transação
+  const locale = body.locale ?? 'pt-BR';
+
+  // Criar empresa + config + admin + assinatura + consentimentos em transação
   const resultado = await prisma.$transaction(async (tx) => {
     const empresa = await tx.empresa.create({
       data: {
@@ -76,9 +170,9 @@ export async function solicitarAssinatura(req: Request, res: Response) {
       },
     });
 
-    // Criar assinatura trial de 15 dias
+    // Criar assinatura trial de 30 dias (1º mês grátis)
     const trialEndsAt = new Date();
-    trialEndsAt.setDate(trialEndsAt.getDate() + 15);
+    trialEndsAt.setDate(trialEndsAt.getDate() + 30);
 
     await tx.assinatura.create({
       data: {
@@ -88,6 +182,32 @@ export async function solicitarAssinatura(req: Request, res: Response) {
         trialEndsAt,
       },
     });
+
+    // LGPD (PER-18) — evidência de consentimento na MESMA transação.
+    // Apenas concessões (concedido=true) geram eventos; recusa de opcionais
+    // não gera evento (ausência = não consentido). ipAddress/userAgent ficam
+    // NULL até aprovação legal explícita (Fase 0 do plano).
+    for (const item of body.consentimentos) {
+      if (item.concedido !== true) continue;
+      // Já validado por validarConsentimentos (isTipoDocumento) — guarda para
+      // o type checker e para defesa em profundidade.
+      if (!isTipoDocumento(item.tipo)) continue;
+      const doc = consentimentosResolvidos.get(item.tipo)!;
+      const finalidade = FINALIDADE_POR_TIPO[item.tipo];
+      await tx.consentimento.create({
+        data: {
+          usuarioId: admin.id,
+          documentoId: doc.id,
+          finalidade,
+          baseLegal: BASE_LEGAL_POR_FINALIDADE[finalidade] ?? 'aguardando_dpo',
+          concedido: true,
+          concedidoEm: new Date(),
+          origem: 'signup',
+          locale,
+          // ipAddress / userAgent: não populados (decisão PER-18 Fase 0)
+        },
+      });
+    }
 
     return { empresa, admin };
   });

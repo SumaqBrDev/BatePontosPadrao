@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, StatusPill, Modal, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
@@ -131,8 +131,8 @@ function CargoModal({ tipo, cargo, primaria, onClose, onSaved }: {
       }
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao salvar cargo.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao salvar cargo.');
     } finally { setSaving(false); }
   };
 

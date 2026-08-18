@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
@@ -232,8 +232,8 @@ function CursoModal({ tipo, curso, onClose, onSaved }: {
       }
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao salvar curso.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao salvar curso.');
     } finally {
       setSaving(false);
     }

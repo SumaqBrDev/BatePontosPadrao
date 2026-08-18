@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { applyPalette, resetPalette } from '../utils/palette';
+import { AuthContext } from './useAuth';
 
 export interface UsuarioLogado {
   id: string;
@@ -46,21 +47,30 @@ type AuthState =
   | { status: 'AUTH_COLABORADOR'; isLoading: false; usuario: UsuarioLogado; empresaBranding: EmpresaBranding | null }
   | { status: 'AUTH_SUPER_ADMIN'; isLoading: false; usuario: UsuarioLogado };
 
-interface AuthContextType {
+export interface AuthContextType {
   usuario: UsuarioLogado | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   empresaBranding: EmpresaBranding | null;
+  /** PER-18 — usuário autenticado sem evidência vigente de documentos obrigatórios. */
+  consentimentoPendente: boolean;
+  /** false enquanto o status de consentimento ainda não foi carregado/verificado. */
+  consentStatusCarregado: boolean;
   login: (email: string, senha: string) => Promise<void>;
   logout: () => Promise<void>;
   loadEmpresaBranding: () => Promise<void>;
   loadSubscriptionStatus: () => Promise<void>;
+  /** PER-18 — consulta GET /auth/consentimentos/status e atualiza o gate. */
+  loadConsentStatus: () => Promise<void>;
 }
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authState, setAuthState] = useState<AuthState>({ status: 'INICIAL', isLoading: true });
+  // PER-18 (LGPD) — gate de re-consentimento. Fail-open na UI: se o status não
+  // carregar, não bloqueamos a navegação (o backend ainda responde 403
+  // CONSENT_REQUIRED nas APIs protegidas). super_admin é isento (backend).
+  const [consentimentoPendente, setConsentimentoPendente] = useState(false);
+  const [consentStatusCarregado, setConsentStatusCarregado] = useState(false);
   const navigate = useNavigate();
 
   // Derived values for backward compatibility
@@ -117,6 +127,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // Silencioso
+    }
+  }, [usuario]);
+
+  /**
+   * PER-18 (LGPD) — carrega o status de consentimento do usuário autenticado.
+   * Fail-open: se a consulta falhar, marca como carregado com pendência falsa
+   * para não prender a navegação (o backend continua exigindo nas APIs).
+   * super_admin é isento (mesma política do middleware backend).
+   * `tipoUsuario` opcional: usado pelo login() antes do estado atualizar.
+   */
+  const loadConsentStatus = useCallback(async (tipoUsuario?: string) => {
+    const tipo = tipoUsuario ?? usuario?.tipo;
+    if (!tipo || tipo === 'super_admin') {
+      setConsentimentoPendente(false);
+      setConsentStatusCarregado(true);
+      return;
+    }
+    try {
+      const { data } = await api.get('/auth/consentimentos/status');
+      setConsentimentoPendente(data?.dados?.consentimentoObrigatorioPendente === true);
+    } catch {
+      setConsentimentoPendente(false);
+    } finally {
+      setConsentStatusCarregado(true);
     }
   }, [usuario]);
 
@@ -200,7 +234,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authState.status === 'RESTORING') {
       const { usuario: user } = authState;
-      
+
+      // PER-18 — verifica pendência de consentimento na restauração de sessão.
+      if (user.tipo !== 'super_admin') {
+        void loadConsentStatus();
+      } else {
+        setConsentimentoPendente(false);
+        setConsentStatusCarregado(true);
+      }
+
       if (user.tipo === 'super_admin') {
         resetarBranding();
         setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
@@ -212,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loadEmpresaBranding();
       }
     }
-  }, [authState, loadEmpresaBranding, resetarBranding]);
+  }, [authState, loadConsentStatus, loadEmpresaBranding, resetarBranding]);
 
   const login = useCallback(async (email: string, senha: string) => {
     const { data } = await api.post('/auth/login', { email, senha });
@@ -225,6 +267,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('loginAt', String(Date.now()));
     localStorage.setItem('usuario', JSON.stringify(user));
 
+    // PER-18 — verifica se o usuário precisa re-consentir os documentos
+    // obrigatórios (gate CONSENT_REQUIRED). super_admin é isento.
+    setConsentimentoPendente(false);
+    setConsentStatusCarregado(user.tipo === 'super_admin');
+
     if (user.tipo === 'super_admin') {
       resetarBranding();
       setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
@@ -232,16 +279,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
       loadEmpresaBranding();
       loadSubscriptionStatus();
+      void loadConsentStatus(user.tipo);
     } else {
       setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
       loadEmpresaBranding();
+      void loadConsentStatus(user.tipo);
     }
 
     // Se o backend sinalizar que deve trocar a senha, redireciona imediatamente
     if (user.trocarSenha) {
       navigate('/trocar-senha', { replace: true });
     }
-  }, [loadEmpresaBranding, loadSubscriptionStatus, navigate, resetarBranding]);
+  }, [loadConsentStatus, loadEmpresaBranding, loadSubscriptionStatus, navigate, resetarBranding]);
 
   const logout = useCallback(async () => {
     try {
@@ -249,6 +298,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       localStorage.clear();
       resetarBranding();
+      setConsentimentoPendente(false);
+      setConsentStatusCarregado(false);
       setAuthState({ status: 'NO_AUTH', isLoading: false });
     }
   }, [resetarBranding]);
@@ -280,27 +331,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isAuthenticated,
       empresaBranding,
+      consentimentoPendente,
+      consentStatusCarregado,
       login,
       logout,
       loadEmpresaBranding,
       loadSubscriptionStatus,
+      loadConsentStatus,
     }}>
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth(): AuthContextType {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth deve ser usado dentro de <AuthProvider>');
-  return ctx;
-}
-
-// Função auxiliar para atualizar localStorage e disparar refresh no contexto
-export function updateLocalUsuario(patch: Partial<UsuarioLogado>) {
-  const user = localStorage.getItem('usuario');
-  if (user) {
-    const parsed = JSON.parse(user);
-    localStorage.setItem('usuario', JSON.stringify({ ...parsed, ...patch }));
-  }
 }

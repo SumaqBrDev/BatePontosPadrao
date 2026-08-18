@@ -63,6 +63,7 @@ model Usuario {
   telefone        String?
   inhabilitado    Boolean            @default(false)
   cargos          FuncionarioCargo[]
+  consentimentos  Consentimento[]
   edicoesFeitas   HistoricoEdicao[]  @relation("EditorRelation")
   professorCursos ProfessorCurso[]
   registros       RegistroPonto[]
@@ -326,4 +327,59 @@ model StripeEvent {
   payload         Json
   
   @@map("tb_stripe_events")
+}
+
+// ── LGPD (PER-18) — registros versionados de documentos legais ──────────
+// Regras:
+// - `conteudoMd`/`hash`/`versao` NUNCA são atualizados após publicação.
+//   Uma nova versão é um novo registro (unique `(tipo, versao)`).
+// - No máximo uma versão `ativo = true` por `tipo` (enforced na aplicação e
+//   com índice único parcial na migração).
+// - O hash é SHA-256 do conteúdo EXATO armazenado em `conteudoMd`.
+model DocumentoLegal {
+  id            String          @id @default(uuid()) @db.Uuid
+  tipo          String          // terms | privacy | cookies | marketing | newsletter
+  slug          String          // identificador público da rota (termos, privacidade, cookies)
+  versao        Int             // começa em 1 e aumenta por tipo
+  titulo        String
+  conteudoMd    String          @map("conteudo_md")
+  hash          String          @db.VarChar(64) // SHA-256 do conteúdo exato
+  vigenteDesde  DateTime        @map("vigente_desde") @db.Timestamptz(6)
+  ativo         Boolean         @default(true)
+  criadoEm      DateTime        @default(now()) @map("criado_em") @db.Timestamptz(6)
+  consentimentos Consentimento[]
+
+  @@unique([tipo, versao], map: "unq_documento_tipo_versao")
+  @@index([tipo, ativo])
+  @@map("tb_documentos_legais")
+}
+
+// ── LGPD (PER-18) — ledger append-only de eventos de consentimento ──────
+// Regras:
+// - Cada decisão (concessão OU revogação) é um novo INSERT. Nunca `update`
+//   nem `delete` de histórico.
+// - Estado atual = último evento por (usuarioId, finalidade, tipo de documento).
+// - `ip_address`/`user_agent` permanecem NULL até aprovação legal explícita.
+model Consentimento {
+  id          String         @id @default(uuid()) @db.Uuid
+  usuarioId   String         @map("usuario_id") @db.Uuid
+  documentoId String         @map("documento_id") @db.Uuid
+  finalidade  String         // service | service_privacy | marketing | newsletter | analytics | advertising
+  baseLegal   String         // base legal aprovada pelo DPO (nunca inferida pela UI)
+  concedido   Boolean        // true = grant event; false = revoke event
+  concedidoEm DateTime?      @map("concedido_em") @db.Timestamptz(6)
+  revogadoEm  DateTime?      @map("revogado_em") @db.Timestamptz(6)
+  origem      String         @default("settings") // signup | settings | reconsent | admin_import
+  locale      String         @default("pt-BR")
+  ipAddress   String?        @map("ip_address")   // SOMENTE após aprovação legal
+  userAgent   String?        @map("user_agent")   // SOMENTE após aprovação legal
+  criadoEm    DateTime       @default(now()) @map("criado_em") @db.Timestamptz(6)
+  usuario     Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  documento   DocumentoLegal @relation(fields: [documentoId], references: [id])
+
+  @@index([usuarioId])
+  @@index([documentoId])
+  @@index([usuarioId, criadoEm])
+  @@index([usuarioId, documentoId, criadoEm])
+  @@map("tb_consentimentos")
 }

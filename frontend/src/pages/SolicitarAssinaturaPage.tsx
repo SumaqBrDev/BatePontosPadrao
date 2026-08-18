@@ -1,9 +1,26 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
-import { btnPrimary, inputCls, labelCls } from '../components/ui';
+import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, ExternalLink } from 'lucide-react';
+import { btnPrimary, inputCls, labelCls, btnOutline } from '../components/ui';
 import api from '../services/api';
+import type { DocumentoLegalPublico } from '../components/LegalDocViewer';
+import { TIPOS_OPCIONAIS } from '../types/consent';
 
+/**
+ * PER-18 (LGPD) — auto-signup com consentimento explícito.
+ *
+ * Regras implementadas (plano, Task 007):
+ * - Consentimento OBRIGATÓRIO (termos + privacidade) começa DESMARCADO em todo
+ *   formulário novo; o envio fica bloqueado até a aceitação explícita.
+ * - Consentimentos OPCIONAIS (marketing, newsletter) são controles separados e
+ *   NUNCA bloqueiam o cadastro.
+ * - A versão dos documentos é carregada do servidor antes do envio; se o
+ *   metadata não carregar, o cadastro é BLOQUEADO com erro recuperável — nunca
+ *   se envia consentimento não verificável.
+ * - O payload envia apenas intenção (tipo + concedido [+ versão como intenção]);
+ *   o servidor resolve a versão vigente e persiste a evidência na MESMA
+ *   transação do cadastro. IP/user-agent NÃO são coletados (aguarda DPO).
+ */
 export default function SolicitarAssinaturaPage() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
@@ -15,6 +32,46 @@ export default function SolicitarAssinaturaPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // LGPD (PER-18) — estado de consentimento
+  const [aceiteObrigatorio, setAceiteObrigatorio] = useState(false);
+  const [opcionais, setOpcionais] = useState<Record<string, boolean>>({
+    marketing: false,
+    newsletter: false,
+  });
+  const [erroConsentimento, setErroConsentimento] = useState('');
+  const [docsLegais, setDocsLegais] = useState<DocumentoLegalPublico[] | null>(null);
+  const [docsLoading, setDocsLoading] = useState(true);
+  const [docsErro, setDocsErro] = useState('');
+
+  /** Carrega o metadata dos documentos legais vigentes (fonte: servidor). */
+  const carregarDocsLegais = useCallback(async () => {
+    setDocsLoading(true);
+    setDocsErro('');
+    try {
+      const { data } = await api.get<{ sucesso: boolean; dados: DocumentoLegalPublico[] }>(
+        '/public/legal-docs'
+      );
+      if (data.sucesso && Array.isArray(data.dados)) {
+        setDocsLegais(data.dados);
+      } else {
+        setDocsLegais(null);
+        setDocsErro('Não foi possível carregar os documentos legais. Tente novamente.');
+      }
+    } catch {
+      setDocsLegais(null);
+      setDocsErro('Não foi possível carregar os documentos legais. Tente novamente.');
+    } finally {
+      setDocsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregarDocsLegais();
+  }, [carregarDocsLegais]);
+
+  const versaoVigente = (tipo: string): number | undefined =>
+    docsLegais?.find((d) => d.tipo === tipo)?.versao;
 
   const validateField = (name: string, value: string): string => {
     switch (name) {
@@ -57,17 +114,43 @@ export default function SolicitarAssinaturaPage() {
     setErrors(prev => ({ ...prev, [name]: validateField(name, formattedValue) }));
   };
 
+  const handleAceiteObrigatorio = (checked: boolean) => {
+    setAceiteObrigatorio(checked);
+    if (checked) setErroConsentimento('');
+  };
+
+  const handleOpcional = (tipo: string, checked: boolean) => {
+    setOpcionais(prev => ({ ...prev, [tipo]: checked }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate all fields
+    // LGPD — nunca enviar sem metadata legal carregada (consentimento verificável)
+    if (docsLoading) {
+      setErrorMessage('Aguarde o carregamento dos documentos legais para continuar.');
+      return;
+    }
+    if (docsErro || !docsLegais) {
+      setErrorMessage('Não foi possível verificar os documentos legais. Tente novamente.');
+      return;
+    }
+
+    // Validação dos campos do formulário
     const newErrors: Record<string, string> = {};
     Object.keys(formData).forEach(key => {
       const error = validateField(key, formData[key as keyof typeof formData]);
       if (error) newErrors[key] = error;
     });
 
-    if (Object.keys(newErrors).length > 0) {
+    // LGPD — aceite obrigatório explícito e desmarcado por padrão
+    if (!aceiteObrigatorio) {
+      setErroConsentimento(
+        'Você precisa aceitar os Termos de Serviço e a Política de Privacidade para criar sua conta.'
+      );
+    }
+
+    if (Object.keys(newErrors).length > 0 || !aceiteObrigatorio) {
       setErrors(newErrors);
       return;
     }
@@ -77,10 +160,25 @@ export default function SolicitarAssinaturaPage() {
 
     try {
       const cpfClean = formData.cpf.replace(/\D/g, '');
+      const versaoTerms = versaoVigente('terms');
+      const versaoPrivacy = versaoVigente('privacy');
+
+      // Intenção de consentimento: o servidor valida e resolve a versão vigente.
+      const consentimentos = [
+        { tipo: 'terms', concedido: aceiteObrigatorio, ...(versaoTerms !== undefined ? { versao: versaoTerms } : {}) },
+        { tipo: 'privacy', concedido: aceiteObrigatorio, ...(versaoPrivacy !== undefined ? { versao: versaoPrivacy } : {}) },
+        ...TIPOS_OPCIONAIS.map(({ tipo }) => ({
+          tipo,
+          concedido: opcionais[tipo] === true,
+        })),
+      ];
+
       await api.post('/public/solicitar-assinatura', {
         email: formData.email,
         nomes: formData.nomes.trim(),
         cpf: cpfClean,
+        consentimentos,
+        locale: 'pt-BR',
       });
 
       setSuccess(true);
@@ -104,7 +202,7 @@ export default function SolicitarAssinaturaPage() {
           </div>
           <h1 className="text-xl font-bold text-slate-900 mb-3">Empresa criada com sucesso!</h1>
           <p className="text-slate-500 text-sm mb-6">
-            Você tem <strong className="text-slate-900">15 dias grátis</strong> para testar o sistema.
+            Você tem <strong className="text-slate-900">1º mês grátis</strong> para testar o sistema.
           </p>
           <p className="text-slate-400 text-xs">Redirecionando para o login...</p>
           <div className="mt-4 size-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
@@ -124,7 +222,7 @@ export default function SolicitarAssinaturaPage() {
             <CreditCard size={24} className="text-primary" />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Solicitar Assinatura</h1>
-          <p className="text-slate-500 text-sm mt-1">Crie sua empresa e ganhe 15 dias grátis</p>
+          <p className="text-slate-500 text-sm mt-1">Crie sua empresa e ganhe 1º mês grátis</p>
         </div>
 
         {errorMessage && (
@@ -134,7 +232,7 @@ export default function SolicitarAssinaturaPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           {/* Email */}
           <div>
             <label htmlFor="email" className={labelCls}>
@@ -214,11 +312,123 @@ export default function SolicitarAssinaturaPage() {
             )}
           </div>
 
-          {/* Submit */}
+          {/* LGPD (PER-18) — consentimento */}
+          <fieldset className="space-y-4 border-t border-slate-200 pt-5">
+            <legend className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ShieldCheck size={16} className="text-primary" />
+              Consentimento (LGPD)
+            </legend>
+
+            {/* Metadados legais — bloqueia envio se não carregar */}
+            {docsLoading && (
+              <p className="flex items-center gap-2 text-xs text-slate-500">
+                <Loader2 size={14} className="animate-spin text-primary" />
+                Carregando documentos legais...
+              </p>
+            )}
+
+            {!docsLoading && (docsErro || !docsLegais) && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="flex items-start gap-2">
+                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                  Não foi possível verificar os documentos legais vigentes. O cadastro fica
+                  bloqueado até a verificação — tente novamente.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void carregarDocsLegais()}
+                  className={`${btnOutline} mt-3 px-3 py-1.5 text-xs`}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+
+            {/* Obrigatório: termos + privacidade (desmarcado por padrão) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aceiteObrigatorio}
+                  onChange={(e) => handleAceiteObrigatorio(e.target.checked)}
+                  disabled={loading || docsLoading || !!docsErro}
+                  aria-describedby={erroConsentimento ? 'erro-consentimento' : undefined}
+                  aria-invalid={!!erroConsentimento}
+                  className="mt-0.5 size-4 rounded border-slate-300 text-primary focus:ring-primary/30"
+                />
+                <span className="text-sm leading-6 text-slate-700">
+                  Li e aceito os{' '}
+                  <a
+                    href="/termos"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+                  >
+                    Termos de Serviço
+                    <ExternalLink size={12} className="ml-1 inline" aria-hidden="true" />
+                  </a>{' '}
+                  e a{' '}
+                  <a
+                    href="/privacidade"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+                  >
+                    Política de Privacidade
+                    <ExternalLink size={12} className="ml-1 inline" aria-hidden="true" />
+                  </a>
+                  . <strong>Obrigatório</strong> para criar a conta.
+                </span>
+              </label>
+              {erroConsentimento && (
+                <p
+                  id="erro-consentimento"
+                  role="alert"
+                  className="mt-2 text-xs text-red-600 flex items-center gap-1"
+                >
+                  <AlertCircle size={12} /> {erroConsentimento}
+                </p>
+              )}
+            </div>
+
+            {/* Opcionais: separados, nunca bloqueiam o cadastro */}
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Comunicações opcionais (não são necessárias para usar o serviço)
+              </p>
+              {TIPOS_OPCIONAIS.map(({ tipo, rotulo, descricao }) => (
+                <label key={tipo} className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={opcionais[tipo] === true}
+                    onChange={(e) => handleOpcional(tipo, e.target.checked)}
+                    disabled={loading || docsLoading}
+                    className="mt-0.5 size-4 rounded border-slate-300 text-primary focus:ring-primary/30"
+                  />
+                  <span className="text-sm leading-6 text-slate-700">
+                    <span className="font-medium">{rotulo}</span>
+                    <span className="block text-xs text-slate-500">{descricao}</span>
+                  </span>
+                </label>
+              ))}
+              <p className="text-[11px] leading-5 text-slate-400">
+                Você pode revogar esses consentimentos a qualquer momento em{' '}
+                <span className="font-medium text-slate-500">Privacidade → Consentimentos</span>{' '}
+                após entrar no sistema. Consulte a{' '}
+                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+                  Política de Cookies
+                </a>{' '}
+                para detalhes.
+              </p>
+            </div>
+          </fieldset>
+
+          {/* Submit — desabilitado enquanto o aceite obrigatório estiver desmarcado */}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !aceiteObrigatorio || docsLoading || !!docsErro}
             className={`${btnPrimary} w-full py-3`}
+            title={aceiteObrigatorio ? undefined : 'Aceite os Termos de Serviço e a Política de Privacidade para continuar'}
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
@@ -237,9 +447,9 @@ export default function SolicitarAssinaturaPage() {
           </p>
           <ul className="text-xs text-slate-500 space-y-1 text-left max-w-xs mx-auto">
             <li className="flex items-center gap-2">✓ Empresa + admin criados instantaneamente</li>
-            <li className="flex items-center gap-2">✓ 15 dias de teste grátis (sem cartão)</li>
+            <li className="flex items-center gap-2">✓ 1º mês grátis (trial de 30 dias, sem cartão)</li>
             <li className="flex items-center gap-2">✓ Acesso total: ponto, relatórios, equipe</li>
-            <li className="flex items-center gap-2">✓ Após trial: R$ 60/mês para continuar</li>
+            <li className="flex items-center gap-2">✓ Após o trial: R$ 450/mês ou R$ 5.100/ano para continuar</li>
           </ul>
         </div>
 

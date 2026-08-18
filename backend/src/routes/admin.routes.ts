@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { autenticar, exigirAdmin, exigirHabilitado } from '../middlewares/auth';
+import { exigirConsentimentoVigente } from '../middlewares/consentimento';
 import {
   listarRelatorioGeral,
   obterRelatorioDetalhado,
@@ -10,6 +11,7 @@ import {
   desativarUsuario,
   preencherDiasFaltantes,
   toggleInhabilitado,
+  listarConsentimentosUsuario,
 } from '../controllers/admin.controller';
 import { exportarExcelAdmin, importarCursoExcel, importarAulasExcel } from '../controllers/excel.controller';
 import {
@@ -48,6 +50,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 
 // Todas as rotas /admin exigem autenticação + role de administrador
 router.use(autenticar, exigirAdmin);
+// PER-18 (LGPD) — gate de re-consentimento para ações administrativas.
+router.use(exigirConsentimentoVigente);
 
 // ── Relatórios ────────────────────────────────────────────────────────
 router.get('/relatorio/geral',               listarRelatorioGeral);
@@ -61,6 +65,8 @@ router.post('/usuarios',                     criarUsuario);
 router.patch('/usuarios/:id',                atualizarUsuario);
 router.patch('/usuarios/:id/inhabilitado',   toggleInhabilitado);
 router.delete('/usuarios/:id',               desativarUsuario);
+// PER-18 (LGPD) — histórico de consentimento do usuário (mesma empresa).
+router.get('/usuarios/:id/consentimentos',   listarConsentimentosUsuario);
 
 // ── Cursos ────────────────────────────────────────────────────────────
 router.get('/cursos',                        listarCursos);

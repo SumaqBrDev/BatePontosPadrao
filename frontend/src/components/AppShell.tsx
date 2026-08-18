@@ -17,8 +17,9 @@ import {
   DollarSign,
   LogOut,
   Menu,
+  ShieldCheck,
 } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { Avatar, StatusPill } from './ui';
 
 interface NavItem {
@@ -35,7 +36,8 @@ function useNavItems(): NavItem[] {
     return [
       { to: '/dashboard', label: 'Ponto', icon: <Fingerprint size={18} /> },
       { to: '/espelho', label: 'Espelho', icon: <CalendarDays size={18} /> },
-      { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} /> },
+      { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} />, section: 'Conta' },
+      { to: '/privacidade/consentimentos', label: 'Privacidade', icon: <ShieldCheck size={18} />, section: 'Conta' },
     ];
   }
   if (role === 'professor') {
@@ -43,7 +45,8 @@ function useNavItems(): NavItem[] {
       { to: '/dashboard', label: 'Ponto', icon: <Fingerprint size={18} /> },
       { to: '/espelho', label: 'Espelho', icon: <CalendarDays size={18} /> },
       { to: '/professor', label: 'Diário', icon: <BookOpen size={18} />, section: 'Pedagógico' },
-      { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} /> },
+      { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} />, section: 'Conta' },
+      { to: '/privacidade/consentimentos', label: 'Privacidade', icon: <ShieldCheck size={18} />, section: 'Conta' },
     ];
   }
   if (role === 'super_admin') {
@@ -64,6 +67,7 @@ function useNavItems(): NavItem[] {
     { to: '/admin/turmas', label: 'Turmas', icon: <GraduationCap size={18} />, section: 'Gestão' },
     { to: '/admin/cargos', label: 'Cargos', icon: <Briefcase size={18} />, section: 'Gestão' },
     { to: '/admin/assinatura', label: 'Assinatura', icon: <CreditCard size={18} />, section: 'Conta' },
+    { to: '/privacidade/consentimentos', label: 'Privacidade', icon: <ShieldCheck size={18} />, section: 'Conta' },
   ];
 }
 
@@ -85,8 +89,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     navigate(to);
     onNavigate?.();
   };
-
-  let lastSection: string | undefined;
 
   return (
     <div className="flex flex-col h-full bg-white border-r border-slate-200">
@@ -119,9 +121,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Navegação principal">
-        {items.map((item) => {
-          const sectionChanged = item.section !== lastSection;
-          lastSection = item.section;
+        {items.map((item, index) => {
+          const sectionChanged = index === 0 || items[index - 1]?.section !== item.section;
           const active = isActive(location.pathname, item.to);
           return (
             <React.Fragment key={item.to}>

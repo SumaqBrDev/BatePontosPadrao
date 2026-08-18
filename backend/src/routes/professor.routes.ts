@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { autenticar, exigirProfessor, exigirHabilitado } from '../middlewares/auth';
+import { exigirConsentimentoVigente } from '../middlewares/consentimento';
 import {
   listarDiarioTurmas,
   obterDiarioTurma,
@@ -13,6 +14,8 @@ const router = Router();
 // D5: leituras (GET) ficam abertas para inabilitados; escritas (PUT) exigem
 // usuário habilitado. Escopo por empresa/professor é feito no controller.
 router.use(autenticar, exigirProfessor);
+// PER-18 (LGPD) — gate de re-consentimento.
+router.use(exigirConsentimentoVigente);
 
 router.get('/turmas',                        listarDiarioTurmas);
 router.get('/turmas/:id',                    obterDiarioTurma);

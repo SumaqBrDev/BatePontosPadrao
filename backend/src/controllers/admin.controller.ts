@@ -310,3 +310,56 @@ export async function toggleInhabilitado(req: Request, res: Response) {
 
   return res.json({ sucesso: true, dados: atualizado });
 }
+
+/**
+ * PER-18 (LGPD) — GET /api/admin/usuarios/:id/consentimentos
+ * Histórico de consentimento de UM usuário, SOMENTE da mesma empresa do admin
+ * autenticado. Acesso cross-tenant → 403. super_admin (plataforma) pode ler
+ * qualquer empresa (mesmo padrão de listarUsuarios). Somente leitura; sem
+ * ipAddress/userAgent (decisão Fase 0 — aguarda DPO).
+ */
+export async function listarConsentimentosUsuario(req: Request, res: Response) {
+  const { id } = req.params;
+  const admin = req.usuario!;
+  const isSuperAdmin = admin.tipo === 'super_admin';
+
+  const alvo = await prisma.usuario.findFirst({
+    where: { id, deletedAt: null },
+    select: { id: true, empresaId: true },
+  });
+  if (!alvo) throw new NotFoundError('Usuário');
+
+  // Regra 7 do plano: NUNCA permitir que admin inspecione outra empresa.
+  if (!isSuperAdmin) {
+    if (!admin.empresaId || alvo.empresaId !== admin.empresaId) {
+      throw new ForbiddenError('Acesso negado: usuário pertence a outra empresa.');
+    }
+  }
+
+  const eventos = await prisma.consentimento.findMany({
+    where: { usuarioId: id },
+    include: {
+      documento: { select: { tipo: true, versao: true, titulo: true, hash: true } },
+    },
+    orderBy: { criadoEm: 'desc' },
+  });
+
+  return res.json({
+    sucesso: true,
+    dados: eventos.map((e) => ({
+      id: e.id,
+      tipo: e.documento.tipo,
+      versao: e.documento.versao,
+      titulo: e.documento.titulo,
+      hash: e.documento.hash,
+      finalidade: e.finalidade,
+      baseLegal: e.baseLegal,
+      concedido: e.concedido,
+      concedidoEm: e.concedidoEm,
+      revogadoEm: e.revogadoEm,
+      origem: e.origem,
+      locale: e.locale,
+      criadoEm: e.criadoEm,
+    })),
+  });
+}

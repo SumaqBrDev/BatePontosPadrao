@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 
 export type Role = 'super_admin' | 'administrador' | 'colaborador' | 'professor';
 
@@ -10,10 +10,17 @@ interface Props {
    * D8). Ainda exigem autenticação e as demais regras (trocarSenha/assinatura).
    */
   whitelist?: string[];
+  /**
+   * PER-18 (LGPD) — pula o gate de re-consentimento. Usado APENAS pela rota de
+   * recuperação `/privacidade/reconsentimento` (e equivalentes), que precisa
+   * ficar acessível exatamente para quem está pendente. Logout, páginas legais
+   * e a rota de troca de senha continuam acessíveis via whitelist/rotas públicas.
+   */
+  skipConsentGate?: boolean;
 }
 
-export default function ProtectedRoute({ allowedRoles, whitelist }: Props) {
-  const { isAuthenticated, isLoading, usuario } = useAuth();
+export default function ProtectedRoute({ allowedRoles, whitelist, skipConsentGate }: Props) {
+  const { isAuthenticated, isLoading, usuario, consentimentoPendente, consentStatusCarregado } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -48,6 +55,38 @@ export default function ProtectedRoute({ allowedRoles, whitelist }: Props) {
   // senão cria loop infinito e tela preta
   if (usuario?.trocarSenha && location.pathname !== '/trocar-senha') {
     return <Navigate to="/trocar-senha" replace />;
+  }
+
+  // PER-18 (LGPD) — gate de re-consentimento para usuários existentes.
+  // - super_admin é isento (mesma política do middleware backend).
+  // - A rota de recuperação (/privacidade/reconsentimento) é a exceção.
+  // - Rotas whitelist (ex.: /trocar-senha) e a própria reconsentimento ficam
+  //   acessíveis para que o usuário nunca fique preso sem recuperação.
+  // - Enquanto o status não carrega, mostramos o spinner (evita "flash" do
+  //   destino para quem está pendente); falha de carregamento é fail-open.
+  const exigeConsentimento = usuario?.tipo !== 'super_admin';
+  const precisaAguardarStatus =
+    exigeConsentimento && !consentStatusCarregado && !skipConsentGate && !naWhitelist;
+
+  if (precisaAguardarStatus) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const consentPendente =
+    exigeConsentimento && consentimentoPendente && !skipConsentGate && !naWhitelist;
+
+  if (consentPendente && location.pathname !== '/privacidade/reconsentimento') {
+    return (
+      <Navigate
+        to="/privacidade/reconsentimento"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    );
   }
 
   // Verificar status de assinatura para administradores

@@ -55,7 +55,7 @@ export function Card({
 export type AccentTone = 'blue' | 'emerald' | 'amber' | 'violet' | 'red' | 'slate';
 
 /** Icon-chip / tint surface per tone. Blue uses the brand primary so it adapts to each empresa's palette. */
-export const ACCENT_CHIP: Record<AccentTone, string> = {
+const ACCENT_CHIP: Record<AccentTone, string> = {
   blue: 'bg-primary/10 text-primary',
   emerald: 'bg-emerald-50 text-emerald-600',
   amber: 'bg-amber-50 text-amber-600',

@@ -561,7 +561,7 @@ export async function exportarRelatorioFinanceiro(req: Request, res: Response) {
     a.currentPeriodEnd?.toISOString() ?? '',
     a.cancelAtPeriodEnd ? 'true' : 'false',
     a.canceledAt?.toISOString() ?? '',
-    '60.00', // Fixed plan price
+    '450.00', // Fixed plan price (monthly anchor; annual ≈ R$425/mês)
   ].join(','));
 
   const csv = [csvHeader, ...csvRows].join('\n');
@@ -608,8 +608,8 @@ export async function obterMetricasFinanceiras(req: Request, res: Response) {
     }),
   ]);
 
-  // MRR: active subscriptions * 60 BRL
-  const mrr = activeAssinaturas * 60;
+  // MRR: active subscriptions * 450 BRL (monthly plan anchor; annual ≈ R$425/mês)
+  const mrr = activeAssinaturas * 450;
 
   // Churn rate
   const activeStartOfMonth = activeAssinaturas + canceledThisMonth; // Approximation

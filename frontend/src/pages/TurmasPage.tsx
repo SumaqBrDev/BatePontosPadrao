@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
@@ -191,7 +191,7 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
       setProfessores(pRes.data.dados);
     }).catch(() => setErro('Erro ao carregar dados auxiliares.'))
     .finally(() => setLoadingDeps(false));
-  }, []);
+  }, [tipo]);
 
   const salvar = async () => {
     setErro('');
@@ -208,8 +208,8 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
       }
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao salvar turma.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao salvar turma.');
     } finally { setSaving(false); }
   };
 
@@ -224,8 +224,8 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
       await api.patch(`/admin/turmas/${turma!.id}/fechar`, { justificativa: justificativa.trim() });
       onSaved();
       onClose();
-    } catch (err: any) {
-      setErro(err?.response?.data?.mensagem || 'Erro ao fechar turma.');
+    } catch (err: unknown) {
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao fechar turma.');
     } finally { setSaving(false); }
   };
 

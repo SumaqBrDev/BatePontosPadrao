@@ -18,7 +18,9 @@ const stripe = new Stripe(stripeKey, {
 
 // Schemas
 const checkoutSchema = z.object({
-  priceId: z.string().optional(),
+  // Plano selecionado na UI: 'monthly' (padrão) ou 'annual'.
+  // Nunca aceitamos priceId arbitrário do cliente — apenas IDs whitelisted via env.
+  plan: z.enum(['monthly', 'annual']).optional().default('monthly'),
 });
 
 const cancelSchema = z.object({
@@ -71,6 +73,9 @@ async function getOrCreateStripeCustomer(empresaId: string): Promise<string> {
 }
 
 // Helper: Get or create Assinatura record
+// Período de teste padrão: 30 dias (primeiro mês grátis)
+const TRIAL_PERIOD_DAYS = 30;
+
 async function getOrCreateAssinatura(empresaId: string, stripeCustomerId: string) {
   let assinatura = await prisma.assinatura.findUnique({
     where: { empresaId },
@@ -83,7 +88,7 @@ async function getOrCreateAssinatura(empresaId: string, stripeCustomerId: string
       select: { trialEndsAt: true, criadoEm: true },
     });
 
-    const trialEndsAt = empresa?.trialEndsAt ?? new Date(empresa!.criadoEm.getTime() + 15 * 24 * 60 * 60 * 1000);
+    const trialEndsAt = empresa?.trialEndsAt ?? new Date(empresa!.criadoEm.getTime() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000);
 
     assinatura = await prisma.assinatura.create({
       data: {
@@ -140,8 +145,8 @@ export async function solicitarAssinatura(req: Request, res: Response) {
       data: {
         nome: `${nomes}'s Company`,
         slug,
-        // trialEndsAt will be 15 days from now by default
-        trialEndsAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+        // trialEndsAt will be 30 days from now by default (primeiro mês grátis)
+        trialEndsAt: new Date(Date.now() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000),
       },
     });
 
@@ -185,7 +190,7 @@ export async function solicitarAssinatura(req: Request, res: Response) {
         empresaId: empresa.id,
         stripeCustomerId: customer.id,
         status: 'trialing',
-        trialEndsAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+        trialEndsAt: new Date(Date.now() + TRIAL_PERIOD_DAYS * 24 * 60 * 60 * 1000),
       },
     });
 
@@ -194,7 +199,7 @@ export async function solicitarAssinatura(req: Request, res: Response) {
 
   return res.status(201).json({
     sucesso: true,
-    mensagem: 'Empresa criada com sucesso! Você tem 15 dias de teste grátis.',
+    mensagem: 'Empresa criada com sucesso! Você tem 30 dias de teste grátis (primeiro mês grátis).',
     dados: {
       empresaId: resultado.empresa.id,
       trialEndsAt: resultado.assinatura.trialEndsAt,
@@ -209,15 +214,40 @@ export async function criarCheckoutSession(req: Request, res: Response) {
     throw new ForbiddenError('Apenas administradores podem criar sessão de checkout.');
   }
 
-  const { priceId } = checkoutSchema.parse(req.body);
-  const priceIdFinal = priceId ?? process.env.STRIPE_PRICE_ID;
+  const { plan } = checkoutSchema.parse(req.body);
+
+  // Apenas IDs de preço whitelisted via ambiente — nunca confiar em priceId enviado pelo cliente.
+  // STRIPE_PRICE_ID é mantido como fallback do plano mensal (compatibilidade reversa).
+  const monthlyPriceId = process.env.STRIPE_MONTHLY_PRICE_ID ?? process.env.STRIPE_PRICE_ID;
+  const priceIdFinal = plan === 'annual' ? process.env.STRIPE_ANNUAL_PRICE_ID : monthlyPriceId;
 
   if (!priceIdFinal) {
-    throw new ValidationError('Price ID não configurado. Configure STRIPE_PRICE_ID no backend.');
+    throw new ValidationError(
+      plan === 'annual'
+        ? 'Price ID anual não configurado. Configure STRIPE_ANNUAL_PRICE_ID no backend.'
+        : 'Price ID não configurado. Configure STRIPE_MONTHLY_PRICE_ID (ou STRIPE_PRICE_ID) no backend.'
+    );
   }
 
   const stripeCustomerId = await getOrCreateStripeCustomer(usuario.empresaId!);
-  await getOrCreateAssinatura(usuario.empresaId!, stripeCustomerId);
+  const assinaturaExistente = await prisma.assinatura.findUnique({
+    where: { empresaId: usuario.empresaId! },
+  });
+  const assinatura = await getOrCreateAssinatura(usuario.empresaId!, stripeCustomerId);
+
+  // The free month is a one-time benefit. If the account already has an
+  // active or expired trial, or has ever had a Stripe subscription, do not
+  // grant another trial on a new Checkout Session.
+  const now = new Date();
+  const trialEnd = assinaturaExistente
+    && assinaturaExistente.status === 'trialing'
+    && !assinaturaExistente.stripeSubscriptionId
+    && assinaturaExistente.trialEndsAt
+    && assinaturaExistente.trialEndsAt > now
+    ? assinaturaExistente.trialEndsAt
+    : !assinaturaExistente && assinatura.trialEndsAt && assinatura.trialEndsAt > now
+      ? assinatura.trialEndsAt
+      : null;
 
   const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
 
@@ -231,8 +261,12 @@ export async function criarCheckoutSession(req: Request, res: Response) {
       empresaId: usuario.empresaId!,
     },
     subscription_data: {
+      // First month free only once. Reuse an existing account trial end when
+      // signup already started the free period; otherwise no trial is granted.
+      ...(trialEnd ? { trial_end: Math.floor(trialEnd.getTime() / 1000) } : {}),
       metadata: {
         empresaId: usuario.empresaId!,
+        plan,
       },
     },
     allow_promotion_codes: true,
