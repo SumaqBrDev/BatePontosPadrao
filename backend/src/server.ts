@@ -30,6 +30,8 @@ const allowedOrigins = Array.from(new Set([
   'http://127.0.0.1:8082',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'https://educore360.netlify.app',
+  'https://bate-pontos-padrao.netlify.app',
 ]));
 
 // Patterns for dynamic origins that can't be listed statically (e.g. Cloudflare Tunnel)
