@@ -27,6 +27,7 @@ const solicitarAssinaturaSchema = z.object({
   email: z.string().email('E-mail inválido.'),
   nomes: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
   cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.').refine(validarCPF, { message: 'CPF inválido.' }),
+  senha: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
   consentimentos: z.array(consentimentoItemSchema).min(1, 'Consentimentos são obrigatórios (LGPD).'),
   locale: z.string().min(2).max(10).optional(),
 });
@@ -163,7 +164,7 @@ export async function solicitarAssinatura(req: Request, res: Response) {
         nomeCompleto: body.nomes.trim(),
         email: body.email,
         cpf: body.cpf,
-        senhaHash: await bcrypt.hash(randomUUID().slice(0, 12), 12),
+        senhaHash: await bcrypt.hash(body.senha, 12),
         tipo: 'administrador',
         trocarSenha: true,
         empresaId: empresa.id,
@@ -214,7 +215,7 @@ export async function solicitarAssinatura(req: Request, res: Response) {
 
   return res.status(201).json({
     sucesso: true,
-    mensagem: 'Empresa criada com sucesso! Verifique seu e-mail para acessar.',
+    mensagem: 'Empresa criada com sucesso! Use o e-mail e a senha definidos para acessar.',
     dados: {
       empresaId: resultado.empresa.id,
       empresaNome: resultado.empresa.nome,

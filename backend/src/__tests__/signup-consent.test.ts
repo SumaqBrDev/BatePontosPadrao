@@ -40,6 +40,7 @@ function baseBody(overrides: Record<string, unknown> = {}): Record<string, unkno
     email: 'novo@empresa.com.br',
     nomes: 'Novo Administrador',
     cpf: '52998224725', // CPF válido
+    senha: 'Senha1234',
     consentimentos: [
       { tipo: 'terms', concedido: true },
       { tipo: 'privacy', concedido: true },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, Lock } from 'lucide-react';
 import { btnPrimary, inputCls, labelCls, btnOutline } from '../components/ui';
 import api from '../services/api';
 import type { DocumentoLegalPublico } from '../components/LegalDocViewer';
@@ -27,6 +27,7 @@ export default function SolicitarAssinaturaPage() {
     email: '',
     nomes: '',
     cpf: '',
+    senha: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -86,6 +87,10 @@ export default function SolicitarAssinaturaPage() {
       case 'cpf':
         if (!value) return 'CPF é obrigatório';
         if (!/^\d{11}$/.test(value.replace(/\D/g, ''))) return 'CPF deve ter 11 dígitos';
+        return '';
+      case 'senha':
+        if (!value) return 'Senha é obrigatória';
+        if (value.length < 8) return 'Senha deve ter ao menos 8 caracteres';
         return '';
       default:
         return '';
@@ -177,6 +182,7 @@ export default function SolicitarAssinaturaPage() {
         email: formData.email,
         nomes: formData.nomes.trim(),
         cpf: cpfClean,
+        senha: formData.senha,
         consentimentos,
         locale: 'pt-BR',
       });
@@ -203,6 +209,9 @@ export default function SolicitarAssinaturaPage() {
           <h1 className="text-xl font-bold text-slate-900 mb-3">Empresa criada com sucesso!</h1>
           <p className="text-slate-500 text-sm mb-6">
             Você tem <strong className="text-slate-900">1º mês grátis</strong> para testar o sistema.
+          </p>
+          <p className="text-slate-500 text-sm mb-2">
+            Use o e-mail e a senha que você acabou de definir.
           </p>
           <p className="text-slate-400 text-xs">Redirecionando para o login...</p>
           <div className="mt-4 size-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
@@ -308,6 +317,32 @@ export default function SolicitarAssinaturaPage() {
             {errors.cpf && (
               <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                 <AlertCircle size={12} /> {errors.cpf}
+              </p>
+            )}
+          </div>
+
+          {/* Senha */}
+          <div>
+            <label htmlFor="senha" className={labelCls}>
+              Senha inicial
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-slate-400" />
+              <input
+                id="senha"
+                name="senha"
+                type="password"
+                value={formData.senha}
+                onChange={handleChange}
+                className={`${inputCls} pl-10 ${fieldError('senha') ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15' : ''}`}
+                placeholder="Mínimo 8 caracteres"
+                autoComplete="new-password"
+                disabled={loading}
+              />
+            </div>
+            {errors.senha && (
+              <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+                <AlertCircle size={12} /> {errors.senha}
               </p>
             )}
           </div>
@@ -444,6 +479,7 @@ export default function SolicitarAssinaturaPage() {
             <li className="flex items-center gap-2">✓ 1º mês grátis (trial de 30 dias, sem cartão)</li>
             <li className="flex items-center gap-2">✓ Acesso total: ponto, relatórios, equipe</li>
             <li className="flex items-center gap-2">✓ Após o trial: R$ 450/mês ou R$ 5.100/ano para continuar</li>
+            <li className="flex items-center gap-2">✓ O acesso inicial usa a senha definida no formulário</li>
           </ul>
         </div>
 

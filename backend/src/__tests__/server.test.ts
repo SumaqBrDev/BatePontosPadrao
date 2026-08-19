@@ -23,6 +23,16 @@ describe('Server API', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
     expect(res.body).toHaveProperty('timestamp');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+  });
+
+  it('Rejeita origem CORS não permitida com 403', async () => {
+    const res = await request(app)
+      .get('/health')
+      .set('Origin', 'https://evil.example.com');
+
+    expect(res.status).toBe(403);
+    expect(res.body.codigo).toBe('CORS_NOT_ALLOWED');
   });
 
   it('Retorna erro 404 para rota inexistente', async () => {

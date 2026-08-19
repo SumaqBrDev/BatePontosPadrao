@@ -9,7 +9,7 @@ import { Card, inputCls, labelCls, btnPrimary, btnGhost } from '../components/ui
 import { Save, Upload, Trash2, Building2, ShieldCheck, Palette, Clock } from 'lucide-react';
 import { validarCPF } from '../utils/cpf';
 
-const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
+const MAX_LOGO_SIZE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
 
 const novaEmpresaSchema = z.object({
@@ -82,7 +82,7 @@ export default function SuperAdminEmpresaForm() {
       return;
     }
     if (file.size > MAX_LOGO_SIZE_BYTES) {
-      setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo: 2MB.`);
+      setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo: 5MB.`);
       return;
     }
     const reader = new FileReader();
@@ -288,7 +288,7 @@ export default function SuperAdminEmpresaForm() {
               />
               <Upload size={24} className="mx-auto mb-2 opacity-40" />
               <p className="font-semibold text-xs text-slate-600">Clique ou arraste uma imagem</p>
-              <p className="text-[11px] text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 2MB</p>
+              <p className="text-[11px] text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
             </div>
 
             <div className="flex items-center gap-2">

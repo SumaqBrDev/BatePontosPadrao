@@ -16,12 +16,13 @@ import superAdminRoutes from './routes/superadmin.routes';
 import stripeRoutes from './routes/stripe.routes';
 import publicRoutes from './routes/public.routes';
 import { errorHandler } from './middlewares/errorHandler';
+import { ForbiddenError } from './utils/errors';
 import { exigirAssinaturaAtiva } from './middlewares/assinatura';
 
 const app = express();
 
 // ── Security Headers ────────────────────────────────────────────────
-app.use(helmet());
+app.use(helmet({ frameguard: { action: 'deny' } }));
 
 // ── CORS ─────────────────────────────────────────────────────────────
 const allowedOrigins = Array.from(new Set([
@@ -48,7 +49,7 @@ app.use(cors({
     if (allowedOrigins.includes(origin)) return callback(null, true);
     // Check dynamic patterns (Cloudflare Tunnel subdomains)
     if (allowedOriginPatterns.some(p => p.test(origin))) return callback(null, true);
-    callback(new Error(`Origem ${origin} não permitida pelo CORS.`));
+    callback(new ForbiddenError(`Origem ${origin} não permitida pelo CORS.`, 'CORS_NOT_ALLOWED'));
   },
   credentials: true,
 }));

@@ -17,7 +17,7 @@ interface EmpresaConfig {
   fusoHorario: string;
 }
 
-const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+const MAX_LOGO_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
 
 type TabId = 'branding' | 'jornada' | 'info';
@@ -73,7 +73,7 @@ export default function EmpresaConfigPage() {
     }
 
     if (file.size > MAX_LOGO_SIZE_BYTES) {
-      setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo permitido: 2MB.`);
+      setErro(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo permitido: 5MB.`);
       return;
     }
 
@@ -251,7 +251,7 @@ export default function EmpresaConfigPage() {
                       />
                       <Upload size={24} className="mx-auto mb-2 opacity-50" />
                       <p className="font-medium text-xs">Clique ou arraste uma imagem para enviar</p>
-                      <p className="text-xs text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 2MB</p>
+                      <p className="text-xs text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
                     </div>
 
                     <div className="flex items-center gap-2">
