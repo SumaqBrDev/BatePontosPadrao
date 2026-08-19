@@ -392,37 +392,95 @@ export async function listarEmpresasFinanceiro(req: Request, res: Response) {
     page = '1',
     limit = '20',
     status,
+    search,
+    dateFrom,
+    dateTo,
     trialEndFrom,
     trialEndTo,
     periodEndFrom,
     periodEndTo,
-    search,
+    sort_by,
+    sort_dir,
   } = req.query;
 
   const pageNum = Math.max(1, parseInt(page as string, 10));
   const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10)));
   const skip = (pageNum - 1) * limitNum;
 
-  // Build where clause for assinaturas
   const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
-  
+  const searchTerm = typeof search === 'string' ? search.trim() : '';
+  const andClauses: Prisma.AssinaturaWhereInput[] = [];
+
   if (status) {
     assinaturaWhere.status = status as any;
   }
-  
-  if (trialEndFrom || trialEndTo) {
-    assinaturaWhere.trialEndsAt = {};
-    if (trialEndFrom) (assinaturaWhere.trialEndsAt as any).gte = new Date(trialEndFrom as string);
-    if (trialEndTo) (assinaturaWhere.trialEndsAt as any).lte = new Date(trialEndTo as string);
+
+  const normalizedTrialFrom = (trialEndFrom ?? dateFrom) as string | undefined;
+  const normalizedTrialTo = (trialEndTo ?? dateTo) as string | undefined;
+  const normalizedPeriodFrom = (periodEndFrom ?? dateFrom) as string | undefined;
+  const normalizedPeriodTo = (periodEndTo ?? dateTo) as string | undefined;
+
+  if (normalizedTrialFrom || normalizedTrialTo) {
+    assinaturaWhere.OR = [
+      {
+        trialEndsAt: {
+          ...(normalizedTrialFrom ? { gte: new Date(normalizedTrialFrom) } : {}),
+          ...(normalizedTrialTo ? { lte: new Date(normalizedTrialTo) } : {}),
+        },
+      },
+      {
+        currentPeriodEnd: {
+          ...(normalizedPeriodFrom ? { gte: new Date(normalizedPeriodFrom) } : {}),
+          ...(normalizedPeriodTo ? { lte: new Date(normalizedPeriodTo) } : {}),
+        },
+      },
+    ];
   }
 
-  if (periodEndFrom || periodEndTo) {
-    assinaturaWhere.currentPeriodEnd = {};
-    if (periodEndFrom) (assinaturaWhere.currentPeriodEnd as any).gte = new Date(periodEndFrom as string);
-    if (periodEndTo) (assinaturaWhere.currentPeriodEnd as any).lte = new Date(periodEndTo as string);
+  if (searchTerm) {
+    andClauses.push({
+      OR: [
+        { stripeCustomerId: { contains: searchTerm, mode: 'insensitive' } },
+        { stripeSubscriptionId: { contains: searchTerm, mode: 'insensitive' } },
+        {
+          empresa: {
+            is: {
+              OR: [
+                { nome: { contains: searchTerm, mode: 'insensitive' } },
+                { slug: { contains: searchTerm, mode: 'insensitive' } },
+                {
+                  usuarios: {
+                    some: {
+                      OR: [
+                        { email: { contains: searchTerm, mode: 'insensitive' } },
+                        { nomeCompleto: { contains: searchTerm, mode: 'insensitive' } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
   }
 
-  // Get assinaturas with empresa info
+  if (andClauses.length) {
+    assinaturaWhere.AND = andClauses;
+  }
+
+  const allowedSortFields: Record<string, Prisma.AssinaturaOrderByWithRelationInput> = {
+    status: { status: sort_dir === 'desc' ? 'desc' : 'asc' },
+    trialEndsAt: { trialEndsAt: sort_dir === 'desc' ? 'desc' : 'asc' },
+    currentPeriodEnd: { currentPeriodEnd: sort_dir === 'desc' ? 'desc' : 'asc' },
+    criadoEm: { criadoEm: sort_dir === 'desc' ? 'desc' : 'asc' },
+    empresaNome: { empresa: { nome: sort_dir === 'desc' ? 'desc' : 'asc' } },
+    empresaSlug: { empresa: { slug: sort_dir === 'desc' ? 'desc' : 'asc' } },
+  };
+
+  const orderBy = (typeof sort_by === 'string' && allowedSortFields[sort_by]) ? allowedSortFields[sort_by] : { criadoEm: 'desc' as const };
+
   const [assinaturas, total] = await Promise.all([
     prisma.assinatura.findMany({
       where: assinaturaWhere,
@@ -442,7 +500,7 @@ export async function listarEmpresasFinanceiro(req: Request, res: Response) {
           },
         },
       },
-      orderBy: { criadoEm: 'desc' },
+      orderBy,
       skip,
       take: limitNum,
     }),
@@ -494,19 +552,67 @@ export async function listarEmpresasFinanceiro(req: Request, res: Response) {
 // GET /api/super/empresas/financiero/export
 // CSV export of financial report
 export async function exportarRelatorioFinanceiro(req: Request, res: Response) {
-  const { status, trialEndFrom, trialEndTo, periodEndFrom, periodEndTo } = req.query;
+  const { status, search, dateFrom, dateTo, trialEndFrom, trialEndTo, periodEndFrom, periodEndTo } = req.query;
 
   const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
+  const searchTerm = typeof search === 'string' ? search.trim() : '';
+  const andClauses: Prisma.AssinaturaWhereInput[] = [];
+
   if (status) assinaturaWhere.status = status as any;
-  if (trialEndFrom || trialEndTo) {
-    assinaturaWhere.trialEndsAt = {};
-    if (trialEndFrom) (assinaturaWhere.trialEndsAt as any).gte = new Date(trialEndFrom as string);
-    if (trialEndTo) (assinaturaWhere.trialEndsAt as any).lte = new Date(trialEndTo as string);
+
+  const normalizedTrialFrom = (trialEndFrom ?? dateFrom) as string | undefined;
+  const normalizedTrialTo = (trialEndTo ?? dateTo) as string | undefined;
+  const normalizedPeriodFrom = (periodEndFrom ?? dateFrom) as string | undefined;
+  const normalizedPeriodTo = (periodEndTo ?? dateTo) as string | undefined;
+
+  if (normalizedTrialFrom || normalizedTrialTo) {
+    assinaturaWhere.OR = [
+      {
+        trialEndsAt: {
+          ...(normalizedTrialFrom ? { gte: new Date(normalizedTrialFrom) } : {}),
+          ...(normalizedTrialTo ? { lte: new Date(normalizedTrialTo) } : {}),
+        },
+      },
+      {
+        currentPeriodEnd: {
+          ...(normalizedPeriodFrom ? { gte: new Date(normalizedPeriodFrom) } : {}),
+          ...(normalizedPeriodTo ? { lte: new Date(normalizedPeriodTo) } : {}),
+        },
+      },
+    ];
   }
-  if (periodEndFrom || periodEndTo) {
-    assinaturaWhere.currentPeriodEnd = {};
-    if (periodEndFrom) (assinaturaWhere.currentPeriodEnd as any).gte = new Date(periodEndFrom as string);
-    if (periodEndTo) (assinaturaWhere.currentPeriodEnd as any).lte = new Date(periodEndTo as string);
+
+  if (searchTerm) {
+    andClauses.push({
+      OR: [
+        { stripeCustomerId: { contains: searchTerm, mode: 'insensitive' } },
+        { stripeSubscriptionId: { contains: searchTerm, mode: 'insensitive' } },
+        {
+          empresa: {
+            is: {
+              OR: [
+                { nome: { contains: searchTerm, mode: 'insensitive' } },
+                { slug: { contains: searchTerm, mode: 'insensitive' } },
+                {
+                  usuarios: {
+                    some: {
+                      OR: [
+                        { email: { contains: searchTerm, mode: 'insensitive' } },
+                        { nomeCompleto: { contains: searchTerm, mode: 'insensitive' } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+  }
+
+  if (andClauses.length) {
+    assinaturaWhere.AND = andClauses;
   }
 
   const assinaturas = await prisma.assinatura.findMany({
