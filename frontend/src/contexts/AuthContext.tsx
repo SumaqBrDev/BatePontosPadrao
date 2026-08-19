@@ -4,6 +4,25 @@ import api from '../services/api';
 import { applyPalette, resetPalette } from '../utils/palette';
 import { AuthContext } from './useAuth';
 
+const LOGIN_RETRY_DELAY_MS = 1500;
+const LOGIN_TIMEOUT_MS = 30000;
+const LOGIN_MAX_ATTEMPTS = 3;
+
+function wait(ms: number) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function isTransientLoginError(error: unknown) {
+  const err = error as {
+    code?: string;
+    response?: { status?: number };
+  };
+
+  if (err.code === 'ECONNABORTED') return true;
+  const status = err.response?.status;
+  return typeof status === 'number' && status >= 500;
+}
+
 export interface UsuarioLogado {
   id: string;
   nome: string;
@@ -257,39 +276,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [authState, loadConsentStatus, loadEmpresaBranding, resetarBranding]);
 
   const login = useCallback(async (email: string, senha: string) => {
-    const { data } = await api.post('/auth/login', { email, senha });
-    const { accessToken, refreshToken, usuario: user } = data.dados;
+    let lastError: unknown;
 
-    // D1 — cunha o loginAt no momento do login; o timer absoluto de 10 min
-    // usa exatamente este valor (nunca desliza com refresh).
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('loginAt', String(Date.now()));
-    localStorage.setItem('usuario', JSON.stringify(user));
+    for (let attempt = 1; attempt <= LOGIN_MAX_ATTEMPTS; attempt += 1) {
+      try {
+        const { data } = await api.post('/auth/login', { email, senha }, { timeout: LOGIN_TIMEOUT_MS });
+        const { accessToken, refreshToken, usuario: user } = data.dados;
 
-    // PER-18 — verifica se o usuário precisa re-consentir os documentos
-    // obrigatórios (gate CONSENT_REQUIRED). super_admin é isento.
-    setConsentimentoPendente(false);
-    setConsentStatusCarregado(user.tipo === 'super_admin');
+        // D1 — cunha o loginAt no momento do login; o timer absoluto de 10 min
+        // usa exatamente este valor (nunca desliza com refresh).
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', refreshToken);
+        localStorage.setItem('loginAt', String(Date.now()));
+        localStorage.setItem('usuario', JSON.stringify(user));
 
-    if (user.tipo === 'super_admin') {
-      resetarBranding();
-      setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
-    } else if (user.tipo === 'administrador') {
-      setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
-      loadEmpresaBranding();
-      loadSubscriptionStatus();
-      void loadConsentStatus(user.tipo);
-    } else {
-      setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
-      loadEmpresaBranding();
-      void loadConsentStatus(user.tipo);
+        // PER-18 — verifica se o usuário precisa re-consentir os documentos
+        // obrigatórios (gate CONSENT_REQUIRED). super_admin é isento.
+        setConsentimentoPendente(false);
+        setConsentStatusCarregado(user.tipo === 'super_admin');
+
+        if (user.tipo === 'super_admin') {
+          resetarBranding();
+          setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
+        } else if (user.tipo === 'administrador') {
+          setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
+          loadEmpresaBranding();
+          loadSubscriptionStatus();
+          void loadConsentStatus(user.tipo);
+        } else {
+          setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
+          loadEmpresaBranding();
+          void loadConsentStatus(user.tipo);
+        }
+
+        // Se o backend sinalizar que deve trocar a senha, redireciona imediatamente
+        if (user.trocarSenha) {
+          navigate('/trocar-senha', { replace: true });
+        }
+        return;
+      } catch (error) {
+        lastError = error;
+        if (!isTransientLoginError(error) || attempt === LOGIN_MAX_ATTEMPTS) {
+          throw error;
+        }
+        await wait(LOGIN_RETRY_DELAY_MS * attempt);
+      }
     }
 
-    // Se o backend sinalizar que deve trocar a senha, redireciona imediatamente
-    if (user.trocarSenha) {
-      navigate('/trocar-senha', { replace: true });
-    }
+    throw lastError;
   }, [loadConsentStatus, loadEmpresaBranding, loadSubscriptionStatus, navigate, resetarBranding]);
 
   const logout = useCallback(async () => {

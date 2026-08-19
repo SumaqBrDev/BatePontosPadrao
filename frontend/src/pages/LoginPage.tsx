@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, LogIn, CheckCircle2, Clock3, LayoutDashboard, Users } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
+import api from '../services/api';
 import { resetPalette, forceBatePontosDefaults } from '../utils/palette';
 import BrandMark from '../components/BrandMark';
 
@@ -32,6 +33,7 @@ export default function LoginPage() {
   useEffect(() => {
     resetPalette();
     forceBatePontosDefaults();
+    void api.get('/health', { timeout: 5000 }).catch(() => undefined);
   }, []);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
