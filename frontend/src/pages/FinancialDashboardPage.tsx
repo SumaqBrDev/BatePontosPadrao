@@ -22,6 +22,7 @@ interface EmpresaFinanceira {
   nome: string;
   slug: string;
   adminEmail: string;
+  adminNome: string | null;
   status: string;
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
@@ -122,7 +123,22 @@ export default function FinancialDashboardPage() {
       const { data } = await api.get(`/super/empresas/financiero?${params}`);
       if (data.sucesso && data.dados) {
         const pagination = data.paginacao || data.dados;
-        setEmpresas(Array.isArray(data.dados) ? data.dados : data.dados.items || []);
+        const rawItems = Array.isArray(data.dados) ? data.dados : data.dados.items || [];
+        setEmpresas(rawItems.map((item: Record<string, unknown>) => ({
+          id: String(item.id ?? ''),
+          nome: String(item.empresaNome ?? item.nome ?? item.empresa_nome ?? 'Sem nome'),
+          slug: String(item.empresaSlug ?? item.slug ?? ''),
+          adminEmail: String(item.adminEmail ?? item.admin_email ?? ''),
+          adminNome: item.adminNome ? String(item.adminNome) : null,
+          status: String(item.status ?? 'unknown'),
+          trialEndsAt: item.trialEndsAt ? String(item.trialEndsAt) : null,
+          currentPeriodEnd: item.currentPeriodEnd ? String(item.currentPeriodEnd) : null,
+          nextBillingDate: item.nextChargeDate ? String(item.nextChargeDate) : null,
+          lastPaymentDate: item.lastPaymentDate ? String(item.lastPaymentDate) : null,
+          amountPaid: Number(item.amountPaid ?? 0),
+          stripeCustomerId: String(item.stripeCustomerId ?? ''),
+          stripeSubscriptionId: item.stripeSubscriptionId ? String(item.stripeSubscriptionId) : null,
+        })));
         setTotalItems(pagination.total || 0);
         setTotalPages(pagination.totalPages || 1);
       }
@@ -408,7 +424,7 @@ export default function FinancialDashboardPage() {
                           <td className="p-4 pl-6">
                             <div className="flex items-center gap-3">
                               <div className="size-9 rounded-lg flex items-center justify-center text-xs font-bold bg-primary/10 text-primary">
-                                {emp.nome.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                                {(emp.nome || 'Sem nome').split(' ').filter(Boolean).map(n => n[0]).slice(0, 2).join('') || 'FN'}
                               </div>
                               <div>
                                 <p className="text-sm font-medium text-slate-900">{emp.nome}</p>
