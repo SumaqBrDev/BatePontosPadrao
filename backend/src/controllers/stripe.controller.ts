@@ -466,11 +466,31 @@ async function handleStripeEvent(event: Stripe.Event) {
   }
 }
 
+function getSubscriptionPeriod(subscription: Stripe.Subscription) {
+  const sub = subscription as any;
+  const firstItem = sub.items?.data?.[0] ?? {};
+  const startSeconds = sub.current_period_start
+    ?? firstItem.current_period_start
+    ?? sub.start_date
+    ?? Math.floor(Date.now() / 1000);
+  const endSeconds = sub.current_period_end
+    ?? firstItem.current_period_end
+    ?? sub.trial_end
+    ?? sub.billing_cycle_anchor
+    ?? startSeconds;
+
+  return {
+    currentPeriodStart: new Date(startSeconds * 1000),
+    currentPeriodEnd: new Date(endSeconds * 1000),
+  };
+}
+
 async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
   const subscriptionId = (invoice as any).subscription as string;
   if (!subscriptionId) return;
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscriptionPeriod = getSubscriptionPeriod(subscription);
   const empresaId = subscription.metadata.empresaId;
 
   if (!empresaId) return;
@@ -480,8 +500,8 @@ async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
     data: {
       status: 'active',
       stripeSubscriptionId: subscription.id,
-      currentPeriodStart: new Date((subscription as any).current_period_start * 1000),
-      currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+      currentPeriodStart: subscriptionPeriod.currentPeriodStart,
+      currentPeriodEnd: subscriptionPeriod.currentPeriodEnd,
       cancelAtPeriodEnd: (subscription as any).cancel_at_period_end,
       trialEndsAt: (subscription as any).trial_end ? new Date((subscription as any).trial_end * 1000) : null,
     },
@@ -499,6 +519,7 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
   if (!subscriptionId) return;
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscriptionPeriod = getSubscriptionPeriod(subscription);
   const empresaId = subscription.metadata.empresaId;
 
   if (!empresaId) return;
@@ -507,8 +528,8 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
     where: { empresaId },
     data: {
       status: 'past_due',
-      currentPeriodStart: new Date((subscription as any).current_period_start * 1000),
-      currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+      currentPeriodStart: subscriptionPeriod.currentPeriodStart,
+      currentPeriodEnd: subscriptionPeriod.currentPeriodEnd,
       cancelAtPeriodEnd: (subscription as any).cancel_at_period_end,
     },
   });
@@ -529,7 +550,7 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   };
 
   const newStatus = statusMap[subscription.status] ?? 'incomplete';
-
+  const subscriptionPeriod = getSubscriptionPeriod(subscription);
   const sub = subscription as any;
 
   await prisma.assinatura.update({
@@ -537,8 +558,8 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
     data: {
       status: newStatus,
       stripeSubscriptionId: subscription.id,
-      currentPeriodStart: new Date(sub.current_period_start * 1000),
-      currentPeriodEnd: new Date(sub.current_period_end * 1000),
+      currentPeriodStart: subscriptionPeriod.currentPeriodStart,
+      currentPeriodEnd: subscriptionPeriod.currentPeriodEnd,
       cancelAtPeriodEnd: sub.cancel_at_period_end,
       trialEndsAt: sub.trial_end ? new Date(sub.trial_end * 1000) : null,
       canceledAt: sub.canceled_at ? new Date(sub.canceled_at * 1000) : null,
@@ -566,6 +587,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   const sub = subscription as any;
+  const subscriptionPeriod = getSubscriptionPeriod(subscription);
   const empresaId = sub.metadata?.empresaId;
   if (!empresaId) return;
 
@@ -574,8 +596,8 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     data: {
       status: 'active',
       stripeSubscriptionId: subscription.id,
-      currentPeriodStart: new Date(sub.current_period_start * 1000),
-      currentPeriodEnd: new Date(sub.current_period_end * 1000),
+      currentPeriodStart: subscriptionPeriod.currentPeriodStart,
+      currentPeriodEnd: subscriptionPeriod.currentPeriodEnd,
       cancelAtPeriodEnd: sub.cancel_at_period_end,
       trialEndsAt: sub.trial_end ? new Date(sub.trial_end * 1000) : null,
     },
