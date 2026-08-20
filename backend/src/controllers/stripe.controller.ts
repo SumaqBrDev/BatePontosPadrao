@@ -446,6 +446,7 @@ async function handleStripeEvent(event: Stripe.Event) {
       await handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
       break;
     case 'invoice.payment_succeeded':
+    case 'invoice.paid':
       await handlePaymentSucceeded(event.data.object as Stripe.Invoice);
       break;
     case 'invoice.payment_failed':
