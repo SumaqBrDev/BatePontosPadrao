@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import { z } from 'zod';
+import { stripHtml } from '../utils/sanitize';
 
 const atualizarConfigAdminSchema = z.object({
   logoUrl: z.string().max(5000000, 'Logo muito grande (máx 5MB).').optional().nullable(),
@@ -11,7 +12,7 @@ const atualizarConfigAdminSchema = z.object({
 });
 
 const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
-  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').optional(),
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').transform(s => stripHtml(s) ?? '').optional(),
 });
 
 /**

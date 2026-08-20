@@ -1,21 +1,22 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
-import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
+import { NotFoundError, ValidationError, ForbiddenError, ConflictError } from '../utils/errors';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { validarCPF } from '../utils/cpf';
+import { stripHtml } from '../utils/sanitize';
 
 const criarUsuarioSchema = z.object({
-  nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
+  nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.').transform(s => stripHtml(s) ?? ''),
   cpf:          z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
-  email:        z.string().email('E-mail inválido.'),
+  email:        z.string().email('E-mail inválido.').toLowerCase(),
   tipo:         z.enum(['administrador', 'colaborador']).default('colaborador'),
   senhaInicial: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
 });
 
 const atualizarUsuarioSchema = z.object({
-  nomeCompleto: z.string().min(3).optional(),
-  email:        z.string().email().optional(),
+  nomeCompleto: z.string().min(3).transform(s => stripHtml(s) ?? '').optional(),
+  email:        z.string().email().toLowerCase().optional(),
   tipo:         z.enum(['administrador', 'colaborador']).optional(),
   ativo:        z.boolean().optional(),
 });
@@ -101,6 +102,16 @@ export async function listarUsuarios(req: Request, res: Response) {
 export async function criarUsuario(req: Request, res: Response) {
   const body = criarUsuarioSchema.parse(req.body);
 
+  // D5 — enforce email uniqueness globally (including soft-deleted rows),
+  // matching the existing CPF uniqueness contract.
+  const existingByEmail = await prisma.usuario.findFirst({
+    where: { email: body.email },
+    select: { id: true, deletedAt: true },
+  });
+  if (existingByEmail) {
+    throw new ConflictError('E-mail já cadastrado.');
+  }
+
   const hash = await bcrypt.hash(body.senhaInicial, 12);
 
   const usuario = await prisma.usuario.create({
@@ -130,6 +141,17 @@ export async function atualizarUsuario(req: Request, res: Response) {
 
   const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
   if (!existe) throw new NotFoundError('Usuário');
+
+  // D5 — email uniqueness must be enforced on update as well.
+  if (body.email && body.email !== existe.email) {
+    const existingByEmail = await prisma.usuario.findFirst({
+      where: { email: body.email, deletedAt: null },
+      select: { id: true },
+    });
+    if (existingByEmail) {
+      throw new ConflictError('E-mail já cadastrado.');
+    }
+  }
 
   const atualizado = await prisma.usuario.update({
     where: { id },

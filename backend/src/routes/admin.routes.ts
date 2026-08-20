@@ -13,7 +13,7 @@ import {
   toggleInhabilitado,
   listarConsentimentosUsuario,
 } from '../controllers/admin.controller';
-import { exportarExcelAdmin, importarCursoExcel, importarAulasExcel } from '../controllers/excel.controller';
+import { exportarExcelAdmin, exportarExcelEmpresa, importarCursoExcel, importarAulasExcel } from '../controllers/excel.controller';
 import {
   listarCursos,
   criarCurso,
@@ -57,6 +57,7 @@ router.use(exigirConsentimentoVigente);
 router.get('/relatorio/geral',               listarRelatorioGeral);
 router.get('/relatorio/detalhado',           obterRelatorioDetalhado);
 router.get('/relatorio/exportar-excel',      exportarExcelAdmin);
+router.get('/relatorio/exportar-excel-empresa', exportarExcelEmpresa);
 router.post('/relatorio/preencher-faltantes', preencherDiasFaltantes);
 
 // ── Usuários ──────────────────────────────────────────────────────────

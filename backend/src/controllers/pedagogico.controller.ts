@@ -9,6 +9,7 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
+import { stripHtml } from '../utils/sanitize';
 import { z } from 'zod';
 import { temCargoProfessor } from '../utils/professor';
 import { Prisma } from '@prisma/client';
@@ -16,8 +17,8 @@ import { Prisma } from '@prisma/client';
 // ─── Zod Schemas ─────────────────────────────────────────────────────
 
 const createCursoSchema = z.object({
-  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.'),
-  descricao: z.string().optional().nullable(),
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').transform(s => stripHtml(s) ?? ''),
+  descricao: z.string().optional().nullable().transform(s => stripHtml(s)),
 });
 
 const updateCursoSchema = createCursoSchema.partial().extend({
@@ -25,7 +26,7 @@ const updateCursoSchema = createCursoSchema.partial().extend({
 });
 
 const createTurmaSchema = z.object({
-  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.'),
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').transform(s => stripHtml(s) ?? ''),
   cursoId: z.number().int().positive(),
   professorId: z.string().uuid('Professor inválido.'),
   diaSemana: z.number().int().min(0).max(6, 'Dia da semana: 0=Dom a 6=Sáb.'),
@@ -40,20 +41,20 @@ const updateTurmaSchema = createTurmaSchema.partial().extend({
 
 // WU4 — fechamento exige justificativa; a turma nunca reabre.
 const fecharTurmaSchema = z.object({
-  justificativa: z.string().min(5, 'Justificativa deve ter ao menos 5 caracteres.'),
+  justificativa: z.string().min(5, 'Justificativa deve ter ao menos 5 caracteres.').transform(s => stripHtml(s) ?? ''),
 });
 
 const createAulaSchema = z.object({
   numero: z.number().int().positive('Número da aula deve ser positivo.'),
-  titulo: z.string().min(2, 'Título deve ter ao menos 2 caracteres.'),
-  descricao: z.string().optional().nullable(),
+  titulo: z.string().min(2, 'Título deve ter ao menos 2 caracteres.').transform(s => stripHtml(s) ?? ''),
+  descricao: z.string().optional().nullable().transform(s => stripHtml(s)),
 });
 
 const updateAulaSchema = createAulaSchema.partial();
 
 const createCargoSchema = z.object({
-  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.'),
-  descricao: z.string().optional().nullable(),
+  nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.').transform(s => stripHtml(s) ?? ''),
+  descricao: z.string().optional().nullable().transform(s => stripHtml(s)),
 });
 
 const updateCargoSchema = createCargoSchema.partial();

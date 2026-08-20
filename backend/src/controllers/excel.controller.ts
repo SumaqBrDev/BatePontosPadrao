@@ -65,6 +65,114 @@ export async function exportarExcelAdmin(req: Request, res: Response) {
   await gerarExcel(req, res, userId);
 }
 
+// WU5 — admin bulk export: one workbook with a sheet per colaborador.
+export async function exportarExcelEmpresa(req: Request, res: Response) {
+  const empresaId = req.usuario!.empresaId;
+  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
+
+  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const { mes, ano } = req.query as { mes?: string; ano?: string };
+  const m = mes ? parseInt(mes) : nowBRT.getMonth() + 1;
+  const a = ano ? parseInt(ano) : nowBRT.getFullYear();
+
+  const colaboradores = await prisma.usuario.findMany({
+    where: {
+      deletedAt: null,
+      ativo: true,
+      tipo: 'colaborador',
+      ...(isSuperAdmin ? {} : { empresaId }),
+    },
+    select: { id: true, nomeCompleto: true, cpf: true },
+    orderBy: { nomeCompleto: 'asc' },
+  });
+
+  if (colaboradores.length === 0) {
+    throw new NotFoundError('Nenhum colaborador encontrado para exportação.');
+  }
+
+  const wb = new ExcelJS.Workbook();
+  const wbBase = new ExcelJS.Workbook();
+  await wbBase.xlsx.readFile(TEMPLATE_PATH);
+  const templateBase = wbBase.worksheets[0];
+
+  for (const col of colaboradores) {
+    const sheetName = (col.nomeCompleto || 'Colaborador').slice(0, 31).replace(/[*?:\/\\\[\]]/g, '-');
+    const ws = wb.addWorksheet(sheetName);
+    ws.model = JSON.parse(JSON.stringify(templateBase.model));
+    await preencherEspelhoWorksheet(ws, col.id, col.nomeCompleto, col.cpf || '', m, a);
+  }
+
+  const nomeArquivo = `Espelho_Empresa_${MESES_PT[m - 1]}_${a}.xlsx`;
+  const safeName = encodeURIComponent(nomeArquivo);
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${safeName}`);
+
+  await wb.xlsx.write(res);
+  res.end();
+}
+
+async function preencherEspelhoWorksheet(
+  ws: ExcelJS.Worksheet,
+  usuarioId: string,
+  nomeCompleto: string,
+  cpf: string,
+  m: number,
+  a: number
+) {
+  const mm = String(m).padStart(2, '0');
+  const lastDay = new Date(a, m, 0).getDate();
+  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
+  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+
+  const registros = await prisma.registroPonto.findMany({
+    where: { usuarioId, dataRegistro: { gte: inicio, lte: fim } },
+    orderBy: { dataRegistro: 'asc' },
+  });
+
+  registros.forEach(r => {
+    const dt = new Date(r.dataRegistro);
+    const dia = dt.getUTCDate();
+    const dow = dt.getUTCDay();
+    const rowIdx = dia + 3;
+    const row = ws.getRow(rowIdx);
+    row.getCell('B').value = fmtHora(r.horaEntrada);
+    row.getCell('C').value = fmtHora(r.saidaAlmoco);
+    row.getCell('D').value = fmtHora(r.retornoAlmoco);
+    row.getCell('E').value = fmtHora(r.horaSaida);
+    row.getCell('F').value = calcExtra(r.totalTrabalhado, dow);
+    row.commit();
+  });
+
+  const footerStyle = { bold: true };
+  const alignmentLeft = { horizontal: 'left' as const, vertical: 'middle' as const };
+
+  const r36 = ws.getRow(36);
+  r36.getCell('B').value = 'Colaborador:';
+  r36.getCell('B').font = footerStyle;
+  r36.getCell('B').alignment = alignmentLeft;
+  r36.getCell('C').value = nomeCompleto;
+  r36.getCell('C').alignment = alignmentLeft;
+  r36.commit();
+
+  const r37 = ws.getRow(37);
+  r37.getCell('B').value = 'CPF:';
+  r37.getCell('B').font = footerStyle;
+  r37.getCell('B').alignment = alignmentLeft;
+  const cpfFormatted = cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '--';
+  r37.getCell('C').value = cpfFormatted;
+  r37.getCell('C').alignment = alignmentLeft;
+  r37.commit();
+
+  const r38 = ws.getRow(38);
+  r38.getCell('B').value = 'Mês Referência:';
+  r38.getCell('B').font = footerStyle;
+  r38.getCell('B').alignment = alignmentLeft;
+  r38.getCell('C').value = `${MESES_PT[m - 1]} ${a}`;
+  r38.getCell('C').alignment = alignmentLeft;
+  r38.commit();
+}
+
 async function gerarExcel(req: Request, res: Response, usuarioId: string) {
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
