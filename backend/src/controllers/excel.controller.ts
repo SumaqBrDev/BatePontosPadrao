@@ -90,16 +90,77 @@ export async function exportarExcelEmpresa(req: Request, res: Response) {
     throw new NotFoundError('Nenhum colaborador encontrado para exportação.');
   }
 
+  const mm = String(m).padStart(2, '0');
+  const lastDay = new Date(a, m, 0).getDate();
+  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
+  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+
+  const registros = await prisma.registroPonto.findMany({
+    where: {
+      usuarioId: { in: colaboradores.map(c => c.id) },
+      dataRegistro: { gte: inicio, lte: fim },
+    },
+    orderBy: [{ usuarioId: 'asc' }, { dataRegistro: 'asc' }],
+  });
+
+  const registrosPorUsuario = new Map<string, typeof registros>();
+  for (const r of registros) {
+    const atual = registrosPorUsuario.get(r.usuarioId) ?? [];
+    atual.push(r);
+    registrosPorUsuario.set(r.usuarioId, atual);
+  }
+
   const wb = new ExcelJS.Workbook();
-  const wbBase = new ExcelJS.Workbook();
-  await wbBase.xlsx.readFile(TEMPLATE_PATH);
-  const templateBase = wbBase.worksheets[0];
+  wb.creator = 'Bate Pontos Padrão';
+  wb.created = new Date();
+  const ws = wb.addWorksheet('Espelho Empresa');
+
+  ws.columns = [
+    { header: 'Colaborador', key: 'colaborador', width: 32 },
+    { header: 'CPF', key: 'cpf', width: 18 },
+    { header: 'Data', key: 'data', width: 14 },
+    { header: 'Entrada', key: 'entrada', width: 12 },
+    { header: 'Saída Almoço', key: 'saidaAlmoco', width: 14 },
+    { header: 'Retorno Almoço', key: 'retornoAlmoco', width: 16 },
+    { header: 'Saída', key: 'saida', width: 12 },
+    { header: 'Total', key: 'total', width: 12 },
+    { header: 'Extra', key: 'extra', width: 12 },
+    { header: 'Status', key: 'status', width: 16 },
+  ];
+  ws.getRow(1).font = { bold: true };
 
   for (const col of colaboradores) {
-    const sheetName = (col.nomeCompleto || 'Colaborador').slice(0, 31).replace(/[*?:\/\\\[\]]/g, '-');
-    const ws = wb.addWorksheet(sheetName);
-    ws.model = JSON.parse(JSON.stringify(templateBase.model));
-    await preencherEspelhoWorksheet(ws, col.id, col.nomeCompleto, col.cpf || '', m, a);
+    const colRegistros = registrosPorUsuario.get(col.id) ?? [];
+    const cpfFormatted = col.cpf
+      ? col.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+      : '--';
+
+    if (colRegistros.length === 0) {
+      ws.addRow({
+        colaborador: col.nomeCompleto,
+        cpf: cpfFormatted,
+        data: `${MESES_PT[m - 1]} ${a}`,
+        status: 'Sem registros no período',
+      });
+      continue;
+    }
+
+    for (const r of colRegistros) {
+      const dt = new Date(r.dataRegistro);
+      const dow = dt.getUTCDay();
+      ws.addRow({
+        colaborador: col.nomeCompleto,
+        cpf: cpfFormatted,
+        data: dt.toLocaleDateString('pt-BR', { timeZone: 'UTC' }),
+        entrada: fmtHora(r.horaEntrada),
+        saidaAlmoco: fmtHora(r.saidaAlmoco),
+        retornoAlmoco: fmtHora(r.retornoAlmoco),
+        saida: fmtHora(r.horaSaida),
+        total: r.totalTrabalhado ?? '',
+        extra: calcExtra(r.totalTrabalhado, dow),
+        status: r.status,
+      });
+    }
   }
 
   const nomeArquivo = `Espelho_Empresa_${MESES_PT[m - 1]}_${a}.xlsx`;
