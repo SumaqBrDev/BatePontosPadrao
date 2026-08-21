@@ -22,7 +22,7 @@
 
 import { PrismaClient, TipoUsuario } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { seedLegalDocs } from './seedLegalDocs';
+import { seedLegalDocs, seedLegalDocsMvp } from './seedLegalDocs';
 
 const prisma = new PrismaClient();
 
@@ -408,10 +408,14 @@ async function main() {
   // ══════════════════════════════════════════════════════════════════════
   //  7. DOCUMENTOS LEGAIS — LGPD (PER-18)
   // ══════════════════════════════════════════════════════════════════════
-  // Placeholders de desenvolvimento. Ver docs/legal-approval-record.md —
+  // v1: placeholders de desenvolvimento (imutáveis). v2: conteúdo MVP para
+  // teste de usuário (controlador, contatos, retenção, DPA, transferências),
+  // ainda NÃO aprovado pelo jurídico/DPO. Ver docs/legal-approval-record.md —
   // produção permanece bloqueada até aprovação legal/DPO.
   const legal = await seedLegalDocs(prisma);
-  log(`✅ Documentos legais: ${legal.criados} criados, ${legal.existentes} já existentes (placeholders de dev)`);
+  const legalMvp = await seedLegalDocsMvp(prisma);
+  log(`✅ Documentos legais v1 (dev): ${legal.criados} criados, ${legal.existentes} já existentes (placeholders de dev)`);
+  log(`✅ Documentos legais v2 (MVP): ${legalMvp.criados} criados, ${legalMvp.existentes} já existentes (revisão jurídica pendente)`);
 
   // ══════════════════════════════════════════════════════════════════════
   //  RESUMO
