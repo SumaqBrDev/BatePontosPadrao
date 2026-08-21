@@ -80,13 +80,13 @@ export default function LoginPage() {
           />
           <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(22,84,216,0.82)_0%,rgba(26,98,216,0.68)_45%,rgba(14,23,38,0.14)_100%)]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(255,204,122,0.34),transparent_28%),linear-gradient(180deg,transparent_20%,rgba(6,11,24,0.18)_100%)]" />
-          <div className="absolute inset-x-0 top-0 h-24 bg-slate-950/85" aria-hidden="true" />
+          <div className="absolute inset-x-0 top-0 h-24 bg-[#0F1E3D]" aria-hidden="true" />
 
           <div className="relative flex h-full min-h-[42rem] flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
             <div>
               <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.22)]" />
 
-              <div className="mt-[5px] max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
+              <div className="mt-3 max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
                 <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
                   Acesso seguro para equipes
                 </p>
