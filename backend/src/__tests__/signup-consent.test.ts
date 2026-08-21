@@ -193,6 +193,54 @@ describe('POST /api/public/solicitar-assinatura com consentimento (LGPD)', () =>
     expect(txModels.consentimento.create).toHaveBeenCalledTimes(2); // só obrigatórios
   });
 
+  it('opcionais recusados SEM documento ativo não bloqueiam o signup (cenário de produção: só terms/privacy/cookies publicados)', async () => {
+    // Produção publica apenas terms/privacy/cookies; marketing e newsletter
+    // não possuem documento ativo. Recusa de opcional não gera evento no
+    // ledger de consentimento → não pode exigir documento publicado.
+    await prepararDocs(['terms', 'privacy', 'cookies']);
+    const txModels = {
+      empresa: { create: jest.fn().mockResolvedValue({ id: 'emp-1', nome: 'X' }) },
+      configuracaoEmpresa: { create: jest.fn().mockResolvedValue({}) },
+      usuario: { create: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      assinatura: { create: jest.fn().mockResolvedValue({}) },
+      consentimento: { create: jest.fn().mockResolvedValue({}) },
+    };
+    (prisma.$transaction as jest.Mock).mockImplementation(async (cb: (tx: typeof txModels) => unknown) => cb(txModels));
+
+    const res = await request(app)
+      .post('/api/public/solicitar-assinatura')
+      .send(baseBody({
+        consentimentos: [
+          { tipo: 'terms', concedido: true },
+          { tipo: 'privacy', concedido: true },
+          { tipo: 'cookies', concedido: false },
+          { tipo: 'marketing', concedido: false },
+          { tipo: 'newsletter', concedido: false },
+        ],
+      }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.sucesso).toBe(true);
+    // Apenas as concessões obrigatórias geram evento no ledger.
+    expect(txModels.consentimento.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('marketing opcional concedido SEM documento ativo → 422 (concessão exige base verificável)', async () => {
+    await prepararDocs(['terms', 'privacy']); // marketing sem documento ativo
+    const res = await request(app)
+      .post('/api/public/solicitar-assinatura')
+      .send(baseBody({
+        consentimentos: [
+          { tipo: 'terms', concedido: true },
+          { tipo: 'privacy', concedido: true },
+          { tipo: 'marketing', concedido: true },
+        ],
+      }));
+
+    expect(res.status).toBe(422);
+    expect(res.body.mensagem).toContain('não está disponível');
+  });
+
   it('marketing opcional aceito cria evento próprio', async () => {
     await prepararDocs(['terms', 'privacy', 'marketing']);
     const txModels = {

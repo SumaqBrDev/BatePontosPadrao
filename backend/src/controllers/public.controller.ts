@@ -43,6 +43,9 @@ const solicitarAssinaturaSchema = z.object({
  * - Tipos desconhecidos → rejeitados.
  * - `versao` enviada pelo cliente diferente da vigente → rejeitada (stale).
  * - Opcionais (marketing/newsletter/cookies-analytics) são independentes.
+ * - Opcionais concedidos (concedido=true) exigem documento ativo e versão
+ *   vigente; opcionais recusados (concedido=false) não geram evento no ledger
+ *   (ausência = não consentido) e não exigem documento publicado.
  */
 async function validarConsentimentos(
   itens: z.infer<typeof solicitarAssinaturaSchema>['consentimentos']
@@ -87,6 +90,13 @@ async function validarConsentimentos(
 
   const resolvidos = new Map<string, { id: string; versao: number }>();
   for (const item of itens) {
+    // Recusa de opcional (concedido=false) não gera evento no ledger de
+    // consentimento (ausência = não consentido; ver loop de persistência),
+    // portanto não exige documento publicado nem validação de versão.
+    // Obrigatórios com concedido=false já foram rejeitados acima.
+    if (item.concedido === false && !(TIPOS_OBRIGATORIOS as readonly string[]).includes(item.tipo)) {
+      continue;
+    }
     const doc = docPorTipo.get(item.tipo);
     if (!doc) {
       // Tipo conhecido sem versão ativa publicada → não há base verificável.
