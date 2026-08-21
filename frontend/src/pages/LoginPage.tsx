@@ -18,7 +18,7 @@ type FormData = z.infer<typeof loginSchema>;
 
 const HIGHLIGHTS = [
   { icon: <CheckCircle2 size={16} />, title: 'Ponto, relatórios e equipe', copy: 'Tudo no mesmo lugar, sem trocar de sistema a cada tarefa.' },
-  { icon: <LayoutDashboard size={16} />, title: 'Visão clara por perfil', copy: 'Colaborador, administrador e superadministrador entram no fluxo certo.' },
+  { icon: <LayoutDashboard size={16} />, title: 'Visão clara por perfil', copy: 'Colaborador e administrador entram no fluxo certo.' },
   { icon: <Clock3 size={16} />, title: 'Branding consistente', copy: 'Login neutro, área interna com a identidade da empresa.' },
 ];
 
@@ -89,7 +89,7 @@ export default function LoginPage() {
                 Acesso seguro para equipes
               </p>
               <h1 className="max-w-[11ch] text-5xl font-extrabold leading-[0.96] tracking-[-0.05em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-6xl lg:text-[4.35rem]">
-                Controle de ponto mais confiável do Brasil
+                Controle o ponto, organize suas equipes e acompanhe o aprendizado em uma plataforma que evolui com o seu negócio.
               </h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
                 Um login com a mesma seriedade da operação: visual claro, hierarquia forte e a segurança que o seu time precisa para entrar sem distrações.
@@ -230,7 +230,7 @@ export default function LoginPage() {
               <a href="/termos" className="transition-colors hover:text-slate-800">Termos de Uso</a>
               <a href="/privacidade" className="transition-colors hover:text-slate-800">Privacidade</a>
               <a href="/cookies" className="transition-colors hover:text-slate-800">Cookies</a>
-              <span>© 2024 BatePontos Brasil</span>
+              <span>© 2026 Educore360 Brasil</span>
             </div>
           </div>
         </section>
