@@ -80,20 +80,23 @@ export default function LoginPage() {
           />
           <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(22,84,216,0.82)_0%,rgba(26,98,216,0.68)_45%,rgba(14,23,38,0.14)_100%)]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(255,204,122,0.34),transparent_28%),linear-gradient(180deg,transparent_20%,rgba(6,11,24,0.18)_100%)]" />
+          <div className="absolute inset-x-0 top-0 h-24 bg-slate-950/85" aria-hidden="true" />
 
           <div className="relative flex h-full min-h-[42rem] flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
-            <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.22)]" />
+            <div>
+              <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.22)]" />
 
-            <div className="max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
-              <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
-                Acesso seguro para equipes
-              </p>
-              <h1 className="max-w-[22ch] text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-5xl lg:text-[3.5rem]">
+              <div className="mt-[5px] max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
+                <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
+                  Acesso seguro para equipes
+                </p>
+                <h1 className="max-w-[22ch] text-[2rem] font-extrabold leading-[1.02] tracking-[-0.035em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-[2.65rem] lg:text-[3.1rem]">
                 Controle o ponto, organize suas equipes e acompanhe o aprendizado em uma plataforma que evolui com o seu negócio.
-              </h1>
-              <p className="mt-6 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
-                Um login com a mesma seriedade da operação: visual claro, hierarquia forte e a segurança que o seu time precisa para entrar sem distrações.
-              </p>
+                </h1>
+                <p className="mt-6 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
+                  Um login com a mesma seriedade da operação: visual claro, hierarquia forte e a segurança que o seu time precisa para entrar sem distrações.
+                </p>
+              </div>
             </div>
 
             <div className="grid max-w-[26rem] gap-3 sm:grid-cols-3">
