@@ -88,7 +88,7 @@ export default function LoginPage() {
               <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
                 Acesso seguro para equipes
               </p>
-              <h1 className="max-w-[11ch] text-5xl font-extrabold leading-[0.96] tracking-[-0.05em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-6xl lg:text-[4.35rem]">
+              <h1 className="max-w-[22ch] text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.28)] sm:text-5xl lg:text-[3.5rem]">
                 Controle o ponto, organize suas equipes e acompanhe o aprendizado em uma plataforma que evolui com o seu negócio.
               </h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
