@@ -70,6 +70,8 @@ export default function TrocaSenhaPage() {
 
   // D5 — inabilitado é somente leitura: bloqueia alteração de senha E telefone.
   const ehInabilitado = usuario?.inhabilitado === true;
+  const trocaObrigatoria = usuario?.trocarSenha === true &&
+    (usuario.tipo === 'colaborador' || usuario.tipo === 'professor');
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -169,6 +171,23 @@ export default function TrocaSenhaPage() {
   return (
     <AppShell title="Segurança" subtitle="Alterar senha de acesso">
       <div className="max-w-md mx-auto space-y-5">
+        {trocaObrigatoria && (
+          <Card className="p-5 border-amber-200 bg-amber-50/70">
+            <div className="flex items-start gap-3">
+              <div className="size-10 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center flex-shrink-0">
+                <ShieldCheck size={18} className="text-amber-700" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-amber-900">Atualização de senha obrigatória</h2>
+                <p className="text-xs text-amber-800 mt-1">
+                  Sua senha foi definida para o primeiro acesso. Atualize-a agora para continuar usando o sistema.
+                  Enquanto isso, as demais opções permanecem bloqueadas por segurança.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {/* D5 — inabilitado: somente leitura, mutações bloqueadas */}
         {ehInabilitado && (
           <Card className="p-5 border-red-200 bg-red-50/50">

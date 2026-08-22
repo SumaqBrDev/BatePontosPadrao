@@ -128,7 +128,7 @@ export async function login(req: Request, res: Response) {
         tipo: base.tipo,
         professor: base.tipo === 'professor',
         inhabilitado: usuario.inhabilitado,
-        trocarSenha: usuario.trocarSenha,
+        trocarSenha: usuario.tipo === 'colaborador' && usuario.trocarSenha,
         ...(usuario.tipo !== 'super_admin' && {
           empresaId: usuario.empresaId,
           empresaSlug: usuario.empresa?.slug ?? null,

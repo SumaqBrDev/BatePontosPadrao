@@ -50,10 +50,12 @@ export default function ProtectedRoute({ allowedRoles, whitelist, skipConsentGat
     return <Navigate to="/dashboard" replace />;
   }
 
-  // Verificar trocarSenha para qualquer role (exceto super_admin que não tem flag)
+  // A troca obrigatória vale somente para colaboradores/professores.
   // IMPORTANTE: não redirecionar se já estiver na página de trocar senha
   // senão cria loop infinito e tela preta
-  if (usuario?.trocarSenha && location.pathname !== '/trocar-senha') {
+  const precisaTrocarSenha =
+    usuario?.trocarSenha === true && (usuario.tipo === 'colaborador' || usuario.tipo === 'professor');
+  if (precisaTrocarSenha && location.pathname !== '/trocar-senha') {
     return <Navigate to="/trocar-senha" replace />;
   }
 

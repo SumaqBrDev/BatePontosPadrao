@@ -92,7 +92,7 @@ describe('WU2 auth API flow', () => {
   });
 
   it('login de administrador permanece administrador mesmo com cargo professor', async () => {
-    const administrador = { ...colaboradorBase, tipo: 'administrador', email: 'admin@teste.com' };
+    const administrador = { ...colaboradorBase, tipo: 'administrador', email: 'admin@teste.com', trocarSenha: true };
     (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(administrador);
     (prisma.funcionarioCargo.findFirst as jest.Mock).mockResolvedValue({ id: 1 });
     (prisma.sessao.create as jest.Mock).mockResolvedValue({ id: 's-admin' });
@@ -104,6 +104,7 @@ describe('WU2 auth API flow', () => {
     expect(res.status).toBe(200);
     expect(res.body.dados.usuario.tipo).toBe('administrador');
     expect(res.body.dados.usuario.professor).toBe(false);
+    expect(res.body.dados.usuario.trocarSenha).toBe(false);
     const payload = jwt.verify(res.body.dados.accessToken, ACCESS_SECRET) as any;
     expect(payload.tipo).toBe('administrador');
   });

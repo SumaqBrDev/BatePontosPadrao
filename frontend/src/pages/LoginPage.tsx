@@ -50,7 +50,7 @@ export default function LoginPage() {
       const stored = localStorage.getItem('usuario');
       if (stored) {
         const user = JSON.parse(stored);
-        if (user.trocarSenha) {
+        if (user.trocarSenha && (user.tipo === 'colaborador' || user.tipo === 'professor')) {
           navigate('/trocar-senha', { replace: true });
           return;
         }

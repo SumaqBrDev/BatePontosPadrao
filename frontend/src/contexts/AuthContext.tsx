@@ -310,7 +310,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Se o backend sinalizar que deve trocar a senha, redireciona imediatamente
-        if (user.trocarSenha) {
+        if (user.trocarSenha && (user.tipo === 'colaborador' || user.tipo === 'professor')) {
           navigate('/trocar-senha', { replace: true });
         }
         return;
