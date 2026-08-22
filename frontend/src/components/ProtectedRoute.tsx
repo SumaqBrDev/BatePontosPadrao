@@ -101,7 +101,10 @@ export default function ProtectedRoute({ allowedRoles, whitelist, skipConsentGat
     // Permitir acesso se: trial ativo, status active, ou past_due (grace period)
     const hasAccess = !status || status === 'active' || (status === 'trialing' && !isTrialExpired) || status === 'past_due';
 
-    if (!hasAccess) {
+    // The subscription page must remain accessible when the plan is missing,
+    // expired, or has a payment issue; otherwise this guard redirects to the
+    // current URL forever and the SPA appears blank.
+    if (!hasAccess && location.pathname !== '/admin/assinatura') {
       // Redirecionar para página de assinatura
       return <Navigate to="/admin/assinatura" replace />;
     }

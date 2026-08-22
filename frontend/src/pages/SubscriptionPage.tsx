@@ -63,8 +63,9 @@ export default function SubscriptionPage() {
         setStatus(data.dados);
         await loadSubscriptionStatus();
       }
-    } catch {
-      // Silencioso
+    } catch (err: unknown) {
+      const requestError = err as { response?: { data?: { mensagem?: string } } };
+      setError(requestError.response?.data?.mensagem || 'Não foi possível carregar o status da assinatura.');
     } finally {
       setLoading(false);
     }
@@ -375,7 +376,7 @@ export default function SubscriptionPage() {
         </Card>
 
         <div className="flex justify-center">
-          <button onClick={() => navigate('/dashboard')} className={btnOutline}>
+          <button onClick={() => navigate('/admin')} className={btnOutline}>
             Voltar
           </button>
         </div>
