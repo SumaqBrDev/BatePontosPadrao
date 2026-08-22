@@ -5,6 +5,7 @@ import { btnPrimary, inputCls, labelCls, btnOutline } from '../components/ui';
 import api from '../services/api';
 import type { DocumentoLegalPublico } from '../components/LegalDocViewer';
 import { TIPOS_OPCIONAIS } from '../types/consent';
+import { validarCPF } from '../utils/cpf';
 
 /**
  * PER-18 (LGPD) — auto-signup com consentimento explícito.
@@ -87,6 +88,7 @@ export default function SolicitarAssinaturaPage() {
       case 'cpf':
         if (!value) return 'CPF é obrigatório';
         if (!/^\d{11}$/.test(value.replace(/\D/g, ''))) return 'CPF deve ter 11 dígitos';
+        if (!validarCPF(value)) return 'CPF inválido. Verifique os dígitos verificadores';
         return '';
       case 'senha':
         if (!value) return 'Senha é obrigatória';
