@@ -155,6 +155,9 @@ describe('POST /api/public/solicitar-assinatura com consentimento (LGPD)', () =>
 
     expect(res.status).toBe(201);
     expect(res.body.sucesso).toBe(true);
+    expect(txModels.usuario.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tipo: 'administrador', trocarSenha: false }),
+    });
     expect(txModels.consentimento.create).toHaveBeenCalledTimes(2);
     const chamadas: Array<{ finalidade: string; origem: string; concedido: boolean; concedidoEm: Date; ipAddress?: string; userAgent?: string }> =
       txModels.consentimento.create.mock.calls.map((c: Array<{ data: typeof chamadas[number] }>) => c[0].data);

@@ -176,7 +176,8 @@ export async function solicitarAssinatura(req: Request, res: Response) {
         cpf: body.cpf,
         senhaHash: await bcrypt.hash(body.senha, 12),
         tipo: 'administrador',
-        trocarSenha: true,
+        // The signup password is already chosen and confirmed by the user.
+        trocarSenha: false,
         empresaId: empresa.id,
       },
     });

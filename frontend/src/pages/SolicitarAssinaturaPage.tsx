@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, User, CreditCard, Loader2, AlertCircle, CheckCircle, ShieldCheck, Lock } from 'lucide-react';
+import { Mail, User, CreditCard, Loader2, AlertCircle, ShieldCheck, Lock } from 'lucide-react';
 import { btnPrimary, inputCls, labelCls, btnOutline } from '../components/ui';
 import api from '../services/api';
 import type { DocumentoLegalPublico } from '../components/LegalDocViewer';
 import { TIPOS_OPCIONAIS } from '../types/consent';
 import { validarCPF } from '../utils/cpf';
+import { useAuth } from '../contexts/useAuth';
 
 /**
  * PER-18 (LGPD) — auto-signup com consentimento explícito.
@@ -24,15 +25,17 @@ import { validarCPF } from '../utils/cpf';
  */
 export default function SolicitarAssinaturaPage() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     nomes: '',
     cpf: '',
     senha: '',
+    confirmarSenha: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+
   const [errorMessage, setErrorMessage] = useState('');
 
   // LGPD (PER-18) — estado de consentimento
@@ -75,7 +78,7 @@ export default function SolicitarAssinaturaPage() {
   const versaoVigente = (tipo: string): number | undefined =>
     docsLegais?.find((d) => d.tipo === tipo)?.versao;
 
-  const validateField = (name: string, value: string): string => {
+  const validateField = (name: string, value: string, senhaAtual = formData.senha): string => {
     switch (name) {
       case 'email':
         if (!value) return 'E-mail é obrigatório';
@@ -93,6 +96,10 @@ export default function SolicitarAssinaturaPage() {
       case 'senha':
         if (!value) return 'Senha é obrigatória';
         if (value.length < 8) return 'Senha deve ter ao menos 8 caracteres';
+        return '';
+      case 'confirmarSenha':
+        if (!value) return 'Confirme sua senha';
+        if (value !== senhaAtual) return 'As senhas não coincidem';
         return '';
       default:
         return '';
@@ -118,7 +125,13 @@ export default function SolicitarAssinaturaPage() {
     }
 
     setFormData(prev => ({ ...prev, [name]: formattedValue }));
-    setErrors(prev => ({ ...prev, [name]: validateField(name, formattedValue) }));
+    setErrors(prev => ({
+      ...prev,
+      [name]: validateField(name, formattedValue, name === 'senha' ? formattedValue : formData.senha),
+      ...(name === 'senha' && formData.confirmarSenha
+        ? { confirmarSenha: validateField('confirmarSenha', formData.confirmarSenha, formattedValue) }
+        : {}),
+    }));
   };
 
   const handleAceiteObrigatorio = (checked: boolean) => {
@@ -189,10 +202,10 @@ export default function SolicitarAssinaturaPage() {
         locale: 'pt-BR',
       });
 
-      setSuccess(true);
-      setTimeout(() => {
-        navigate('/login?subscription=created');
-      }, 3000);
+      // The user already chose and confirmed this password, so authenticate
+      // immediately and take the new administrator to the main dashboard.
+      await login(formData.email.trim(), formData.senha);
+      navigate('/admin', { replace: true });
     } catch (err: unknown) {
       const error = err as { response?: { data?: { mensagem?: string } } };
       setErrorMessage(error.response?.data?.mensagem || 'Erro ao criar empresa. Tente novamente.');
@@ -201,26 +214,6 @@ export default function SolicitarAssinaturaPage() {
     }
   };
 
-  if (success) {
-    return (
-      <div className="min-h-[100dvh] bg-canvas text-slate-900 flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
-          <div className="mx-auto mb-6 size-16 rounded-full flex items-center justify-center bg-primary/10">
-            <CheckCircle size={32} className="text-primary" />
-          </div>
-          <h1 className="text-xl font-bold text-slate-900 mb-3">Empresa criada com sucesso!</h1>
-          <p className="text-slate-500 text-sm mb-6">
-            Você tem <strong className="text-slate-900">1º mês grátis</strong> para testar o sistema.
-          </p>
-          <p className="text-slate-500 text-sm mb-2">
-            Use o e-mail e a senha que você acabou de definir.
-          </p>
-          <p className="text-slate-400 text-xs">Redirecionando para o login...</p>
-          <div className="mt-4 size-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-        </div>
-      </div>
-    );
-  }
 
   const fieldError = (name: string): string => errors[name] || '';
 
@@ -345,6 +338,32 @@ export default function SolicitarAssinaturaPage() {
             {errors.senha && (
               <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                 <AlertCircle size={12} /> {errors.senha}
+              </p>
+            )}
+          </div>
+
+          {/* Confirm password */}
+          <div>
+            <label htmlFor="confirmarSenha" className={labelCls}>
+              Confirmar senha
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-slate-400" />
+              <input
+                id="confirmarSenha"
+                name="confirmarSenha"
+                type="password"
+                value={formData.confirmarSenha}
+                onChange={handleChange}
+                className={`${inputCls} pl-10 ${fieldError('confirmarSenha') ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15' : ''}`}
+                placeholder="Repita sua senha"
+                autoComplete="new-password"
+                disabled={loading}
+              />
+            </div>
+            {errors.confirmarSenha && (
+              <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+                <AlertCircle size={12} /> {errors.confirmarSenha}
               </p>
             )}
           </div>
