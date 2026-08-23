@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
-import { ArrowLeft, Plus, BookOpen, Pencil, Trash2, Save, Check, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
+import { ArrowLeft, Plus, BookOpen, Pencil, Trash2, Save, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface Aula {
   id: number;
@@ -21,35 +21,22 @@ interface CursoFull {
   turmas: { id: number; nome: string; professor: { id: string; nomeCompleto: string } }[];
 }
 
-interface Professor {
-  id: string;
-  nomeCompleto: string;
-  email: string;
-  tipo: string;
-}
-
 export default function AulasPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { empresaBranding } = useAuth();
   const primaria = empresaBranding?.corPrimaria || '#1e4fd6';
   const [curso, setCurso] = useState<CursoFull | null>(null);
-  const [professores, setProfessores] = useState<Professor[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [modalAula, setModalAula] = useState<{ tipo: 'criar' | 'editar'; aula?: Aula } | null>(null);
-  const [modalProf, setModalProf] = useState(false);
   const [modalImportar, setModalImportar] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
       setErro('');
-      const [cursoRes, profRes] = await Promise.all([
-        api.get(`/admin/cursos/${id}`),
-        api.get('/admin/professores').catch(() => ({ data: { dados: [] } })),
-      ]);
+      const cursoRes = await api.get(`/admin/cursos/${id}`);
       setCurso(cursoRes.data.dados);
-      setProfessores(profRes.data.dados);
     } catch {
       setErro('Erro ao carregar curso.');
     } finally {
@@ -99,14 +86,8 @@ export default function AulasPage() {
             {/* Professores atribuídos */}
             {curso && (
               <Card className="p-5">
-                <div className="flex items-center justify-between mb-4">
+                <div className="mb-4">
                   <h2 className="text-sm font-semibold text-slate-900">Professores</h2>
-                  <button
-                    onClick={() => setModalProf(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover transition-colors"
-                  >
-                    <Plus size={14} /> Atribuir
-                  </button>
                 </div>
                 {curso.turmas.length === 0 ? (
                   <p className="text-slate-500 text-sm">Nenhum professor atribuído a este curso.</p>
@@ -182,7 +163,6 @@ export default function AulasPage() {
       </div>
 
       {modalAula && <AulaModal tipo={modalAula.tipo} aula={modalAula.aula} cursoId={Number(id)} onClose={() => setModalAula(null)} onSaved={carregar} />}
-      {modalProf && curso && <ProfessorModal cursoId={curso.id} professores={professores} onClose={() => setModalProf(false)} onSaved={carregar} />}
       {modalImportar && curso && <ImportarAulasModal cursoId={curso.id} nomeCurso={curso.nome} onClose={() => setModalImportar(false)} onSaved={carregar} />}
     </AppShell>
   );
@@ -245,48 +225,6 @@ function AulaModal({ tipo, aula, cursoId, onClose, onSaved }: {
   );
 }
 
-function ProfessorModal({ cursoId, professores, onClose, onSaved }: {
-  cursoId: number; professores: Professor[];
-  onClose: () => void; onSaved: () => void;
-}) {
-  const [profId, setProfId] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [erro, setErro] = useState('');
-
-  const atribuir = async () => {
-    if (!profId) return;
-    try {
-      setSaving(true);
-      setErro('');
-      await api.post(`/admin/professores/${profId}/cursos/${cursoId}`);
-      onSaved();
-      onClose();
-    } catch (err: unknown) {
-      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atribuir professor.');
-    } finally { setSaving(false); }
-  };
-
-  return (
-    <Modal title="Atribuir Professor" onClose={onClose}>
-      <div className="p-6 space-y-4">
-        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
-        <div>
-          <label className={labelCls}>Professor</label>
-          <select value={profId} onChange={e => setProfId(e.target.value)} className={inputCls}>
-            <option value="">Selecione...</option>
-            {professores.map(p => (
-              <option key={p.id} value={p.id}>{p.nomeCompleto} ({p.email})</option>
-            ))}
-          </select>
-        </div>
-        <button onClick={atribuir} disabled={saving || !profId} className={`${btnPrimary} w-full`}>
-          {saving ? <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}
-          Atribuir
-        </button>
-      </div>
-    </Modal>
-  );
-}
 
 // WU6 — Importação atômica de aulas em curso existente via Excel (multipart `file`).
 // Backend: POST /admin/cursos/:id/importar-excel. O arquivo é validado INTEIRO

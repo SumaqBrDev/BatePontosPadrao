@@ -597,10 +597,13 @@ export async function listarProfessores(req: Request, res: Response) {
     where: {
       empresaId,
       deletedAt: null,
-      OR: [
-        { tipo: 'colaborador' },
-        { tipo: 'administrador' },
-      ],
+      tipo: 'colaborador',
+      cargos: {
+        some: {
+          ativo: true,
+          cargo: { empresaId, nome: 'Professor' },
+        },
+      },
     },
     select: {
       id: true,
@@ -622,6 +625,9 @@ export async function atribuirProfessorCurso(req: Request, res: Response) {
     where: { id: funcionarioId, empresaId, deletedAt: null },
   });
   if (!funcionario) throw new NotFoundError('Funcionário');
+  if (funcionario.tipo !== 'colaborador' || !(await temCargoProfessor(funcionarioId, empresaId))) {
+    throw new ValidationError('O funcionário selecionado não possui cargo de Professor ativo nesta empresa.');
+  }
 
   // Verifica curso
   const curso = await prisma.curso.findFirst({
