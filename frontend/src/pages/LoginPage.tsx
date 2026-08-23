@@ -84,7 +84,7 @@ export default function LoginPage() {
 
           <div className="relative flex h-full min-h-[42rem] flex-col justify-between px-6 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
             <div>
-              <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.22)]" />
+              <BrandMark variant="horizontal" tone="dark" className="max-w-[150px] sm:max-w-[180px]" />
 
               <div className="mt-3 max-w-[32rem] pb-2 sm:pb-4 lg:pb-2">
                 <p className="mb-4 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm">
