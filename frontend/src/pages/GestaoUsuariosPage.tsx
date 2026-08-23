@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '../contexts/useAuth';
@@ -7,16 +7,58 @@ import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
 import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight } from 'lucide-react';
+import { maskCPFInput } from '../utils/cpf';
 
 interface Usuario {
   id: string;
   nomeCompleto: string;
   cpf: string;
   email: string;
-  tipo: 'administrador' | 'colaborador';
+  tipo: 'administrador' | 'colaborador' | 'super_admin';
   ativo: boolean;
   trocarSenha: boolean;
   inhabilitado?: boolean;
+}
+
+interface Cargo {
+  id: number;
+  nome: string;
+  descricao?: string | null;
+}
+
+// Rótulos amigáveis para os campos expostos pelo backend em detalhes.fieldErrors
+// (erros Zod). Campos desconhecidos caem no próprio nome do campo.
+const LABELS_CAMPO: Record<string, string> = {
+  nomeCompleto: 'Nome Completo',
+  cpf: 'CPF',
+  email: 'E-mail',
+  tipo: 'Perfil',
+  senhaInicial: 'Senha Inicial',
+  cargoId: 'Cargo',
+};
+
+/**
+ * Normaliza o `detalhes` devolvido pelo errorHandler (Zod fieldErrors) em uma
+ * lista de mensagens legíveis. Lida com shapes genéricos: objeto de campos,
+ * array de mensagens, string única ou ausência de detalhes.
+ */
+function formatarDetalhesErro(detalhes: unknown): string[] {
+  if (detalhes == null) return [];
+  if (typeof detalhes === 'string') return [detalhes];
+  if (Array.isArray(detalhes)) {
+    return detalhes.filter((d): d is string => typeof d === 'string');
+  }
+  if (typeof detalhes === 'object') {
+    return Object.entries(detalhes as Record<string, unknown>).flatMap(([campo, msgs]) => {
+      const label = LABELS_CAMPO[campo] ?? campo;
+      if (Array.isArray(msgs)) {
+        return msgs.filter((m): m is string => typeof m === 'string').map((m) => `${label}: ${m}`);
+      }
+      if (typeof msgs === 'string') return [`${label}: ${msgs}`];
+      return [];
+    });
+  }
+  return [];
 }
 
 const novoUsuarioSchema = z.object({
@@ -25,6 +67,7 @@ const novoUsuarioSchema = z.object({
   email: z.string().email('E-mail inválido.'),
   tipo: z.enum(['administrador', 'colaborador']),
   senhaInicial: z.string().min(8, 'Senha inicial deve ter ao menos 8 caracteres.'),
+  cargoId: z.number().int().positive('Selecione um cargo.').optional(),
 });
 type NovoUsuarioForm = z.infer<typeof novoUsuarioSchema>;
 
@@ -32,22 +75,47 @@ type NovoUsuarioForm = z.infer<typeof novoUsuarioSchema>;
 function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
+  const [erroCampos, setErroCampos] = useState<string[]>([]);
+  const [cargos, setCargos] = useState<Cargo[]>([]);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<NovoUsuarioForm>({
+  const { register, control, handleSubmit, formState: { errors } } = useForm<NovoUsuarioForm>({
     resolver: zodResolver(novoUsuarioSchema),
-    defaultValues: { tipo: 'colaborador' },
+    defaultValues: { tipo: 'colaborador', cargoId: undefined },
   });
+
+  // Cargos predefinidos (GET /admin/cargos) para o seletor de cargo do
+  // colaborador. Se falhar, o select simplesmente não aparece — a criação
+  // continua funcionando sem cargo.
+  useEffect(() => {
+    let ativo = true;
+    api
+      .get('/admin/cargos')
+      .then(({ data }) => { if (ativo) setCargos(data.dados ?? []); })
+      .catch(() => { if (ativo) setCargos([]); });
+    return () => { ativo = false; };
+  }, []);
+
+  const tipoSelecionado = useWatch({ control, name: 'tipo' });
 
   const onSubmit = async (data: NovoUsuarioForm) => {
     try {
       setErro('');
+      setErroCampos([]);
       setLoading(true);
+      // cpf já está normalizado (somente dígitos) no estado do formulário;
+      // cargoId é número (ou undefined) — payload compatível com o backend.
       await api.post('/admin/usuarios', data);
       onSaved();
       onClose();
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
-      setErro(msg || 'Erro ao criar usuário.');
+      const resp = (err as { response?: { data?: { mensagem?: string; detalhes?: unknown } } })?.response?.data;
+      const campos = resp?.detalhes ? formatarDetalhesErro(resp.detalhes) : [];
+      if (campos.length > 0) {
+        setErroCampos(campos);
+        setErro(resp?.mensagem || 'Dados inválidos. Verifique os campos destacados abaixo.');
+      } else {
+        setErro(resp?.mensagem || 'Erro ao criar usuário.');
+      }
     } finally {
       setLoading(false);
     }
@@ -56,26 +124,28 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
   return (
     <Modal title="Novo Colaborador" onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        {(erro || erroCampos.length > 0) && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium space-y-1">
+            {erro && <p>{erro}</p>}
+            {erroCampos.length > 0 && (
+              <ul className="list-disc pl-4 space-y-0.5">
+                {erroCampos.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
 
         {[
           { id: 'nomeCompleto', label: 'Nome Completo', placeholder: 'João da Silva', type: 'text' },
-          { id: 'cpf',         label: 'CPF (só números)', placeholder: '00000000000', type: 'text' },
           { id: 'email',       label: 'E-mail', placeholder: 'joao@escola.com.br', type: 'email' },
           { id: 'senhaInicial',label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password' },
         ].map(({ id, label, placeholder, type }) => (
           <div key={id}>
             <label className={labelCls}>{label}</label>
             <input
-              {...register(id as keyof NovoUsuarioForm)}
+              {...register(id as 'nomeCompleto' | 'email' | 'senhaInicial')}
               type={type}
               placeholder={placeholder}
-              {...(id === 'cpf' ? {
-                onInput: (e) => {
-                  const val = e.currentTarget.value.replace(/\D/g, '').slice(0, 11);
-                  e.currentTarget.value = val;
-                }
-              } : {})}
               className={inputCls}
             />
             {errors[id as keyof NovoUsuarioForm] && (
@@ -84,6 +154,27 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
           </div>
         ))}
 
+        {/* CPF — máscara 000.000.000-00 na exibição; o estado do formulário
+            guarda SOMENTE os 11 dígitos (contrato de validação inalterado). */}
+        <div>
+          <label className={labelCls}>CPF</label>
+          <Controller
+            name="cpf"
+            control={control}
+            render={({ field }) => (
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="000.000.000-00"
+                value={maskCPFInput(field.value ?? '')}
+                onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                className={inputCls}
+              />
+            )}
+          />
+          {errors.cpf && <p className="mt-1 text-xs text-red-600">{errors.cpf.message}</p>}
+        </div>
+
         <div>
           <label className={labelCls}>Perfil</label>
           <select {...register('tipo')} className={inputCls}>
@@ -91,6 +182,30 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
             <option value="administrador">Administrador</option>
           </select>
         </div>
+
+        {/* Cargo — somente para colaborador; lista de cargos predefinidos da empresa. */}
+        {tipoSelecionado === 'colaborador' && cargos.length > 0 && (
+          <div>
+            <label className={labelCls}>Cargo</label>
+            <Controller
+              name="cargoId"
+              control={control}
+              render={({ field }) => (
+                <select
+                  value={field.value ?? ''}
+                  onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                  className={inputCls}
+                >
+                  <option value="">Selecionar cargo...</option>
+                  {cargos.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nome}</option>
+                  ))}
+                </select>
+              )}
+            />
+            {errors.cargoId && <p className="mt-1 text-xs text-red-600">{errors.cargoId.message}</p>}
+          </div>
+        )}
 
         <button type="submit" disabled={loading} className={`${btnPrimary} w-full mt-2`}>
           {loading ? <Spinner className="size-5" /> : <><UserPlus size={16} /> Criar Usuário</>}
@@ -117,7 +232,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
     defaultValues: {
       nomeCompleto: usuario.nomeCompleto,
       email: usuario.email,
-      tipo: usuario.tipo,
+      tipo: (usuario.tipo === 'colaborador' ? 'colaborador' : 'administrador') as EditarUsuarioForm['tipo'],
     },
   });
 
@@ -248,6 +363,9 @@ export default function GestaoUsuariosPage() {
   useEffect(() => { carregar(); }, [carregar]);
 
   const toggleAtivo = async (u: Usuario) => {
+    // Defensivo: administradores/super_admin e o próprio usuário nunca têm
+    // ação de desativar no frontend (o backend também rejeita com 403).
+    if (u.tipo !== 'colaborador' || logado?.id === u.id) return;
     await api.patch(`/admin/usuarios/${u.id}`, { ativo: !u.ativo });
     carregar();
   };
@@ -335,7 +453,9 @@ export default function GestaoUsuariosPage() {
                   )}
                 </div>
 
-                {/* Actions */}
+                {/* Actions — administradores/super_admin não recebem edição
+                    nem desativação (back-end também rejeita com 403); o
+                    próprio usuário logado também não pode se desativar. */}
                 <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-slate-100">
                   <button
                     onClick={() => setResetTarget(u)}
@@ -343,18 +463,22 @@ export default function GestaoUsuariosPage() {
                   >
                     <KeyRound size={14} /> Senha
                   </button>
-                  <button
-                    onClick={() => setEditTarget(u)}
-                    className={btnOutlineSm}
-                  >
-                    <UserPlus size={14} /> Editar
-                  </button>
-                  <button
-                    onClick={() => toggleAtivo(u)}
-                    className={`${btnOutlineSm} ${u.ativo ? 'text-red-600 border-red-200 hover:bg-red-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
-                  >
-                    {u.ativo ? <><ToggleLeft size={14} /> Desativar</> : <><ToggleRight size={14} /> Ativar</>}
-                  </button>
+                  {u.tipo === 'colaborador' && (
+                    <button
+                      onClick={() => setEditTarget(u)}
+                      className={btnOutlineSm}
+                    >
+                      <UserPlus size={14} /> Editar
+                    </button>
+                  )}
+                  {u.tipo === 'colaborador' && logado?.id !== u.id && (
+                    <button
+                      onClick={() => toggleAtivo(u)}
+                      className={`${btnOutlineSm} ${u.ativo ? 'text-red-600 border-red-200 hover:bg-red-50' : 'text-emerald-700 border-emerald-200 hover:bg-emerald-50'}`}
+                    >
+                      {u.ativo ? <><ToggleLeft size={14} /> Desativar</> : <><ToggleRight size={14} /> Ativar</>}
+                    </button>
+                  )}
                   {/* D5 — inabilitar: somente colaborador, nunca self (backend rejeita) */}
                   {u.tipo === 'colaborador' && logado?.id !== u.id && (
                     <button

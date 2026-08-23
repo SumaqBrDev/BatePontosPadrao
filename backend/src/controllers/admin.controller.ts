@@ -12,6 +12,9 @@ const criarUsuarioSchema = z.object({
   email:        z.string().email('E-mail inválido.').toLowerCase(),
   tipo:         z.enum(['administrador', 'colaborador']).default('colaborador'),
   senhaInicial: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
+  // Cargo opcional na criação: aplica-se SOMENTE a colaboradores (validado
+  // no handler, onde há acesso ao banco para conferir a empresa).
+  cargoId:      z.number().int().positive('Cargo inválido.').optional(),
 });
 
 const atualizarUsuarioSchema = z.object({
@@ -83,10 +86,13 @@ export async function listarUsuarios(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
   const isSuperAdmin = req.usuario!.tipo === 'super_admin';
 
+  // Equipe — administradores comuns enxergam SOMENTE colaboradores na página
+  // Gerir Equipe (não podem editar/desativar administradores). O super_admin
+  // (plataforma) mantém a visão completa.
   const usuarios = await prisma.usuario.findMany({
-    where: { 
+    where: {
       deletedAt: null,
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...(isSuperAdmin ? {} : { empresaId, tipo: 'colaborador' as const }),
     },
     select: {
       id: true, nomeCompleto: true, cpf: true,
@@ -101,6 +107,10 @@ export async function listarUsuarios(req: Request, res: Response) {
 
 export async function criarUsuario(req: Request, res: Response) {
   const body = criarUsuarioSchema.parse(req.body);
+  // Admin de empresa obrigatório: super_admin cria usuários pelo endpoint
+  // próprio (/superadmin/empresas/:id/admins), não por aqui.
+  const empresaId = req.usuario!.empresaId;
+  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
 
   // D5 — enforce email uniqueness globally (including soft-deleted rows),
   // matching the existing CPF uniqueness contract.
@@ -112,21 +122,52 @@ export async function criarUsuario(req: Request, res: Response) {
     throw new ConflictError('E-mail já cadastrado.');
   }
 
+  // Cargo opcional — aplica-se SOMENTE a colaboradores e precisa pertencer à
+  // MESMA empresa do admin autenticado (cross-tenant → 404, mesmo padrão de
+  // criarTurma). A atribuição acontece de forma atômica com a criação.
+  if (body.cargoId) {
+    if (body.tipo !== 'colaborador') {
+      throw new ValidationError('Cargo só pode ser atribuído a um colaborador.');
+    }
+    const cargo = await prisma.cargo.findFirst({
+      where: { id: body.cargoId, empresaId },
+      select: { id: true },
+    });
+    if (!cargo) throw new NotFoundError('Cargo');
+  }
+
   const hash = await bcrypt.hash(body.senhaInicial, 12);
 
-  const usuario = await prisma.usuario.create({
-    data: {
-      nomeCompleto: body.nomeCompleto,
-      cpf:          body.cpf,
-      email:        body.email,
-      tipo:         body.tipo,
-      senhaHash:    hash,
-      trocarSenha:  true, // Usuário troca na 1ª vez
-      empresaId:    req.usuario!.empresaId,
-    },
-    select: {
-      id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true,
-    },
+  // Cria usuário + atribuição de cargo atomicamente: ou ambos persistem, ou
+  // nenhum (evita colaborador sem cargo em caso de falha no meio do caminho).
+  const usuario = await prisma.$transaction(async (tx) => {
+    const criado = await tx.usuario.create({
+      data: {
+        nomeCompleto: body.nomeCompleto,
+        cpf:          body.cpf,
+        email:        body.email,
+        tipo:         body.tipo,
+        senhaHash:    hash,
+        trocarSenha:  true, // Usuário troca na 1ª vez
+        empresaId:    req.usuario!.empresaId,
+      },
+      select: {
+        id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true,
+      },
+    });
+
+    if (body.cargoId) {
+      await tx.funcionarioCargo.create({
+        data: {
+          empresaId,
+          funcionarioId: criado.id,
+          cargoId:       body.cargoId,
+          atribuidoPor:  req.usuario!.sub,
+        },
+      });
+    }
+
+    return criado;
   });
 
   return res.status(201).json({ sucesso: true, dados: usuario });
@@ -141,6 +182,17 @@ export async function atualizarUsuario(req: Request, res: Response) {
 
   const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
   if (!existe) throw new NotFoundError('Usuário');
+
+  // Equipe — desativar (ativo: false) é proibido para si mesmo e para
+  // administradores/super_admin. Reativar (ativo: true) continua permitido.
+  if (body.ativo === false) {
+    if (existe.id === req.usuario!.sub) {
+      throw new ForbiddenError('Você não pode desativar a si mesmo.');
+    }
+    if (existe.tipo === 'administrador' || existe.tipo === 'super_admin') {
+      throw new ForbiddenError('Não é possível desativar administradores.');
+    }
+  }
 
   // D5 — email uniqueness must be enforced on update as well.
   if (body.email && body.email !== existe.email) {
@@ -170,6 +222,15 @@ export async function desativarUsuario(req: Request, res: Response) {
 
   const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
   if (!existe) throw new NotFoundError('Usuário');
+
+  // Equipe — desativação (soft delete) é proibida para si mesmo e para
+  // administradores/super_admin.
+  if (existe.id === req.usuario!.sub) {
+    throw new ForbiddenError('Você não pode desativar a si mesmo.');
+  }
+  if (existe.tipo === 'administrador' || existe.tipo === 'super_admin') {
+    throw new ForbiddenError('Não é possível desativar administradores.');
+  }
 
   // Soft delete
   await prisma.usuario.update({

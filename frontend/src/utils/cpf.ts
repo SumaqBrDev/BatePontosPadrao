@@ -60,3 +60,17 @@ export function formatarCPF(cpf: string): string {
  * Ensures the CPF has check digits validated.
  */
 export const cpfRefinement = (cpf: string): boolean => validarCPF(cpf);
+
+/**
+ * Progressive CPF mask for text inputs: 000.000.000-00.
+ * Returns the masked string as the user types (max 11 digits). The form
+ * value should keep ONLY the digits (normalize with `value.replace(/\D/g,'')`
+ * on change); this mask is purely for display.
+ */
+export function maskCPFInput(value: string): string {
+  const numbers = value.replace(/\D/g, '').slice(0, 11);
+  if (numbers.length <= 3) return numbers;
+  if (numbers.length <= 6) return `${numbers.slice(0, 3)}.${numbers.slice(3)}`;
+  if (numbers.length <= 9) return `${numbers.slice(0, 3)}.${numbers.slice(3, 6)}.${numbers.slice(6)}`;
+  return `${numbers.slice(0, 3)}.${numbers.slice(3, 6)}.${numbers.slice(6, 9)}-${numbers.slice(9)}`;
+}

@@ -23,6 +23,7 @@
 import { PrismaClient, TipoUsuario } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { seedLegalDocs, seedLegalDocsMvp } from './seedLegalDocs';
+import { garantirCargosProtegidos } from './seedCargos';
 
 const prisma = new PrismaClient();
 
@@ -207,28 +208,28 @@ async function main() {
   //  4. CARGOS
   // ══════════════════════════════════════════════════════════════════════
 
-  const cargosData = [
-    { nome: 'Professor', descricao: 'Professor da grade curricular', protegido: true },
-    { nome: 'Coordenador', descricao: 'Coordenador pedagógico', protegido: true },
-    { nome: 'Secretaria', descricao: 'Equipe administrativa', protegido: false },
-  ];
+  // 4a. Cargos protegidos (Professor, Coordenador) garantidos para TODAS as
+  // empresas — idempotente: cria os ausentes e garante isProtegido=true sem
+  // apagar ou degradar nada (ver seedCargos.ts).
+  const cargosGarantidos = await garantirCargosProtegidos(prisma);
+  log(`✅ Cargos protegidos garantidos: ${cargosGarantidos.empresas} empresa(s), ${cargosGarantidos.criados} criado(s), ${cargosGarantidos.protegidos} protegido(s)`);
 
-  for (const c of cargosData) {
-    const existente = await prisma.cargo.findFirst({
-      where: { empresaId: empresa.id, nome: c.nome },
+  // 4b. Cargo não-protegido de teste para a empresa seed (Secretaria).
+  // NÃO é removido nem alterado: apenas garantido na empresa de teste.
+  const secretaria = await prisma.cargo.findFirst({
+    where: { empresaId: empresa.id, nome: 'Secretaria' },
+  });
+  if (!secretaria) {
+    await prisma.cargo.create({
+      data: {
+        empresaId: empresa.id,
+        nome: 'Secretaria',
+        descricao: 'Equipe administrativa',
+        isProtegido: false,
+      },
     });
-    if (!existente) {
-      await prisma.cargo.create({
-        data: {
-          empresaId: empresa.id,
-          nome: c.nome,
-          descricao: c.descricao,
-          isProtegido: c.protegido,
-        },
-      });
-    }
   }
-  log(`✅ ${cargosData.length} cargos criados`);
+  log(`✅ Cargo Secretaria garantido na empresa de teste`);
 
   // Busca o cargo Professor diretamente no DB (evita problemas de encoding)
   const cargoProfessor = await prisma.cargo.findFirst({
