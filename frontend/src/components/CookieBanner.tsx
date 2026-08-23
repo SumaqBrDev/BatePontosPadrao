@@ -42,7 +42,7 @@ const CATEGORIAS: Categoria[] = [
  * mudança externa, remonte o componente com uma `key` nova (ver uso na
  * ConsentimentosPage) — evita setState direto em effect.
  */
-export function CookieSettingsPanel({ onClose }: { onClose?: () => void }) {
+export function CookieSettingsPanel({ onClose, onSaved }: { onClose?: () => void; onSaved?: () => void }) {
   const { preferencias, aceitarTodos, apenasNecessarios, atualizarPreferencias } = useCookieConsent();
   const [rascunho, setRascunho] = useState({
     analytics: preferencias.analytics,
@@ -52,6 +52,7 @@ export function CookieSettingsPanel({ onClose }: { onClose?: () => void }) {
 
   const salvar = () => {
     atualizarPreferencias(rascunho);
+    onSaved?.();
     onClose?.();
   };
 

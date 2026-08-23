@@ -48,6 +48,7 @@ export default function ConsentimentosPage() {
   const [acaoTipo, setAcaoTipo] = useState<string | null>(null);
   const [confirmarTipo, setConfirmarTipo] = useState<string | null>(null);
   const [acaoErro, setAcaoErro] = useState('');
+  const [cookieSaveMessage, setCookieSaveMessage] = useState('');
   const [exportando, setExportando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -351,8 +352,19 @@ export default function ConsentimentosPage() {
             </a>
           </h2>
           <div className="mt-4">
+            {cookieSaveMessage && (
+              <div
+                role="status"
+                className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800"
+              >
+                <CheckCircle2 size={16} /> {cookieSaveMessage}
+              </div>
+            )}
             {/* key: remonta o painel quando a decisão muda (evita rascunho obsoleto) */}
-            <CookieSettingsPanel key={cookiePrefs.decidedAt ?? 'indecidido'} />
+            <CookieSettingsPanel
+              key={cookiePrefs.decidedAt ?? 'indecidido'}
+              onSaved={() => setCookieSaveMessage('Preferências de cookies salvas com sucesso.')}
+            />
           </div>
         </section>
 
