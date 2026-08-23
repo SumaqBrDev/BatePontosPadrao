@@ -253,26 +253,24 @@ function TurmaModal({ tipo, turma, onClose, onSaved }: {
               <label className={labelCls}>Nome da Turma</label>
               <input value={nome} onChange={e => setNome(e.target.value)} className={inputCls} placeholder="Ex: Turma A" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls}>Curso</label>
-                <select value={cursoId} onChange={e => setCursoId(e.target.value)} className={inputCls}>
-                  <option value="">Selecione...</option>
-                  {cursos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Professor</label>
-                <select value={professorId} onChange={e => setProfessorId(e.target.value)} className={inputCls}>
-                  <option value="">Selecione...</option>
-                  {professores.map(p => <option key={p.id} value={p.id}>{p.nomeCompleto}</option>)}
-                </select>
-              </div>
+            <div>
+              <label className={labelCls}>Curso</label>
+              <select value={cursoId} onChange={e => setCursoId(e.target.value)} className={inputCls}>
+                <option value="">Selecione...</option>
+                {cursos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
             </div>
             <div>
-              <label className={labelCls}>Dia da Semana</label>
+              <label className={labelCls}>Professor</label>
+              <select value={professorId} onChange={e => setProfessorId(e.target.value)} className={inputCls}>
+                <option value="">Selecione...</option>
+                {professores.map(p => <option key={p.id} value={p.id}>{p.nomeCompleto}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Dia</label>
               <select value={diaSemana} onChange={e => setDiaSemana(e.target.value)} className={inputCls}>
-                {DIAS_SEMANA.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                {DIAS_SEMANA_COMPLETO.map((d, i) => <option key={i} value={i}>{d}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
