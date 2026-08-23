@@ -35,6 +35,7 @@ const LABELS_CAMPO: Record<string, string> = {
   tipo: 'Perfil',
   senhaInicial: 'Senha Inicial',
   cargoId: 'Cargo',
+  cargoIds: 'Cargos',
 };
 
 /**
@@ -67,7 +68,8 @@ const novoUsuarioSchema = z.object({
   email: z.string().email('E-mail inválido.'),
   tipo: z.enum(['administrador', 'colaborador']),
   senhaInicial: z.string().min(8, 'Senha inicial deve ter ao menos 8 caracteres.'),
-  cargoId: z.number().int().positive('Selecione um cargo.').optional(),
+  // Cargos opcionais (zero, um ou vários) — somente para colaboradores.
+  cargoIds: z.array(z.number().int().positive('Cargo inválido.')).optional(),
 });
 type NovoUsuarioForm = z.infer<typeof novoUsuarioSchema>;
 
@@ -78,14 +80,14 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
   const [erroCampos, setErroCampos] = useState<string[]>([]);
   const [cargos, setCargos] = useState<Cargo[]>([]);
 
-  const { register, control, handleSubmit, formState: { errors } } = useForm<NovoUsuarioForm>({
+  const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<NovoUsuarioForm>({
     resolver: zodResolver(novoUsuarioSchema),
-    defaultValues: { tipo: 'colaborador', cargoId: undefined },
+    defaultValues: { tipo: 'colaborador', cargoIds: [] },
   });
 
-  // Cargos predefinidos (GET /admin/cargos) para o seletor de cargo do
-  // colaborador. Se falhar, o select simplesmente não aparece — a criação
-  // continua funcionando sem cargo.
+  // Cargos predefinidos (GET /admin/cargos) para o seletor de cargos do
+  // colaborador. Se falhar, o seletor simplesmente não aparece — a criação
+  // continua funcionando sem cargos.
   useEffect(() => {
     let ativo = true;
     api
@@ -97,13 +99,21 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
 
   const tipoSelecionado = useWatch({ control, name: 'tipo' });
 
+  // Perfil administrador não aceita cargos (backend rejeita com 422): limpa
+  // a seleção ao trocar o perfil para não enviar cargoIds residuais.
+  useEffect(() => {
+    if (tipoSelecionado !== 'colaborador') {
+      setValue('cargoIds', []);
+    }
+  }, [tipoSelecionado, setValue]);
+
   const onSubmit = async (data: NovoUsuarioForm) => {
     try {
       setErro('');
       setErroCampos([]);
       setLoading(true);
       // cpf já está normalizado (somente dígitos) no estado do formulário;
-      // cargoId é número (ou undefined) — payload compatível com o backend.
+      // cargoIds é array de números (ou vazio) — payload compatível com o backend.
       await api.post('/admin/usuarios', data);
       onSaved();
       onClose();
@@ -183,27 +193,51 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
           </select>
         </div>
 
-        {/* Cargo — somente para colaborador; lista de cargos predefinidos da empresa. */}
+        {/* Cargos — somente para colaborador; zero, um ou vários cargos da
+            empresa (Professor, Coordenador e cargos customizados). */}
         {tipoSelecionado === 'colaborador' && cargos.length > 0 && (
           <div>
-            <label className={labelCls}>Cargo</label>
+            <span className={labelCls}>Cargos</span>
             <Controller
-              name="cargoId"
+              name="cargoIds"
               control={control}
-              render={({ field }) => (
-                <select
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-                  className={inputCls}
-                >
-                  <option value="">Selecionar cargo...</option>
-                  {cargos.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nome}</option>
-                  ))}
-                </select>
-              )}
+              render={({ field }) => {
+                const selecionados: number[] = field.value ?? [];
+                const alternar = (id: number) => {
+                  field.onChange(
+                    selecionados.includes(id)
+                      ? selecionados.filter((x) => x !== id)
+                      : [...selecionados, id]
+                  );
+                };
+                return (
+                  <div className="space-y-2" role="group" aria-label="Cargos">
+                    {cargos.map((c) => {
+                      const marcado = selecionados.includes(c.id);
+                      return (
+                        <label
+                          key={c.id}
+                          className={`flex items-center gap-3 px-3 py-2 rounded-lg border cursor-pointer select-none transition-colors ${
+                            marcado
+                              ? 'border-primary bg-primary-bg text-slate-900'
+                              : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            onChange={() => alternar(c.id)}
+                            className="size-4 shrink-0"
+                          />
+                          <span className="text-sm font-medium">{c.nome}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                );
+              }}
             />
-            {errors.cargoId && <p className="mt-1 text-xs text-red-600">{errors.cargoId.message}</p>}
+            {errors.cargoIds && <p className="mt-1 text-xs text-red-600">{errors.cargoIds.message}</p>}
           </div>
         )}
 

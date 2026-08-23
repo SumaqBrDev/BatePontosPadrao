@@ -12,9 +12,15 @@ const criarUsuarioSchema = z.object({
   email:        z.string().email('E-mail inválido.').toLowerCase(),
   tipo:         z.enum(['administrador', 'colaborador']).default('colaborador'),
   senhaInicial: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
-  // Cargo opcional na criação: aplica-se SOMENTE a colaboradores (validado
+  // Cargos opcionais na criação: aplicam-se SOMENTE a colaboradores (validado
   // no handler, onde há acesso ao banco para conferir a empresa).
+  // cargoIds é o formato atual (zero, um ou vários); cargoId (singular) segue
+  // aceito por backwards compatibility com clientes antigos.
   cargoId:      z.number().int().positive('Cargo inválido.').optional(),
+  cargoIds:     z
+    .array(z.number().int().positive('Cargo inválido.'))
+    .optional()
+    .transform((ids) => (ids ? [...new Set(ids)] : undefined)),
 });
 
 const atualizarUsuarioSchema = z.object({
@@ -122,24 +128,28 @@ export async function criarUsuario(req: Request, res: Response) {
     throw new ConflictError('E-mail já cadastrado.');
   }
 
-  // Cargo opcional — aplica-se SOMENTE a colaboradores e precisa pertencer à
-  // MESMA empresa do admin autenticado (cross-tenant → 404, mesmo padrão de
-  // criarTurma). A atribuição acontece de forma atômica com a criação.
-  if (body.cargoId) {
+  // Cargos opcionais (zero, um ou vários) — aplicam-se SOMENTE a
+  // colaboradores e precisam pertencer à MESMA empresa do admin autenticado
+  // (cross-tenant → 404, mesmo padrão de criarTurma, sem vazar quais ids
+  // falharam). `cargoIds` é o formato atual; `cargoId` (singular) permanece
+  // aceito por backwards compatibility. A atribuição acontece de forma
+  // atômica com a criação.
+  const cargoIds = body.cargoIds ?? (body.cargoId ? [body.cargoId] : []);
+  if (cargoIds.length > 0) {
     if (body.tipo !== 'colaborador') {
-      throw new ValidationError('Cargo só pode ser atribuído a um colaborador.');
+      throw new ValidationError('Cargos só podem ser atribuídos a um colaborador.');
     }
-    const cargo = await prisma.cargo.findFirst({
-      where: { id: body.cargoId, empresaId },
+    const cargos = await prisma.cargo.findMany({
+      where: { id: { in: cargoIds }, empresaId },
       select: { id: true },
     });
-    if (!cargo) throw new NotFoundError('Cargo');
+    if (cargos.length !== cargoIds.length) throw new NotFoundError('Cargo');
   }
 
   const hash = await bcrypt.hash(body.senhaInicial, 12);
 
-  // Cria usuário + atribuição de cargo atomicamente: ou ambos persistem, ou
-  // nenhum (evita colaborador sem cargo em caso de falha no meio do caminho).
+  // Cria usuário + atribuição de cargos atomicamente: ou tudo persiste, ou
+  // nada (evita colaborador com cargos pela metade em caso de falha).
   const usuario = await prisma.$transaction(async (tx) => {
     const criado = await tx.usuario.create({
       data: {
@@ -156,14 +166,14 @@ export async function criarUsuario(req: Request, res: Response) {
       },
     });
 
-    if (body.cargoId) {
-      await tx.funcionarioCargo.create({
-        data: {
+    if (cargoIds.length > 0) {
+      await tx.funcionarioCargo.createMany({
+        data: cargoIds.map((cargoId) => ({
           empresaId,
           funcionarioId: criado.id,
-          cargoId:       body.cargoId,
-          atribuidoPor:  req.usuario!.sub,
-        },
+          cargoId,
+          atribuidoPor: req.usuario!.sub,
+        })),
       });
     }
 

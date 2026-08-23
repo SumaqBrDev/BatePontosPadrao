@@ -18,16 +18,17 @@ import {
  *   super_admin mantém visão completa.
  * - DELETE /admin/usuarios/:id e PATCH com ativo:false: proibidos para si
  *   mesmo e para administradores/super_admin (403 Forbidden).
- * - POST /admin/usuarios: cargoId opcional, somente colaborador, do MESMO
- *   tenant, atribuído atomicamente com a criação do usuário.
+ * - POST /admin/usuarios: cargoIds opcional (0..n, deduplicado), somente
+ *   colaborador, do MESMO tenant, atribuído atomicamente com a criação do
+ *   usuário. cargoId (singular) segue aceito por backwards compatibility.
  */
 
 jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
     usuario: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
-    cargo: { findFirst: jest.fn() },
-    funcionarioCargo: { create: jest.fn() },
+    cargo: { findFirst: jest.fn(), findMany: jest.fn() },
+    funcionarioCargo: { create: jest.fn(), createMany: jest.fn() },
     documentoLegal: { findFirst: jest.fn(), findMany: jest.fn() },
     consentimento: { findMany: jest.fn(), create: jest.fn() },
     sessao: { updateMany: jest.fn(), findMany: jest.fn() },
@@ -76,7 +77,7 @@ function resMock() {
 function txMock() {
   return {
     usuario: { create: jest.fn() },
-    funcionarioCargo: { create: jest.fn() },
+    funcionarioCargo: { create: jest.fn(), createMany: jest.fn() },
   };
 }
 
@@ -238,7 +239,7 @@ describe('atualizarUsuario — ativo:false proibido para self e administradores'
   });
 });
 
-describe('criarUsuario — cargoId opcional, somente colaborador e do mesmo tenant', () => {
+describe('criarUsuario — cargoIds opcionais (0..n), somente colaborador e do mesmo tenant', () => {
   const payload = {
     nomeCompleto: 'Novo Colaborador',
     cpf: CPF_VALIDO,
@@ -247,36 +248,71 @@ describe('criarUsuario — cargoId opcional, somente colaborador e do mesmo tena
     senhaInicial: 'Senha@123',
   };
 
-  it('rejeita cargoId para perfil administrador (422)', async () => {
+  it('rejeita cargoId singular para perfil administrador (422)', async () => {
     const req = reqBase({
       body: { ...payload, tipo: 'administrador', cargoId: 7 },
       usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
     });
     await expect(criarUsuario(req, {} as Response)).rejects.toThrow(ValidationError);
     // Nenhuma consulta de cargo nem criação deve ocorrer.
-    expect(prisma.cargo.findFirst).not.toHaveBeenCalled();
+    expect(prisma.cargo.findMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejeita cargoIds para perfil administrador (422)', async () => {
+    const req = reqBase({
+      body: { ...payload, tipo: 'administrador', cargoIds: [7, 8] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+    await expect(criarUsuario(req, {} as Response)).rejects.toThrow(ValidationError);
+    // Nenhuma consulta de cargo nem criação deve ocorrer.
+    expect(prisma.cargo.findMany).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('rejeita cargoId de outra empresa (404, sem vazar tenant)', async () => {
     (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
-    (prisma.cargo.findFirst as jest.Mock).mockResolvedValue(null); // cargo não pertence à empresa
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([]); // cargo não pertence à empresa
     const req = reqBase({
       body: { ...payload, cargoId: 99 },
       usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
     });
     await expect(criarUsuario(req, {} as Response)).rejects.toThrow(NotFoundError);
-    expect(prisma.cargo.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 99, empresaId: 'emp-1' } })
+    expect(prisma.cargo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [99] }, empresaId: 'emp-1' } })
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('cria usuário + atribuição de cargo atomicamente para colaborador válido', async () => {
+  it('rejeita cargoIds parcialmente fora da empresa (404, sem vazar quais falharam)', async () => {
     (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
-    (prisma.cargo.findFirst as jest.Mock).mockResolvedValue({ id: 7 }); // cargo da empresa
+    // Só o cargo 7 existe na empresa; 99 é de outro tenant ou não existe.
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([{ id: 7 }]);
+    const req = reqBase({
+      body: { ...payload, cargoIds: [7, 99] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+    await expect(criarUsuario(req, {} as Response)).rejects.toThrow(NotFoundError);
+    expect(prisma.cargo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [7, 99] }, empresaId: 'emp-1' } })
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejeita cargoIds com elementos inválidos (422 Zod)', async () => {
+    const req = reqBase({
+      body: { ...payload, cargoIds: [7, 0] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+    await expect(criarUsuario(req, {} as Response)).rejects.toThrow(ZodError);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('cria usuário + atribuição de cargo atomicamente para colaborador com cargoId singular (backwards compat)', async () => {
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([{ id: 7 }]); // cargo da empresa
     tx().usuario.create.mockResolvedValue({ id: 'u-novo', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
-    tx().funcionarioCargo.create.mockResolvedValue({ id: 1 });
+    tx().funcionarioCargo.createMany.mockResolvedValue({ count: 1 });
     const res = resMock();
     const req = reqBase({
       body: { ...payload, cargoId: 7 },
@@ -286,16 +322,73 @@ describe('criarUsuario — cargoId opcional, somente colaborador e do mesmo tena
     await criarUsuario(req, res);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(tx().funcionarioCargo.create).toHaveBeenCalledWith(
+    expect(tx().funcionarioCargo.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ funcionarioId: 'u-novo', cargoId: 7, empresaId: 'emp-1', atribuidoPor: 'admin-1' }),
+        data: [expect.objectContaining({ funcionarioId: 'u-novo', cargoId: 7, empresaId: 'emp-1', atribuidoPor: 'admin-1' })],
       })
     );
     expect(res.status).toHaveBeenCalledWith(201);
     expect((res.json as jest.Mock).mock.calls[0][0].dados.id).toBe('u-novo');
   });
 
-  it('sem cargoId, cria somente o usuário (sem atribuição)', async () => {
+  it('atribui múltiplos cargos (cargoIds) atomicamente para colaborador válido', async () => {
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([{ id: 7 }, { id: 8 }]); // cargos da empresa
+    tx().usuario.create.mockResolvedValue({ id: 'u-multi', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
+    tx().funcionarioCargo.createMany.mockResolvedValue({ count: 2 });
+    const res = resMock();
+    const req = reqBase({
+      body: { ...payload, cargoIds: [7, 8] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+
+    await criarUsuario(req, res);
+
+    expect(prisma.cargo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [7, 8] }, empresaId: 'emp-1' } })
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx().funcionarioCargo.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({ funcionarioId: 'u-multi', cargoId: 7, empresaId: 'emp-1', atribuidoPor: 'admin-1' }),
+          expect.objectContaining({ funcionarioId: 'u-multi', cargoId: 8, empresaId: 'emp-1', atribuidoPor: 'admin-1' }),
+        ],
+      })
+    );
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect((res.json as jest.Mock).mock.calls[0][0].dados.id).toBe('u-multi');
+  });
+
+  it('deduplica cargoIds repetidos antes de validar e atribuir', async () => {
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([{ id: 7 }, { id: 8 }]);
+    tx().usuario.create.mockResolvedValue({ id: 'u-dedup', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
+    tx().funcionarioCargo.createMany.mockResolvedValue({ count: 2 });
+    const res = resMock();
+    const req = reqBase({
+      body: { ...payload, cargoIds: [7, 7, 8, 7] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+
+    await criarUsuario(req, res);
+
+    // Deduplicado ANTES da consulta: [7, 7, 8, 7] → [7, 8]
+    expect(prisma.cargo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [7, 8] }, empresaId: 'emp-1' } })
+    );
+    expect(tx().funcionarioCargo.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.arrayContaining([
+        expect.objectContaining({ cargoId: 7 }),
+        expect.objectContaining({ cargoId: 8 }),
+      ]) })
+    );
+    const data = (tx().funcionarioCargo.createMany as jest.Mock).mock.calls[0][0].data;
+    expect(data).toHaveLength(2);
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('sem cargoId nem cargoIds, cria somente o usuário (zero cargos)', async () => {
     (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null);
     tx().usuario.create.mockResolvedValue({ id: 'u-novo2', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
     const res = resMock();
@@ -307,8 +400,42 @@ describe('criarUsuario — cargoId opcional, somente colaborador e do mesmo tena
     await criarUsuario(req, res);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(tx().funcionarioCargo.create).not.toHaveBeenCalled();
+    expect(tx().funcionarioCargo.createMany).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('com cargoIds vazio ([]), cria somente o usuário (zero cargos)', async () => {
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null);
+    tx().usuario.create.mockResolvedValue({ id: 'u-vazio', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
+    const res = resMock();
+    const req = reqBase({
+      body: { ...payload, cargoIds: [] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+
+    await criarUsuario(req, res);
+
+    expect(prisma.cargo.findMany).not.toHaveBeenCalled();
+    expect(tx().funcionarioCargo.createMany).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('falha na atribuição de cargos aborta a transação inteira (atomicidade)', async () => {
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(null); // email livre
+    (prisma.cargo.findMany as jest.Mock).mockResolvedValue([{ id: 7 }, { id: 8 }]);
+    tx().usuario.create.mockResolvedValue({ id: 'u-atomic', nomeCompleto: payload.nomeCompleto, email: payload.email, tipo: 'colaborador', criadoEm: new Date() });
+    tx().funcionarioCargo.createMany.mockRejectedValue(new Error('db boom'));
+    const req = reqBase({
+      body: { ...payload, cargoIds: [7, 8] },
+      usuario: { sub: 'admin-1', empresaId: 'emp-1', tipo: 'administrador' },
+    });
+
+    await expect(criarUsuario(req, {} as Response)).rejects.toThrow('db boom');
+
+    // O usuário foi criado DENTRO da transação, mas a falha na atribuição
+    // propaga e a transação inteira é revertida (nenhuma resposta emitida).
+    expect(tx().usuario.create).toHaveBeenCalledTimes(1);
+    expect(tx().funcionarioCargo.createMany).toHaveBeenCalledTimes(1);
   });
 
   it('CPF inválido continua sendo rejeitado pela validação Zod (422)', async () => {
