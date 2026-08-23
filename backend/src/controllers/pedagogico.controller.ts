@@ -10,6 +10,7 @@ import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import { stripHtml } from '../utils/sanitize';
+import { garantirCargosProtegidosDaEmpresa } from '../utils/protected-cargos';
 import { z } from 'zod';
 import { temCargoProfessor } from '../utils/professor';
 import { Prisma } from '@prisma/client';
@@ -517,6 +518,10 @@ export async function removerAula(req: Request, res: Response) {
 
 export async function listarCargos(req: Request, res: Response) {
   const empresaId = getEmpresaId(req);
+  // Empresas creadas antes de la garantía de cargos también deben recibir
+  // Professor y Coordenador al abrir la pantalla, sin depender de un seed
+  // manual ni duplicar cargos ya existentes.
+  await garantirCargosProtegidosDaEmpresa(prisma, empresaId);
   const cargos = await prisma.cargo.findMany({
     where: { empresaId },
     include: {
