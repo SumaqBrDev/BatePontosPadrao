@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, StatusPill, MetricCard, SectionHeading, IconChip, quickActionCls, quickActionPrimaryCls, theadCls, thCls } from '../components/ui';
+import { Card, StatusPill, MetricCard, SectionHeading, quickActionPrimaryCls, theadCls, thCls } from '../components/ui';
 
 interface ResumoItem {
   id: string;
@@ -193,16 +193,16 @@ export default function DashboardAdmin() {
           </button>
           <button
             onClick={() => navigate('/admin/empresa/config')}
-            className={quickActionCls}
+            className={quickActionPrimaryCls}
           >
             <div className="flex items-center gap-4">
-              <IconChip tone="blue" className="size-11 rounded-xl"><Palette size={22} /></IconChip>
+              <div className="bg-white/15 p-3 rounded-lg"><Palette size={22} /></div>
               <div>
-                <p className="font-semibold text-sm text-slate-900">Config. Empresa</p>
-                <p className="text-xs text-slate-500">Logo, cores e horários</p>
+                <p className="font-semibold text-sm">Config. Empresa</p>
+                <p className="text-xs opacity-80">Logo, cores e horários</p>
               </div>
             </div>
-            <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
+            <ChevronRight size={20} className="opacity-80" />
           </button>
         </div>
 
@@ -216,42 +216,42 @@ export default function DashboardAdmin() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <button
               onClick={() => navigate('/admin/cursos')}
-              className={quickActionCls}
+              className={quickActionPrimaryCls}
             >
               <div className="flex items-center gap-4">
-                <IconChip tone="blue" className="size-11 rounded-xl"><BookOpen size={22} /></IconChip>
+                <div className="bg-white/15 p-3 rounded-lg"><BookOpen size={22} /></div>
                 <div>
-                  <p className="font-semibold text-sm text-slate-900">Cursos</p>
-                  <p className="text-xs text-slate-500">Cadastro e aulas</p>
+                  <p className="font-semibold text-sm">Cursos</p>
+                  <p className="text-xs opacity-80">Cadastro e aulas</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
+              <ChevronRight size={20} className="opacity-80" />
             </button>
             <button
               onClick={() => navigate('/admin/turmas')}
-              className={quickActionCls}
+              className={quickActionPrimaryCls}
             >
               <div className="flex items-center gap-4">
-                <IconChip tone="violet" className="size-11 rounded-xl"><GraduationCap size={22} /></IconChip>
+                <div className="bg-white/15 p-3 rounded-lg"><GraduationCap size={22} /></div>
                 <div>
-                  <p className="font-semibold text-sm text-slate-900">Turmas</p>
-                  <p className="text-xs text-slate-500">Agrupamento de alunos</p>
+                  <p className="font-semibold text-sm">Turmas</p>
+                  <p className="text-xs opacity-80">Agrupamento de alunos</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
+              <ChevronRight size={20} className="opacity-80" />
             </button>
             <button
               onClick={() => navigate('/admin/cargos')}
-              className={quickActionCls}
+              className={quickActionPrimaryCls}
             >
               <div className="flex items-center gap-4">
-                <IconChip tone="emerald" className="size-11 rounded-xl"><Briefcase size={22} /></IconChip>
+                <div className="bg-white/15 p-3 rounded-lg"><Briefcase size={22} /></div>
                 <div>
-                  <p className="font-semibold text-sm text-slate-900">Cargos</p>
-                  <p className="text-xs text-slate-500">Funções da equipe</p>
+                  <p className="font-semibold text-sm">Cargos</p>
+                  <p className="text-xs opacity-80">Funções da equipe</p>
                 </div>
               </div>
-              <ChevronRight size={20} className="text-slate-400 group-hover:text-slate-600 transition-colors" />
+              <ChevronRight size={20} className="opacity-80" />
             </button>
           </div>
         </div>
