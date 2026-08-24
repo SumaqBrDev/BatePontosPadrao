@@ -238,7 +238,9 @@ export default function ProfessorTurmaDetailPage() {
                                 const concluida = ev.target.checked;
                                 setEdit(a.id, {
                                   concluida,
-                                  dataRealizacao: concluida ? getTodayInputValue() : '',
+                                  dataRealizacao: concluida
+                                    ? (e.dataRealizacao || getTodayInputValue())
+                                    : '',
                                 });
                               }}
                               className="size-4 accent-[var(--color-primary)]"
@@ -249,7 +251,7 @@ export default function ProfessorTurmaDetailPage() {
                             type="date"
                             value={e.dataRealizacao}
                             onChange={ev => setEdit(a.id, { dataRealizacao: ev.target.value })}
-                            disabled={e.concluida}
+                            disabled={!e.concluida}
                             className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 outline-none focus:border-primary disabled:opacity-40"
                           />
                         </>
