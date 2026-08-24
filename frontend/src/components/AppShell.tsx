@@ -82,7 +82,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { usuario, empresaBranding, logout } = useAuth();
   const items = useNavItems();
 
-  const nome = empresaBranding?.nome || usuario?.nome || 'BatePontos';
+  const nome = empresaBranding?.nome || usuario?.nome || 'Educore360';
   const logoUrl = empresaBranding?.logoUrl;
 
   const go = (to: string) => {

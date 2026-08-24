@@ -39,7 +39,7 @@ export default function BrandMark({
   variant = 'horizontal',
   tone = 'dark',
   className = '',
-  alt = 'BatePontosPadrao',
+  alt = 'Educore360',
 }: BrandMarkProps) {
   return (
     <img
