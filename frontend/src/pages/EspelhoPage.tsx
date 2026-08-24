@@ -477,53 +477,50 @@ export default function EspelhoPage() {
                       {/* Ações — ocultas para inabilitado (D5: leitura/exportação) */}
                       {!ehInabilitado && (
                         <div className="flex items-center gap-1 flex-shrink-0">
-                          {isToday(r.dataRegistro) ? (
-                            <div className="w-[31px]" />
-                          ) : (
-                            <>
-                              {/* Faltou — admin only (backend rejeita não-admin com 403) */}
-                              {ehAdmin && (
-                                <button
-                                  onClick={() => { setStatusModal({ tipo: r.faltou ? 'desmarcar-faltou' : 'faltou', registro: r }); setStatusJustificativa(''); }}
-                                  className={`p-2 rounded-lg transition-all ${
-                                    r.faltou
-                                      ? 'text-red-600 bg-red-50'
-                                      : 'text-slate-300 hover:text-red-600 hover:bg-red-50'
-                                  }`}
-                                  title={r.faltou ? 'Remover falta' : 'Marcar falta'}
-                                  aria-label={r.faltou ? 'Remover falta' : 'Marcar falta'}
-                                >
-                                  <CalendarOff size={15} />
-                                </button>
-                              )}
-                              {/* Feriado — dono ou admin */}
-                              <button
-                                onClick={() => { setStatusModal({ tipo: r.feriado ? 'desmarcar-feriado' : 'feriado', registro: r }); setStatusJustificativa(''); }}
-                                className={`p-2 rounded-lg transition-all ${
-                                  r.feriado
-                                    ? 'text-amber-600 bg-amber-50'
-                                    : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
-                                }`}
-                                title={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
-                                aria-label={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
-                              >
-                                <Sun size={15} />
-                              </button>
-                              {/* Edit button — oculto para o dia atual */}
-                              <button
-                                onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
-                                className={`p-2 rounded-lg transition-all ${
-                                  isEditing
-                                    ? 'text-primary bg-primary/10'
-                                    : 'text-slate-300 hover:text-primary hover:bg-slate-100'
-                                }`}
-                                title={isEditing ? 'Cancelar edição' : 'Editar horários'}
-                                aria-label={isEditing ? 'Cancelar edição' : 'Editar horários'}
-                              >
-                                {isEditing ? <X size={15} /> : <Pencil size={15} />}
-                              </button>
-                            </>
+                          {/* Faltou — admin only (backend rejeita não-admin com 403) */}
+                          {ehAdmin && (
+                            <button
+                              onClick={() => { setStatusModal({ tipo: r.faltou ? 'desmarcar-faltou' : 'faltou', registro: r }); setStatusJustificativa(''); }}
+                              disabled={isToday(r.dataRegistro)}
+                              className={`p-2 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                                r.faltou
+                                  ? 'text-red-600 bg-red-50'
+                                  : 'text-slate-300 hover:text-red-600 hover:bg-red-50'
+                              }`}
+                              title={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                              aria-label={r.faltou ? 'Remover falta' : 'Marcar falta'}
+                            >
+                              <CalendarOff size={15} />
+                            </button>
                           )}
+                          {/* Feriado — mantém visível, mas indisponível no dia atual */}
+                          <button
+                            onClick={() => { setStatusModal({ tipo: r.feriado ? 'desmarcar-feriado' : 'feriado', registro: r }); setStatusJustificativa(''); }}
+                            disabled={isToday(r.dataRegistro)}
+                            className={`p-2 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                              r.feriado
+                                ? 'text-amber-600 bg-amber-50'
+                                : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
+                            }`}
+                            title={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                            aria-label={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
+                          >
+                            <Sun size={15} />
+                          </button>
+                          {/* Edit button — mantém visível, mas indisponível no dia atual */}
+                          <button
+                            onClick={() => isEditing ? setEditando(null) : iniciarEdicao(r)}
+                            disabled={isToday(r.dataRegistro)}
+                            className={`p-2 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isEditing
+                                ? 'text-primary bg-primary/10'
+                                : 'text-slate-300 hover:text-primary hover:bg-slate-100'
+                            }`}
+                            title={isEditing ? 'Cancelar edição' : 'Editar horários'}
+                            aria-label={isEditing ? 'Cancelar edição' : 'Editar horários'}
+                          >
+                            {isEditing ? <X size={15} /> : <Pencil size={15} />}
+                          </button>
                         </div>
                       )}
                     </div>

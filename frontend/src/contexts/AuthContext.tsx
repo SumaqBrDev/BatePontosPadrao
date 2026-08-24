@@ -81,6 +81,8 @@ export interface AuthContextType {
   loadSubscriptionStatus: () => Promise<void>;
   /** PER-18 — consulta GET /auth/consentimentos/status e atualiza o gate. */
   loadConsentStatus: () => Promise<void>;
+  /** Atualiza o usuário autenticado no estado vivo e no localStorage. */
+  updateUsuario: (patch: Partial<UsuarioLogado>) => void;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -172,6 +174,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setConsentStatusCarregado(true);
     }
   }, [usuario]);
+
+  const updateUsuario = useCallback((patch: Partial<UsuarioLogado>) => {
+    setAuthState(prev => {
+      if (!('usuario' in prev)) return prev;
+
+      const updatedUsuario = { ...prev.usuario, ...patch };
+      localStorage.setItem('usuario', JSON.stringify(updatedUsuario));
+      return { ...prev, usuario: updatedUsuario };
+    });
+  }, []);
 
   const loadEmpresaBranding = useCallback(async () => {
     if (!usuario) return;
@@ -372,6 +384,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loadEmpresaBranding,
       loadSubscriptionStatus,
       loadConsentStatus,
+      updateUsuario,
     }}>
       {children}
     </AuthContext.Provider>

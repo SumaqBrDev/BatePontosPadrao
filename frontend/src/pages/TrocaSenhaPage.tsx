@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, updateLocalUsuario } from '../contexts/useAuth';
+import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
@@ -53,7 +53,7 @@ function PasswordInput({ label, reg, error, ...props }: { label: string; reg: ob
 }
 
 export default function TrocaSenhaPage() {
-  const { usuario } = useAuth();
+  const { usuario, updateUsuario } = useAuth();
   const navigate = useNavigate();
   const [success, setSuccess] = useState(false);
   const [erro, setErro] = useState('');
@@ -106,7 +106,7 @@ export default function TrocaSenhaPage() {
       });
 
       // Atualizar localStorage para evitar redirect loop
-      updateLocalUsuario({ trocarSenha: false });
+      updateUsuario({ trocarSenha: false });
 
       setSuccess(true);
     } catch (err: unknown) {
@@ -115,7 +115,7 @@ export default function TrocaSenhaPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [updateUsuario]);
 
   const irParaPainel = () => {
     const user = localStorage.getItem('usuario');
@@ -141,7 +141,7 @@ export default function TrocaSenhaPage() {
       setPhoneLoading(true);
       const { data: res } = await api.patch('/auth/profile', { telefone: data.telefone });
       const telefoneSalvo = res?.dados?.telefone ?? data.telefone;
-      updateLocalUsuario({ telefone: telefoneSalvo });
+      updateUsuario({ telefone: telefoneSalvo });
       setPhoneOk('Telefone atualizado com sucesso.');
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Erro ao atualizar telefone.';
@@ -149,7 +149,7 @@ export default function TrocaSenhaPage() {
     } finally {
       setPhoneLoading(false);
     }
-  }, []);
+  }, [updateUsuario]);
 
   if (success) {
     return (
