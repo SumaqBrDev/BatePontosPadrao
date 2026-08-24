@@ -42,6 +42,17 @@ function toDateInputValue(iso: string | null): string {
   return `${y}-${m}-${day}`;
 }
 
+function getTodayInputValue(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 export default function ProfessorTurmaDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -223,7 +234,13 @@ export default function ProfessorTurmaDetailPage() {
                             <input
                               type="checkbox"
                               checked={e.concluida}
-                              onChange={ev => setEdit(a.id, { concluida: ev.target.checked })}
+                              onChange={ev => {
+                                const concluida = ev.target.checked;
+                                setEdit(a.id, {
+                                  concluida,
+                                  dataRealizacao: concluida ? getTodayInputValue() : '',
+                                });
+                              }}
                               className="size-4 accent-[var(--color-primary)]"
                             />
                             <span className="text-xs font-medium text-slate-600">Concluída</span>
@@ -232,7 +249,7 @@ export default function ProfessorTurmaDetailPage() {
                             type="date"
                             value={e.dataRealizacao}
                             onChange={ev => setEdit(a.id, { dataRealizacao: ev.target.value })}
-                            disabled={!e.concluida}
+                            disabled={e.concluida}
                             className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 outline-none focus:border-primary disabled:opacity-40"
                           />
                         </>
