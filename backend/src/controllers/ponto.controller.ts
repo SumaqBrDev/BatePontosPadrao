@@ -4,11 +4,10 @@ import { ValidationError, NotFoundError, ForbiddenError } from '../utils/errors'
 import { z } from 'zod';
 import { Prisma, RegistroPonto } from '@prisma/client';
 import {
-  FUSO_PADRAO,
   agoraEm,
   dataLocalString,
+  fusoHorarioDaEmpresa,
   offsetMinutosDoFuso,
-  resolverFusoHorario,
   toTimeTzString,
   toUTCNoon,
 } from '../utils/timezone';
@@ -17,6 +16,11 @@ import { calcularTotal } from '../utils/calcularTotal';
 // Tipos de marcação esperados em sequência
 const SEQUENCIA_MARCACOES = ['hora_entrada', 'saida_almoco', 'retorno_almoco', 'hora_saida'] as const;
 type TipoMarcacao = typeof SEQUENCIA_MARCACOES[number];
+
+type CamposHorarioRegistro = Pick<
+  RegistroPonto,
+  'horaEntrada' | 'saidaAlmoco' | 'retornoAlmoco' | 'horaSaida'
+>;
 
 // Mapeia tipo da marcação para o campo do model
 const CAMPO_MAP: Record<TipoMarcacao, keyof Pick<
@@ -46,14 +50,6 @@ const marcarFaltouSchema = z.object({
   justificativa: z.string().min(10).optional(),
 });
 
-// WU3 — fuso da empresa (ConfiguracaoEmpresa.fusoHorario) com fallback
-// America/Sao_Paulo; super_admin (sem empresa) usa o padrão.
-async function fusoHorarioDaEmpresa(empresaId: string | null | undefined): Promise<string> {
-  if (!empresaId) return FUSO_PADRAO;
-  const config = await prisma.configuracaoEmpresa.findUnique({ where: { empresaId } });
-  return resolverFusoHorario(config?.fusoHorario);
-}
-
 /**
  * Converte string HH:mm para objeto Date com base na data do registro,
  * usando o offset do fuso da empresa (ex.: -03:00 SP, -05:00 Lima).
@@ -78,6 +74,43 @@ function parseHoraParaDate(
 // Helper: retorna o dia da semana (0=Dom, 6=Sab) para uma data string
 function diaDaSemana(dataStr: string): number {
   return new Date(dataStr + 'T12:00:00Z').getUTCDay();
+}
+
+function isPrismaErrorCode(error: unknown, code: string): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError
+      ? error.code === code
+      : typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === code
+  );
+}
+
+function mensagemConflitoMarcacao(tipo: TipoMarcacao): string {
+  return `A marcação "${tipo.replace(/_/g, ' ')}" já foi registrada por outra solicitação. Recarregue o dia antes de tentar novamente.`;
+}
+
+function resolverHorarioFinal(
+  valorBody: string | null | undefined,
+  valorParseado: Date | null,
+  valorAtual: Date | null
+): Date | null {
+  if (valorBody === undefined) return valorAtual;
+  if (valorBody === null) return null;
+  return valorParseado;
+}
+
+function validarSequenciaDeHorarios(horarios: CamposHorarioRegistro) {
+  if (horarios.horaEntrada && horarios.saidaAlmoco && horarios.horaEntrada >= horarios.saidaAlmoco) {
+    throw new ValidationError('Entrada deve ser antes da saída para o almoço.');
+  }
+  if (horarios.saidaAlmoco && horarios.retornoAlmoco && horarios.saidaAlmoco >= horarios.retornoAlmoco) {
+    throw new ValidationError('Saída almoço deve ser antes do retorno.');
+  }
+  if (horarios.retornoAlmoco && horarios.horaSaida && horarios.retornoAlmoco >= horarios.horaSaida) {
+    throw new ValidationError('Retorno almoço deve ser antes da saída final.');
+  }
+  if (horarios.horaEntrada && horarios.horaSaida && horarios.horaEntrada >= horarios.horaSaida) {
+    throw new ValidationError('Entrada deve ser antes da saída final.');
+  }
 }
 
 /** Calcula status, total trabalhado (calcularTotal) e tempo de almoço. */
@@ -208,22 +241,42 @@ export async function marcarPonto(req: Request, res: Response) {
 
   // Captura data e hora atual ajustada para o fuso da empresa
   const agora = toTimeTzString(fuso);
+  const horarioAtual = new Date(agora);
 
   const campo = CAMPO_MAP[proximaTipo];
 
   if (!registro) {
-    registro = await prisma.registroPonto.create({
-      data: {
-        usuarioId,
-        dataRegistro: dataHoje,
-        [campo]: agora,
-      },
-    });
+    try {
+      registro = await prisma.registroPonto.create({
+        data: {
+          usuarioId,
+          dataRegistro: dataHoje,
+          [campo]: agora,
+        },
+      });
+    } catch (error) {
+      if (isPrismaErrorCode(error, 'P2002')) {
+        throw new ValidationError(mensagemConflitoMarcacao(proximaTipo));
+      }
+      throw error;
+    }
   } else {
-    registro = await prisma.registroPonto.update({
-      where: { id: registro.id },
+    const writeResult = await prisma.registroPonto.updateMany({
+      where: {
+        id: registro.id,
+        [campo]: null,
+      },
       data: { [campo]: agora },
     });
+
+    if (writeResult.count === 0) {
+      throw new ValidationError(mensagemConflitoMarcacao(proximaTipo));
+    }
+
+    registro = {
+      ...registro,
+      [campo]: horarioAtual,
+    } as RegistroPonto;
   }
 
   // Recalcula status e totais (WU3: total via calcularTotal no fuso da empresa)
@@ -441,20 +494,20 @@ export async function editarPonto(req: Request, res: Response) {
   const rAlmoco  = parseHoraParaDate(body.retornoAlmoco, ponto.dataRegistro, fuso);
   const hSaida    = parseHoraParaDate(body.horaSaida, ponto.dataRegistro, fuso);
 
-  // Validação de Coerência
-  if (hEntrada && sAlmoco && hEntrada >= sAlmoco) throw new ValidationError('Entrada deve ser antes da saída para o almoço.');
-  if (sAlmoco && rAlmoco && sAlmoco >= rAlmoco) throw new ValidationError('Saída almoço deve ser antes do retorno.');
-  if (rAlmoco && hSaida && rAlmoco >= hSaida) throw new ValidationError('Retorno almoço deve ser antes da saída final.');
-  if (hEntrada && hSaida && hEntrada >= hSaida) throw new ValidationError('Entrada deve ser antes da saída final.');
+  const horariosFinais: CamposHorarioRegistro = {
+    horaEntrada: resolverHorarioFinal(body.horaEntrada, hEntrada, ponto.horaEntrada),
+    saidaAlmoco: resolverHorarioFinal(body.saidaAlmoco, sAlmoco, ponto.saidaAlmoco),
+    retornoAlmoco: resolverHorarioFinal(body.retornoAlmoco, rAlmoco, ponto.retornoAlmoco),
+    horaSaida: resolverHorarioFinal(body.horaSaida, hSaida, ponto.horaSaida),
+  };
+
+  validarSequenciaDeHorarios(horariosFinais);
 
   const pontoAtualizado = await prisma.registroPonto.update({
     where: { id },
     data: {
       ...feriadoUpdate,
-      horaEntrada:    hEntrada ?? (body.horaEntrada === null ? null : ponto.horaEntrada),
-      saidaAlmoco:    sAlmoco  ?? (body.saidaAlmoco === null ? null : ponto.saidaAlmoco),
-      retornoAlmoco:  rAlmoco  ?? (body.retornoAlmoco === null ? null : ponto.retornoAlmoco),
-      horaSaida:      hSaida   ?? (body.horaSaida === null ? null : ponto.horaSaida),
+      ...horariosFinais,
       editado:        true,
     },
   });
