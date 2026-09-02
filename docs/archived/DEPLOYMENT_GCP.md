@@ -48,3 +48,5 @@ gcloud run deploy bate-ponto-web \
 - **Backend**: Acceder a `[URL_API]/health`.
 - **Base de Datos**: Verificar que las migraciones de Prisma se apliquen correctamente (puedes correr `npx prisma migrate deploy` localmente apuntando al proxy o dejar que el sistema inicie).
 - **Frontend**: Acceder a la URL de `bate-ponto-web` y probar el login.
+# ⚠️ ARCHIVED — This document describes an abandoned deployment path. The current deployment is Netlify (frontend) + Render (backend); see `netlify.toml` and `render.yaml` in the repository root.
+
