@@ -29,6 +29,8 @@ const ROTULO_FINALIDADE: Record<string, string> = {
   analytics: 'Analytics / Política de Cookies',
 };
 
+const DPO_CONTACT_EMAIL = import.meta.env.VITE_DPO_CONTACT_EMAIL || 'stratai-consulting@outlook.com';
+
 function formatarData(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -372,12 +374,11 @@ export default function ConsentimentosPage() {
         <p className="text-center text-xs leading-5 text-slate-400">
           Dúvidas sobre seus dados ou consentimentos? Fale com o encarregado de privacidade:{' '}
           <a
-            href="mailto:privacidade@batepontos.com.br"
+            href={`mailto:${DPO_CONTACT_EMAIL}`}
             className="font-semibold text-primary underline decoration-primary/40 underline-offset-2"
           >
-            privacidade@batepontos.com.br
+            {DPO_CONTACT_EMAIL}
           </a>{' '}
-          (contato de desenvolvimento — aguardando definição legal/DPO).
         </p>
       </div>
     </AppShell>

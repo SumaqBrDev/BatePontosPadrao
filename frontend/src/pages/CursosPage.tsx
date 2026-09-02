@@ -72,6 +72,15 @@ export default function CursosPage() {
               key={curso.id}
               className="p-5 border-l-4 border-l-primary hover:-translate-y-0.5 hover:shadow-md hover:border-primary/30 transition-all cursor-pointer"
               onClick={() => navigate(`/admin/cursos/${curso.id}`)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate(`/admin/cursos/${curso.id}`);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Abrir curso ${curso.nome}`}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
@@ -158,8 +167,8 @@ function ImportarCursoModal({ onClose, onSaved }: { onClose: () => void; onSaved
   return (
     <Modal title="Importar Curso via Excel" onClose={onClose}>
       <div className="p-6 space-y-4">
-        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
-        {ok && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-medium">{ok}</div>}
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium" role="alert" aria-live="assertive" aria-atomic="true">{erro}</div>}
+        {ok && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-medium" role="status" aria-live="polite" aria-atomic="true">{ok}</div>}
 
         <p className="text-xs text-slate-500 leading-relaxed">
           Envie uma planilha no modelo <strong>Folha Bate Pontos.xlsx</strong>. O curso e todas as aulas são
@@ -167,8 +176,9 @@ function ImportarCursoModal({ onClose, onSaved }: { onClose: () => void; onSaved
         </p>
 
         <div>
-          <label className={labelCls}>Nome do Curso</label>
+          <label htmlFor="importar-curso-nome" className={labelCls}>Nome do Curso</label>
           <input
+            id="importar-curso-nome"
             value={nome}
             onChange={e => setNome(e.target.value)}
             className={inputCls}
@@ -177,8 +187,9 @@ function ImportarCursoModal({ onClose, onSaved }: { onClose: () => void; onSaved
         </div>
 
         <div>
-          <label className={labelCls}>Descrição (opcional)</label>
+          <label htmlFor="importar-curso-descricao" className={labelCls}>Descrição (opcional)</label>
           <input
+            id="importar-curso-descricao"
             value={descricao}
             onChange={e => setDescricao(e.target.value)}
             className={inputCls}
@@ -187,13 +198,14 @@ function ImportarCursoModal({ onClose, onSaved }: { onClose: () => void; onSaved
         </div>
 
         <div>
-          <label className={labelCls}>Arquivo Excel</label>
-          <label className="flex items-center justify-center gap-2 px-4 py-6 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-primary transition-colors">
+          <label htmlFor="importar-curso-arquivo" className={labelCls}>Arquivo Excel</label>
+          <label htmlFor="importar-curso-arquivo" className="flex items-center justify-center gap-2 px-4 py-6 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-primary transition-colors">
             <Upload size={18} className="text-slate-400" />
             <span className="text-sm text-slate-600 font-medium">
               {file ? file.name : 'Clique para selecionar (.xlsx)'}
             </span>
             <input
+              id="importar-curso-arquivo"
               type="file"
               accept=".xlsx,.xls"
               className="hidden"
@@ -242,10 +254,11 @@ function CursoModal({ tipo, curso, onClose, onSaved }: {
   return (
     <Modal title={tipo === 'criar' ? 'Novo Curso' : 'Editar Curso'} onClose={onClose}>
       <div className="p-6 space-y-4">
-        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>}
+        {erro && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium" role="alert" aria-live="assertive" aria-atomic="true">{erro}</div>}
         <div>
-          <label className={labelCls}>Nome do Curso</label>
+          <label htmlFor="curso-nome" className={labelCls}>Nome do Curso</label>
           <input
+            id="curso-nome"
             value={nome}
             onChange={e => setNome(e.target.value)}
             className={inputCls}
@@ -254,8 +267,9 @@ function CursoModal({ tipo, curso, onClose, onSaved }: {
           />
         </div>
         <div>
-          <label className={labelCls}>Descrição</label>
+          <label htmlFor="curso-descricao" className={labelCls}>Descrição</label>
           <textarea
+            id="curso-descricao"
             value={descricao}
             onChange={e => setDescricao(e.target.value)}
             rows={3}

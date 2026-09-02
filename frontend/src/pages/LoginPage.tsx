@@ -131,7 +131,7 @@ export default function LoginPage() {
                   isRateLimit
                     ? 'border-amber-200 bg-amber-50 text-amber-900'
                     : 'border-red-200 bg-red-50 text-red-700'
-                }`}>
+                }`} role="alert" aria-live="assertive" aria-atomic="true">
                   {isRateLimit && <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700">Acesso temporariamente bloqueado</span>}
                   <p>{erro}</p>
                 </div>
@@ -139,8 +139,9 @@ export default function LoginPage() {
 
               <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
                 <div className="space-y-2.5">
-                  <label className="block text-sm font-medium text-slate-700">Email</label>
+                  <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">Email</label>
                   <input
+                    id="login-email"
                     {...register('email')}
                     type="email"
                     maxLength={50}
@@ -152,9 +153,10 @@ export default function LoginPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="block text-sm font-medium text-slate-700">Senha</label>
+                  <label htmlFor="login-senha" className="block text-sm font-medium text-slate-700">Senha</label>
                   <div className="relative">
                     <input
+                      id="login-senha"
                       {...register('senha')}
                       type={showSenha ? 'text' : 'password'}
                       maxLength={25}
@@ -175,8 +177,8 @@ export default function LoginPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-3 pt-1 text-sm">
-                  <label className="inline-flex items-center gap-2 text-slate-600">
-                    <input type="checkbox" className="size-4 rounded border-slate-300 text-primary focus:ring-primary/30" />
+                  <label htmlFor="remember-me" className="inline-flex items-center gap-2 text-slate-600">
+                    <input id="remember-me" type="checkbox" className="size-4 rounded border-slate-300 text-primary focus:ring-primary/30" />
                     Lembrar de mim
                   </label>
                   <button

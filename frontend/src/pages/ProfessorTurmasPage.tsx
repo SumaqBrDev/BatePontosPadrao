@@ -81,6 +81,15 @@ export default function ProfessorTurmasPage() {
               key={t.id}
               className="p-5 hover:shadow-sm hover:border-slate-300 transition-all cursor-pointer"
               onClick={() => navigate(`/professor/turmas/${t.id}`)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate(`/professor/turmas/${t.id}`);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Abrir turma ${t.nome}`}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
