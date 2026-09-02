@@ -17,6 +17,7 @@ jest.mock('../utils/prisma', () => ({
     // PER-18 gate (middlewares/consentimento) consulta estes modelos; [] = sem pendências.
     documentoLegal: { findMany: jest.fn().mockResolvedValue([]) },
     consentimento: { findMany: jest.fn().mockResolvedValue([]) },
+    assinatura: { findUnique: jest.fn() },
     curso: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
     turma: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     aula: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -76,6 +77,14 @@ describe('WU4 task 4.2 — Diário do professor (scoped /api/professor)', () => 
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
+      status: 'active',
+      trialEndsAt: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      stripeCustomerId: 'cus_professor',
+      stripeSubscriptionId: 'sub_professor',
+    });
     (prisma.$transaction as jest.Mock).mockImplementation(async (ops: any[]) => {
       const results: any[] = [];
       for (const op of ops) results.push(await op);

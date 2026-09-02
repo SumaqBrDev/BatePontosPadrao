@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { autenticar, exigirHabilitado } from '../middlewares/auth';
+import { exigirAssinaturaAtiva } from '../middlewares/assinatura';
 import { exigirConsentimentoVigente } from '../middlewares/consentimento';
 import { marcarPonto, obterHoje, obterEspelho, editarPonto, exportarEspelho, adicionarDia, marcarFaltou } from '../controllers/ponto.controller';
 import { exportarExcelColaborador } from '../controllers/excel.controller';
@@ -11,6 +12,7 @@ router.use(autenticar);
 // PER-18 (LGPD) — gate de re-consentimento: usuários sem evidência vigente
 // dos documentos obrigatórios recebem 403 CONSENT_REQUIRED.
 router.use(exigirConsentimentoVigente);
+router.use(exigirAssinaturaAtiva);
 
 // D5 — escritas de ponto exigem usuário HABILITADO; leituras/exportações ficam
 // abertas para usuários inabilitados (read/export-only). Faltou é admin-only

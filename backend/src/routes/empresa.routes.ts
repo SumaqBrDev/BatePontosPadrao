@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { autenticar, exigirAdmin } from '../middlewares/auth';
+import { exigirAssinaturaAtiva } from '../middlewares/assinatura';
 import {
   obterConfigPublica,
   obterMinhaEmpresa,
@@ -12,7 +13,7 @@ const router = Router();
 router.get('/empresa/config', obterConfigPublica);
 
 // Rotas de admin (autenticação + role administrador)
-router.get('/admin/empresa', autenticar, exigirAdmin, obterMinhaEmpresa);
-router.patch('/admin/empresa', autenticar, exigirAdmin, atualizarMinhaEmpresa);
+router.get('/admin/empresa', autenticar, exigirAdmin, exigirAssinaturaAtiva, obterMinhaEmpresa);
+router.patch('/admin/empresa', autenticar, exigirAdmin, exigirAssinaturaAtiva, atualizarMinhaEmpresa);
 
 export default router;

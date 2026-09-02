@@ -2,13 +2,15 @@ import { Request, Response } from 'express';
 import path from 'path';
 import ExcelJS from 'exceljs';
 import prisma from '../utils/prisma';
-import { ValidationError, NotFoundError, ForbiddenError } from '../utils/errors';
+import { ValidationError, NotFoundError } from '../utils/errors';
 import {
   linhasParaRegistros,
   normalizarAulasImportacao,
   numerosDuplicados,
   numerosSobrepostos,
 } from '../utils/excelImport';
+import { escopoEmpresa, getEmpresaId } from '../utils/tenant';
+import { FUSO_PADRAO, agoraEm, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
 
 const TEMPLATE_PATH = path.join(__dirname, '..', '..', '..', 'excel_model', 'Folha Bate Pontos.xlsx');
 
@@ -17,11 +19,11 @@ const MESES_PT = [
   'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO',
 ];
 
-function fmtHora(t: string | Date | null): string {
+function fmtHora(t: string | Date | null, fuso: string = FUSO_PADRAO): string {
   if (!t) return '';
   if (t instanceof Date) {
     return t.toLocaleTimeString('pt-BR', {
-      timeZone: 'America/Sao_Paulo',
+      timeZone: fuso,
       hour: '2-digit', minute: '2-digit',
     });
   }
@@ -51,14 +53,11 @@ export async function exportarExcelAdmin(req: Request, res: Response) {
   const { userId } = req.query as { userId?: string };
   if (!userId) throw new ValidationError('userId é obrigatório.');
 
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
   const existe = await prisma.usuario.findFirst({ 
     where: { 
       id: userId, 
       deletedAt: null,
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...escopoEmpresa(req),
     } 
   });
   if (!existe) throw new NotFoundError('Usuário');
@@ -68,19 +67,18 @@ export async function exportarExcelAdmin(req: Request, res: Response) {
 // WU5 — admin bulk export: one workbook with a sheet per colaborador.
 export async function exportarExcelEmpresa(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
-  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const nowBRT = agoraEm(fuso);
   const { mes, ano } = req.query as { mes?: string; ano?: string };
-  const m = mes ? parseInt(mes) : nowBRT.getMonth() + 1;
-  const a = ano ? parseInt(ano) : nowBRT.getFullYear();
+  const m = mes ? parseInt(mes) : nowBRT.getUTCMonth() + 1;
+  const a = ano ? parseInt(ano) : nowBRT.getUTCFullYear();
 
   const colaboradores = await prisma.usuario.findMany({
     where: {
       deletedAt: null,
       ativo: true,
       tipo: 'colaborador',
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...escopoEmpresa(req),
     },
     select: { id: true, nomeCompleto: true, cpf: true },
     orderBy: { nomeCompleto: 'asc' },
@@ -92,8 +90,8 @@ export async function exportarExcelEmpresa(req: Request, res: Response) {
 
   const mm = String(m).padStart(2, '0');
   const lastDay = new Date(a, m, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const registros = await prisma.registroPonto.findMany({
     where: {
@@ -152,10 +150,10 @@ export async function exportarExcelEmpresa(req: Request, res: Response) {
         colaborador: col.nomeCompleto,
         cpf: cpfFormatted,
         data: dt.toLocaleDateString('pt-BR', { timeZone: 'UTC' }),
-        entrada: fmtHora(r.horaEntrada),
-        saidaAlmoco: fmtHora(r.saidaAlmoco),
-        retornoAlmoco: fmtHora(r.retornoAlmoco),
-        saida: fmtHora(r.horaSaida),
+        entrada: fmtHora(r.horaEntrada, fuso),
+        saidaAlmoco: fmtHora(r.saidaAlmoco, fuso),
+        retornoAlmoco: fmtHora(r.retornoAlmoco, fuso),
+        saida: fmtHora(r.horaSaida, fuso),
         total: r.totalTrabalhado ?? '',
         extra: calcExtra(r.totalTrabalhado, dow),
         status: r.status,
@@ -179,12 +177,13 @@ async function preencherEspelhoWorksheet(
   nomeCompleto: string,
   cpf: string,
   m: number,
-  a: number
+  a: number,
+  fuso: string
 ) {
   const mm = String(m).padStart(2, '0');
   const lastDay = new Date(a, m, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const registros = await prisma.registroPonto.findMany({
     where: { usuarioId, dataRegistro: { gte: inicio, lte: fim } },
@@ -197,10 +196,10 @@ async function preencherEspelhoWorksheet(
     const dow = dt.getUTCDay();
     const rowIdx = dia + 3;
     const row = ws.getRow(rowIdx);
-    row.getCell('B').value = fmtHora(r.horaEntrada);
-    row.getCell('C').value = fmtHora(r.saidaAlmoco);
-    row.getCell('D').value = fmtHora(r.retornoAlmoco);
-    row.getCell('E').value = fmtHora(r.horaSaida);
+    row.getCell('B').value = fmtHora(r.horaEntrada, fuso);
+    row.getCell('C').value = fmtHora(r.saidaAlmoco, fuso);
+    row.getCell('D').value = fmtHora(r.retornoAlmoco, fuso);
+    row.getCell('E').value = fmtHora(r.horaSaida, fuso);
     row.getCell('F').value = calcExtra(r.totalTrabalhado, dow);
     row.commit();
   });
@@ -237,27 +236,27 @@ async function preencherEspelhoWorksheet(
 async function gerarExcel(req: Request, res: Response, usuarioId: string) {
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
-  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const m = mes ? parseInt(mes) : nowBRT.getMonth() + 1;
-  const a = ano ? parseInt(ano) : nowBRT.getFullYear();
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { nomeCompleto: true, cpf: true, empresaId: true },
+  });
+
+  if (!usuario) throw new NotFoundError('Usuário');
+
+  const fuso = await fusoHorarioDaEmpresa(usuario.empresaId);
+  const nowBRT = agoraEm(fuso);
+  const m = mes ? parseInt(mes) : nowBRT.getUTCMonth() + 1;
+  const a = ano ? parseInt(ano) : nowBRT.getUTCFullYear();
 
   const mm = String(m).padStart(2, '0');
   const lastDay = new Date(a, m, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
-  const [usuario, registros] = await Promise.all([
-    prisma.usuario.findUnique({
-      where: { id: usuarioId },
-      select: { nomeCompleto: true, cpf: true },
-    }),
-    prisma.registroPonto.findMany({
-      where: { usuarioId, dataRegistro: { gte: inicio, lte: fim } },
-      orderBy: { dataRegistro: 'asc' },
-    }),
-  ]);
-
-  if (!usuario) throw new NotFoundError('Usuário');
+  const registros = await prisma.registroPonto.findMany({
+    where: { usuarioId, dataRegistro: { gte: inicio, lte: fim } },
+    orderBy: { dataRegistro: 'asc' },
+  });
 
   // Ler o template preservando todos os estilos
   const wb = new ExcelJS.Workbook();
@@ -273,10 +272,10 @@ async function gerarExcel(req: Request, res: Response, usuarioId: string) {
     const rowIdx = dia + 3; // dia 1 → row 4
 
     const row = ws.getRow(rowIdx);
-    row.getCell('B').value = fmtHora(r.horaEntrada);
-    row.getCell('C').value = fmtHora(r.saidaAlmoco);
-    row.getCell('D').value = fmtHora(r.retornoAlmoco);
-    row.getCell('E').value = fmtHora(r.horaSaida);
+    row.getCell('B').value = fmtHora(r.horaEntrada, fuso);
+    row.getCell('C').value = fmtHora(r.saidaAlmoco, fuso);
+    row.getCell('D').value = fmtHora(r.retornoAlmoco, fuso);
+    row.getCell('E').value = fmtHora(r.horaSaida, fuso);
     row.getCell('F').value = calcExtra(r.totalTrabalhado, dow);
     row.commit();
   });
@@ -338,12 +337,6 @@ async function gerarExcel(req: Request, res: Response, usuarioId: string) {
 // file, malformed rows/workbook, overlap with existing lessons, or a
 // conflicting course name. All lookups are scoped by req.usuario.empresaId
 // so cross-company references fail with 404/422 without leaking tenant data.
-
-function getEmpresaId(req: Request): string {
-  const empresaId = req.usuario!.empresaId;
-  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
-  return empresaId;
-}
 
 /** Parses the uploaded buffer's first worksheet into header-keyed records. */
 async function lerPlanilha(buffer: Buffer): Promise<Record<string, unknown>[]> {

@@ -69,7 +69,7 @@ export default function UsuarioForm({
     <Modal title={title} onClose={onClose}>
       <form onSubmit={handleSubmit(submitHandler)} className="p-6 space-y-4">
         {erro && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium" role="alert" aria-live="assertive" aria-atomic="true">
             {erro}
           </div>
         )}
@@ -81,10 +81,11 @@ export default function UsuarioForm({
           { id: 'senhaInicial', label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password' },
         ] as const).map(({ id, label, placeholder, type }) => (
           <div key={id}>
-            <label className={labelCls}>
+            <label htmlFor={id} className={labelCls}>
               {label}
             </label>
             <input
+              id={id}
               {...register(id)}
               type={type}
               placeholder={placeholder}
@@ -105,10 +106,11 @@ export default function UsuarioForm({
         ))}
 
         <div>
-          <label className={labelCls}>
+          <label htmlFor="tipo" className={labelCls}>
             Perfil
           </label>
           <select
+            id="tipo"
             {...register('tipo')}
             className={inputCls}
           >

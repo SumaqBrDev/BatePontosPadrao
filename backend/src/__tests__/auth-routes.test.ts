@@ -15,6 +15,7 @@ jest.mock('../utils/prisma', () => ({
     // PER-18 gate (middlewares/consentimento) consulta estes modelos; [] = sem pendências.
     documentoLegal: { findMany: jest.fn().mockResolvedValue([]) },
     consentimento: { findMany: jest.fn().mockResolvedValue([]) },
+    assinatura: { findUnique: jest.fn() },
     sessao: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
     funcionarioCargo: { findFirst: jest.fn() },
     registroPonto: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), findMany: jest.fn() },
@@ -53,7 +54,17 @@ describe('WU2 auth API flow', () => {
     process.env.JWT_REFRESH_SECRET = REFRESH_SECRET;
   });
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
+      status: 'active',
+      trialEndsAt: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      stripeCustomerId: 'cus_auth',
+      stripeSubscriptionId: 'sub_auth',
+    });
+  });
 
   it('login retorna accessToken com loginAt e claims professor/inhabilitado', async () => {
     (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(colaboradorBase);

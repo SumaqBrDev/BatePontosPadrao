@@ -182,9 +182,10 @@ export async function solicitarAssinatura(req: Request, res: Response) {
       },
     });
 
-    // Criar assinatura trial de 30 dias (1º mês grátis)
+    // Criar assinatura trial com duração configurável (padrão de desenvolvimento: 30 dias)
     const trialEndsAt = new Date();
-    trialEndsAt.setDate(trialEndsAt.getDate() + 30);
+    const trialPeriodDays = parseInt(process.env.TRIAL_PERIOD_DAYS || '30', 10);
+    trialEndsAt.setDate(trialEndsAt.getDate() + trialPeriodDays);
 
     await tx.assinatura.create({
       data: {

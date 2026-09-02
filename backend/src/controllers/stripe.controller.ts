@@ -74,7 +74,7 @@ async function getOrCreateStripeCustomer(empresaId: string): Promise<string> {
 
 // Helper: Get or create Assinatura record
 // Período de teste padrão: 30 dias (primeiro mês grátis)
-const TRIAL_PERIOD_DAYS = 30;
+const TRIAL_PERIOD_DAYS = parseInt(process.env.TRIAL_PERIOD_DAYS || '30', 10);
 
 async function getOrCreateAssinatura(empresaId: string, stripeCustomerId: string) {
   let assinatura = await prisma.assinatura.findUnique({

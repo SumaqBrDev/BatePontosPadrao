@@ -5,6 +5,8 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { validarCPF } from '../utils/cpf';
 import { stripHtml } from '../utils/sanitize';
+import { escopoEmpresa } from '../utils/tenant';
+import { agoraEm, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
 
 const criarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.').transform(s => stripHtml(s) ?? ''),
@@ -34,21 +36,20 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
   const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const m = mes ? parseInt(mes) - 1 : now.getMonth();
-  const a = ano ? parseInt(ano) : now.getFullYear();
+  const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const now = agoraEm(fuso);
+  const m = mes ? parseInt(mes) - 1 : now.getUTCMonth();
+  const a = ano ? parseInt(ano) : now.getUTCFullYear();
   const mm = String(m + 1).padStart(2, '0');
   const lastDay = new Date(a, m + 1, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim    = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const usuarios = await prisma.usuario.findMany({
     where: { 
       deletedAt: null, 
       ativo: true,
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...escopoEmpresa(req),
     },
     select: {
       id: true,
@@ -89,16 +90,14 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
 }
 
 export async function listarUsuarios(req: Request, res: Response) {
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
   // Equipe — administradores comuns enxergam SOMENTE colaboradores na página
   // Gerir Equipe (não podem editar/desativar administradores). O super_admin
   // (plataforma) mantém a visão completa.
   const usuarios = await prisma.usuario.findMany({
     where: {
       deletedAt: null,
-      ...(isSuperAdmin ? {} : { empresaId, tipo: 'colaborador' as const }),
+      ...escopoEmpresa(req),
+      ...(req.usuario!.tipo === 'super_admin' ? {} : { tipo: 'colaborador' as const }),
     },
     select: {
       id: true, nomeCompleto: true, cpf: true,
@@ -187,10 +186,7 @@ export async function atualizarUsuario(req: Request, res: Response) {
   const { id } = req.params;
   const body = atualizarUsuarioSchema.parse(req.body);
 
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
-  const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
+  const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...escopoEmpresa(req) } });
   if (!existe) throw new NotFoundError('Usuário');
 
   // Equipe — desativar (ativo: false) é proibido para si mesmo e para
@@ -227,10 +223,7 @@ export async function atualizarUsuario(req: Request, res: Response) {
 export async function desativarUsuario(req: Request, res: Response) {
   const { id } = req.params;
 
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
-  const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) } });
+  const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...escopoEmpresa(req) } });
   if (!existe) throw new NotFoundError('Usuário');
 
   // Equipe — desativação (soft delete) é proibida para si mesmo e para
@@ -257,25 +250,25 @@ export async function obterRelatorioDetalhado(req: Request, res: Response) {
   if (!userId) throw new ValidationError('userId é obrigatório.');
 
   const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
 
   const usuario = await prisma.usuario.findFirst({
     where: { 
       id: userId, 
       deletedAt: null,
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...escopoEmpresa(req),
     },
     select: { id: true, nomeCompleto: true, email: true, tipo: true },
   });
   if (!usuario) throw new NotFoundError('Usuário');
 
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const m = mes ? parseInt(mes) - 1 : now.getMonth();
-  const a = ano ? parseInt(ano) : now.getFullYear();
+  const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const now = agoraEm(fuso);
+  const m = mes ? parseInt(mes) - 1 : now.getUTCMonth();
+  const a = ano ? parseInt(ano) : now.getUTCFullYear();
   const mm = String(m + 1).padStart(2, '0');
   const lastDay = new Date(a, m + 1, 0).getDate();
-  const inicio = new Date(`${a}-${mm}-01T12:00:00Z`);
-  const fim    = new Date(`${a}-${mm}-${String(lastDay).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${a}-${mm}-01`);
+  const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
 
   const registros = await prisma.registroPonto.findMany({
     where: { usuarioId: userId, dataRegistro: { gte: inicio, lte: fim } },
@@ -296,21 +289,20 @@ export async function preencherDiasFaltantes(req: Request, res: Response) {
   if (!userId || !mes || !ano) throw new ValidationError('userId, mes e ano são obrigatórios.');
 
   // Validação: o mês não pode ser o atual nem futuro
-  const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const mesAtual = nowBRT.getMonth() + 1;
-  const anoAtual = nowBRT.getFullYear();
+  const empresaId = req.usuario!.empresaId;
+  const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const nowBRT = agoraEm(fuso);
+  const mesAtual = nowBRT.getUTCMonth() + 1;
+  const anoAtual = nowBRT.getUTCFullYear();
 
   const ehFuturo = ano > anoAtual || (ano === anoAtual && mes >= mesAtual);
   if (ehFuturo) throw new ValidationError('Não é possível preencher dias de um mês atual ou futuro.');
-
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
 
   const usuario = await prisma.usuario.findFirst({ 
     where: { 
       id: userId, 
       deletedAt: null,
-      ...(isSuperAdmin ? {} : { empresaId }),
+      ...escopoEmpresa(req),
     } 
   });
   if (!usuario) throw new NotFoundError('Usuário');
@@ -318,8 +310,8 @@ export async function preencherDiasFaltantes(req: Request, res: Response) {
   // Buscar dias já registrados no mês
   const mm = String(mes).padStart(2, '0');
   const totalDias = new Date(ano, mes, 0).getDate();
-  const inicio = new Date(`${ano}-${mm}-01T12:00:00Z`);
-  const fim = new Date(`${ano}-${mm}-${String(totalDias).padStart(2, '0')}T12:00:00Z`);
+  const inicio = toUTCNoon(`${ano}-${mm}-01`);
+  const fim = toUTCNoon(`${ano}-${mm}-${String(totalDias).padStart(2, '0')}`);
 
   const registrosExistentes = await prisma.registroPonto.findMany({
     where: { usuarioId: userId, dataRegistro: { gte: inicio, lte: fim } },
@@ -377,11 +369,8 @@ export async function toggleInhabilitado(req: Request, res: Response) {
     throw new ForbiddenError('Você não pode alterar o seu próprio status de habilitação.');
   }
 
-  const empresaId = req.usuario!.empresaId;
-  const isSuperAdmin = req.usuario!.tipo === 'super_admin';
-
   const alvo = await prisma.usuario.findFirst({
-    where: { id, deletedAt: null, ...(isSuperAdmin ? {} : { empresaId }) },
+    where: { id, deletedAt: null, ...escopoEmpresa(req) },
   });
   if (!alvo) throw new NotFoundError('Usuário');
 

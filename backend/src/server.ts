@@ -25,30 +25,36 @@ const app = express();
 app.use(helmet({ frameguard: { action: 'deny' } }));
 
 // ── CORS ─────────────────────────────────────────────────────────────
-const allowedOrigins = Array.from(new Set([
-  ...(process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174').split(',').map(s => s.trim()).filter(Boolean),
+const LOCAL_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
   'http://localhost:8082',
   'http://127.0.0.1:8082',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
-  'https://educore360.netlify.app',
-  'https://bate-pontos-padrao.netlify.app',
-]));
-
-// Patterns for dynamic origins that can't be listed statically (e.g. Cloudflare Tunnel)
-const allowedOriginPatterns = [
-  /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/,
-  /^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/,
 ];
+
+export function parseConfiguredOrigins(rawOrigins: string | undefined): string[] {
+  if (!rawOrigins) return [];
+  return rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+const configuredOrigins = parseConfiguredOrigins(process.env.CORS_ORIGINS);
+const allowedOrigins = Array.from(new Set([
+  ...LOCAL_ALLOWED_ORIGINS,
+  ...configuredOrigins,
+]));
 
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (server-to-server, curl, etc.)
     if (!origin) return callback(null, true);
-    // Check static list
     if (allowedOrigins.includes(origin)) return callback(null, true);
-    // Check dynamic patterns (Cloudflare Tunnel subdomains)
-    if (allowedOriginPatterns.some(p => p.test(origin))) return callback(null, true);
     callback(new ForbiddenError(`Origem ${origin} não permitida pelo CORS.`, 'CORS_NOT_ALLOWED'));
   },
   credentials: true,
@@ -97,8 +103,18 @@ const loginLimiter = rateLimit({
   message: { sucesso: false, codigo: 'RATE_LIMIT', mensagem: 'Muitas tentativas de login. Aguarde 15 minutos.' },
 });
 
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: getRealIp,
+  message: { sucesso: false, codigo: 'RATE_LIMIT', mensagem: 'Muitas tentativas de redefinição de senha. Aguarde 15 minutos.' },
+});
+
 app.use('/api', limiter);
 app.use('/api/auth/login', loginLimiter);
+app.use('/api/auth/admin/reset-password', resetPasswordLimiter);
 
 // ── Routes ─────────────────────────────────────────────────────────────
 console.log('Mounting routes...');

@@ -44,6 +44,98 @@ const atualizarAdminSchema = z.object({
   ativo: z.boolean().optional(),
 });
 
+type FinancialFilterInput = {
+  status?: unknown;
+  search?: unknown;
+  dateFrom?: unknown;
+  dateTo?: unknown;
+  trialEndFrom?: unknown;
+  trialEndTo?: unknown;
+  periodEndFrom?: unknown;
+  periodEndTo?: unknown;
+};
+
+function parseDateRange(dateFrom?: string, dateTo?: string) {
+  if (!dateFrom && !dateTo) {
+    return null;
+  }
+
+  return {
+    ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
+    ...(dateTo ? { lte: new Date(dateTo) } : {}),
+  };
+}
+
+function buildFinancialSearchClause(searchTerm: string): Prisma.AssinaturaWhereInput {
+  return {
+    OR: [
+      { stripeCustomerId: { contains: searchTerm, mode: 'insensitive' } },
+      { stripeSubscriptionId: { contains: searchTerm, mode: 'insensitive' } },
+      {
+        empresa: {
+          is: {
+            OR: [
+              { nome: { contains: searchTerm, mode: 'insensitive' } },
+              { slug: { contains: searchTerm, mode: 'insensitive' } },
+              {
+                usuarios: {
+                  some: {
+                    OR: [
+                      { email: { contains: searchTerm, mode: 'insensitive' } },
+                      { nomeCompleto: { contains: searchTerm, mode: 'insensitive' } },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
+}
+
+export function buildFinancialAssinaturaWhere(filters: FinancialFilterInput): Prisma.AssinaturaWhereInput {
+  const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
+  const searchTerm = typeof filters.search === 'string' ? filters.search.trim() : '';
+  const normalizedTrialFrom = typeof (filters.trialEndFrom ?? filters.dateFrom) === 'string'
+    ? String(filters.trialEndFrom ?? filters.dateFrom)
+    : undefined;
+  const normalizedTrialTo = typeof (filters.trialEndTo ?? filters.dateTo) === 'string'
+    ? String(filters.trialEndTo ?? filters.dateTo)
+    : undefined;
+  const normalizedPeriodFrom = typeof (filters.periodEndFrom ?? filters.dateFrom) === 'string'
+    ? String(filters.periodEndFrom ?? filters.dateFrom)
+    : undefined;
+  const normalizedPeriodTo = typeof (filters.periodEndTo ?? filters.dateTo) === 'string'
+    ? String(filters.periodEndTo ?? filters.dateTo)
+    : undefined;
+  const andClauses: Prisma.AssinaturaWhereInput[] = [];
+  const trialRange = parseDateRange(normalizedTrialFrom, normalizedTrialTo);
+  const periodRange = parseDateRange(normalizedPeriodFrom, normalizedPeriodTo);
+
+  if (typeof filters.status === 'string' && filters.status) {
+    assinaturaWhere.status = filters.status as Prisma.AssinaturaWhereInput['status'];
+  }
+
+  if (trialRange || periodRange) {
+    assinaturaWhere.OR = [
+      ...(trialRange ? [{ trialEndsAt: trialRange }] : []),
+      ...(periodRange ? [{ currentPeriodEnd: periodRange }] : []),
+    ];
+  }
+
+  if (searchTerm) {
+    andClauses.push(buildFinancialSearchClause(searchTerm));
+  }
+
+  if (andClauses.length) {
+    assinaturaWhere.AND = andClauses;
+  }
+
+  return assinaturaWhere;
+}
+
 // ============================================
 // CONTROLLER METHODS
 // ============================================
@@ -57,28 +149,40 @@ export async function listarEmpresas(req: Request, res: Response) {
 
   const empresas = await prisma.empresa.findMany({
     where,
-    include: {
-      _count: {
-        select: {
-          usuarios: {
-            where: { deletedAt: null },
-          },
-        },
-      },
-    },
     orderBy: { criadoEm: 'desc' },
   });
 
-  // Calcular totalColaboradores e totalAdmins para cada empresa
-  const dados = await Promise.all(empresas.map(async (emp) => {
-    const [totalColaboradores, totalAdmins] = await Promise.all([
-      prisma.usuario.count({
-        where: { empresaId: emp.id, tipo: 'colaborador', deletedAt: null },
-      }),
-      prisma.usuario.count({
-        where: { empresaId: emp.id, tipo: 'administrador', deletedAt: null },
-      }),
-    ]);
+  const empresasIds = empresas.map((empresa) => empresa.id);
+  const userCounts = empresasIds.length
+    ? await prisma.usuario.groupBy({
+        by: ['empresaId', 'tipo'],
+        where: {
+          empresaId: { in: empresasIds },
+          deletedAt: null,
+          tipo: { in: ['colaborador', 'administrador'] },
+        },
+        _count: { _all: true },
+      })
+    : [];
+
+  const totalsByEmpresa = new Map<string, { totalColaboradores: number; totalAdmins: number }>();
+  for (const count of userCounts) {
+    if (!count.empresaId) {
+      continue;
+    }
+
+    const current = totalsByEmpresa.get(count.empresaId) ?? { totalColaboradores: 0, totalAdmins: 0 };
+    if (count.tipo === 'colaborador') {
+      current.totalColaboradores = count._count._all;
+    }
+    if (count.tipo === 'administrador') {
+      current.totalAdmins = count._count._all;
+    }
+    totalsByEmpresa.set(count.empresaId, current);
+  }
+
+  const dados = empresas.map((emp) => {
+    const totals = totalsByEmpresa.get(emp.id) ?? { totalColaboradores: 0, totalAdmins: 0 };
     return {
       id: emp.id,
       nome: emp.nome,
@@ -87,10 +191,10 @@ export async function listarEmpresas(req: Request, res: Response) {
       corPrimaria: emp.corPrimaria,
       ativo: emp.ativo,
       criadoEm: emp.criadoEm,
-      totalColaboradores,
-      totalAdmins,
+      totalColaboradores: totals.totalColaboradores,
+      totalAdmins: totals.totalAdmins,
     };
-  }));
+  });
 
   return res.json({ sucesso: true, dados });
 }
@@ -407,68 +511,16 @@ export async function listarEmpresasFinanceiro(req: Request, res: Response) {
   const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10)));
   const skip = (pageNum - 1) * limitNum;
 
-  const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
-  const searchTerm = typeof search === 'string' ? search.trim() : '';
-  const andClauses: Prisma.AssinaturaWhereInput[] = [];
-
-  if (status) {
-    assinaturaWhere.status = status as any;
-  }
-
-  const normalizedTrialFrom = (trialEndFrom ?? dateFrom) as string | undefined;
-  const normalizedTrialTo = (trialEndTo ?? dateTo) as string | undefined;
-  const normalizedPeriodFrom = (periodEndFrom ?? dateFrom) as string | undefined;
-  const normalizedPeriodTo = (periodEndTo ?? dateTo) as string | undefined;
-
-  if (normalizedTrialFrom || normalizedTrialTo) {
-    assinaturaWhere.OR = [
-      {
-        trialEndsAt: {
-          ...(normalizedTrialFrom ? { gte: new Date(normalizedTrialFrom) } : {}),
-          ...(normalizedTrialTo ? { lte: new Date(normalizedTrialTo) } : {}),
-        },
-      },
-      {
-        currentPeriodEnd: {
-          ...(normalizedPeriodFrom ? { gte: new Date(normalizedPeriodFrom) } : {}),
-          ...(normalizedPeriodTo ? { lte: new Date(normalizedPeriodTo) } : {}),
-        },
-      },
-    ];
-  }
-
-  if (searchTerm) {
-    andClauses.push({
-      OR: [
-        { stripeCustomerId: { contains: searchTerm, mode: 'insensitive' } },
-        { stripeSubscriptionId: { contains: searchTerm, mode: 'insensitive' } },
-        {
-          empresa: {
-            is: {
-              OR: [
-                { nome: { contains: searchTerm, mode: 'insensitive' } },
-                { slug: { contains: searchTerm, mode: 'insensitive' } },
-                {
-                  usuarios: {
-                    some: {
-                      OR: [
-                        { email: { contains: searchTerm, mode: 'insensitive' } },
-                        { nomeCompleto: { contains: searchTerm, mode: 'insensitive' } },
-                      ],
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ],
-    });
-  }
-
-  if (andClauses.length) {
-    assinaturaWhere.AND = andClauses;
-  }
+  const assinaturaWhere = buildFinancialAssinaturaWhere({
+    status,
+    search,
+    dateFrom,
+    dateTo,
+    trialEndFrom,
+    trialEndTo,
+    periodEndFrom,
+    periodEndTo,
+  });
 
   const allowedSortFields: Record<string, Prisma.AssinaturaOrderByWithRelationInput> = {
     status: { status: sort_dir === 'desc' ? 'desc' : 'asc' },
@@ -554,66 +606,16 @@ export async function listarEmpresasFinanceiro(req: Request, res: Response) {
 export async function exportarRelatorioFinanceiro(req: Request, res: Response) {
   const { status, search, dateFrom, dateTo, trialEndFrom, trialEndTo, periodEndFrom, periodEndTo } = req.query;
 
-  const assinaturaWhere: Prisma.AssinaturaWhereInput = {};
-  const searchTerm = typeof search === 'string' ? search.trim() : '';
-  const andClauses: Prisma.AssinaturaWhereInput[] = [];
-
-  if (status) assinaturaWhere.status = status as any;
-
-  const normalizedTrialFrom = (trialEndFrom ?? dateFrom) as string | undefined;
-  const normalizedTrialTo = (trialEndTo ?? dateTo) as string | undefined;
-  const normalizedPeriodFrom = (periodEndFrom ?? dateFrom) as string | undefined;
-  const normalizedPeriodTo = (periodEndTo ?? dateTo) as string | undefined;
-
-  if (normalizedTrialFrom || normalizedTrialTo) {
-    assinaturaWhere.OR = [
-      {
-        trialEndsAt: {
-          ...(normalizedTrialFrom ? { gte: new Date(normalizedTrialFrom) } : {}),
-          ...(normalizedTrialTo ? { lte: new Date(normalizedTrialTo) } : {}),
-        },
-      },
-      {
-        currentPeriodEnd: {
-          ...(normalizedPeriodFrom ? { gte: new Date(normalizedPeriodFrom) } : {}),
-          ...(normalizedPeriodTo ? { lte: new Date(normalizedPeriodTo) } : {}),
-        },
-      },
-    ];
-  }
-
-  if (searchTerm) {
-    andClauses.push({
-      OR: [
-        { stripeCustomerId: { contains: searchTerm, mode: 'insensitive' } },
-        { stripeSubscriptionId: { contains: searchTerm, mode: 'insensitive' } },
-        {
-          empresa: {
-            is: {
-              OR: [
-                { nome: { contains: searchTerm, mode: 'insensitive' } },
-                { slug: { contains: searchTerm, mode: 'insensitive' } },
-                {
-                  usuarios: {
-                    some: {
-                      OR: [
-                        { email: { contains: searchTerm, mode: 'insensitive' } },
-                        { nomeCompleto: { contains: searchTerm, mode: 'insensitive' } },
-                      ],
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ],
-    });
-  }
-
-  if (andClauses.length) {
-    assinaturaWhere.AND = andClauses;
-  }
+  const assinaturaWhere = buildFinancialAssinaturaWhere({
+    status,
+    search,
+    dateFrom,
+    dateTo,
+    trialEndFrom,
+    trialEndTo,
+    periodEndFrom,
+    periodEndTo,
+  });
 
   const assinaturas = await prisma.assinatura.findMany({
     where: assinaturaWhere,

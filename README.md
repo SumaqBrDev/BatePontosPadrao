@@ -242,8 +242,6 @@ BatePontosPadrao/
 ├── check_api_url.cjs
 ├── check_frontend.cjs
 ├── check_js.cjs
-├── create_render_service.cjs
-├── create_render_service.js
 ├── iniciar_dev.bat
 ├── netlify.toml
 ├── package.json                # Workspace root (scripts compartilhados)

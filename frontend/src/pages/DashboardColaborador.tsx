@@ -125,6 +125,9 @@ export default function DashboardColaborador() {
           className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl border shadow-lg text-sm font-medium bg-white ${
             toast.cor === 'ok' ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-600'
           }`}
+          role={toast.cor === 'ok' ? 'status' : 'alert'}
+          aria-live={toast.cor === 'ok' ? 'polite' : 'assertive'}
+          aria-atomic="true"
         >
           {toast.msg}
         </div>

@@ -14,6 +14,7 @@ import { garantirCargosProtegidosDaEmpresa } from '../utils/protected-cargos';
 import { z } from 'zod';
 import { temCargoProfessor } from '../utils/professor';
 import { Prisma } from '@prisma/client';
+import { getEmpresaId } from '../utils/tenant';
 
 // ─── Zod Schemas ─────────────────────────────────────────────────────
 
@@ -61,12 +62,6 @@ const createCargoSchema = z.object({
 const updateCargoSchema = createCargoSchema.partial();
 
 // ─── Helper ──────────────────────────────────────────────────────────
-
-function getEmpresaId(req: Request): string {
-  const empresaId = req.usuario!.empresaId;
-  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
-  return empresaId;
-}
 
 // ─── WU4 — TurmaAula idempotente e concorrente-safe ──────────────────
 // Cria (ou garante a existência de) uma linha de progresso TurmaAula para

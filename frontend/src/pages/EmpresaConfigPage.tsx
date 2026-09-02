@@ -169,12 +169,12 @@ export default function EmpresaConfigPage() {
           <>
             {/* Success/Error */}
             {success && (
-              <div className="p-3 rounded-lg text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700">
+              <div className="p-3 rounded-lg text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700" role="status" aria-live="polite" aria-atomic="true">
                 Configurações salvas com sucesso!
               </div>
             )}
             {erro && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium" role="alert" aria-live="assertive" aria-atomic="true">
                 {erro}
               </div>
             )}
@@ -221,8 +221,9 @@ export default function EmpresaConfigPage() {
                   </h2>
 
                   <div>
-                    <label className={labelCls}>Nome da Empresa</label>
+                    <label htmlFor="empresa-nome" className={labelCls}>Nome da Empresa</label>
                     <input
+                      id="empresa-nome"
                       value={nome}
                       onChange={e => setNome(e.target.value)}
                       disabled={usuario?.tipo !== 'super_admin'}
@@ -235,32 +236,37 @@ export default function EmpresaConfigPage() {
                   </div>
 
                   <div>
-                    <label className={labelCls}>Logo da Empresa</label>
-                    <div
+                    <label htmlFor="empresa-logo-upload" className={labelCls}>Logo da Empresa</label>
+                    <input
+                      id="empresa-logo-upload"
+                      ref={fileInputRef}
+                      type="file"
+                      accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={handleDrop}
                       onClick={() => fileInputRef.current?.click()}
                       className="w-full px-4 py-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-lg text-sm text-slate-500 text-center cursor-pointer hover:border-primary transition-colors mb-3"
+                      aria-describedby="empresa-logo-upload-hint"
                     >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept={ACCEPTED_IMAGE_TYPES.join(',')}
-                        onChange={handleFileChange}
-                        className="hidden"
-                      />
                       <Upload size={24} className="mx-auto mb-2 opacity-50" />
                       <p className="font-medium text-xs">Clique ou arraste uma imagem para enviar</p>
-                      <p className="text-xs text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
-                    </div>
+                      <p id="empresa-logo-upload-hint" className="text-xs text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
+                    </button>
 
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-slate-500 flex-shrink-0">OU URL:</span>
                       <input
+                        id="empresa-logo-url"
                         value={logoUrl}
                         onChange={e => setLogoUrl(e.target.value)}
                         placeholder="https://exemplo.com/logo.png"
                         className={inputCls}
+                        aria-label="URL da logo da empresa"
                       />
                     </div>
 
@@ -278,9 +284,11 @@ export default function EmpresaConfigPage() {
                           {logoUrl.startsWith('data:') ? 'Imagem carregada' : logoUrl}
                         </span>
                         <button
+                          type="button"
                           onClick={removerLogo}
                           className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors"
                           title="Remover logo"
+                          aria-label="Remover logo"
                         >
                           <Trash2 size={15} />
                         </button>
@@ -289,15 +297,17 @@ export default function EmpresaConfigPage() {
                   </div>
 
                   <div>
-                    <label className={labelCls}>Cor Primária</label>
+                    <label htmlFor="empresa-cor-primaria" className={labelCls}>Cor Primária</label>
                     <div className="flex items-center gap-3">
                       <input
+                        id="empresa-cor-picker"
                         type="color"
                         value={corPrimaria}
                         onChange={e => setCorPrimaria(e.target.value)}
                         className="h-10 w-16 rounded-lg border border-slate-300 cursor-pointer bg-white"
                       />
                       <input
+                        id="empresa-cor-primaria"
                         value={corPrimaria}
                         onChange={e => setCorPrimaria(e.target.value)}
                         placeholder="#1e4fd6"
@@ -321,9 +331,10 @@ export default function EmpresaConfigPage() {
                 </h2>
 
                 <div>
-                  <label className={labelCls}>Carga Horária Diária (minutos)</label>
+                  <label htmlFor="empresa-carga-horaria" className={labelCls}>Carga Horária Diária (minutos)</label>
                   <div className="flex items-center gap-3">
                     <input
+                      id="empresa-carga-horaria"
                       type="range"
                       min={120}
                       max={600}
@@ -343,9 +354,10 @@ export default function EmpresaConfigPage() {
                 </div>
 
                 <div>
-                  <label className={labelCls}>Tempo Máximo de Almoço (minutos)</label>
+                  <label htmlFor="empresa-tempo-almoco" className={labelCls}>Tempo Máximo de Almoço (minutos)</label>
                   <div className="flex items-center gap-3">
                     <input
+                      id="empresa-tempo-almoco"
                       type="range"
                       min={0}
                       max={180}

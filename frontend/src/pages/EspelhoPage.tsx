@@ -322,7 +322,7 @@ export default function EspelhoPage() {
       {toast && (
         <div className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl border shadow-lg text-sm font-medium bg-white ${
           toast.tipo === 'ok' ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-600'
-        }`}>
+        }`} role={toast.tipo === 'ok' ? 'status' : 'alert'} aria-live={toast.tipo === 'ok' ? 'polite' : 'assertive'} aria-atomic="true">
           {toast.msg}
         </div>
       )}
@@ -534,8 +534,9 @@ export default function EspelhoPage() {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                           {fieldConfig.map(f => (
                             <div key={f.key}>
-                              <label className={labelCls}>{f.label}</label>
+                              <label htmlFor={`edit-${f.key}`} className={labelCls}>{f.label}</label>
                               <input
+                                id={`edit-${f.key}`}
                                 type="text"
                                 value={editForm[f.key]}
                                 onChange={e => setEditForm(prev => ({ ...prev, [f.key]: maskTime(e.target.value) }))}
@@ -547,8 +548,9 @@ export default function EspelhoPage() {
                           ))}
                         </div>
                         <div className="mb-3">
-                          <label className={labelCls}>Justificativa <span className="text-slate-400">(mín. 10 caracteres)</span></label>
+                          <label htmlFor="edit-justificativa" className={labelCls}>Justificativa <span className="text-slate-400">(mín. 10 caracteres)</span></label>
                           <input
+                            id="edit-justificativa"
                             type="text"
                             value={editForm.justificativa}
                             onChange={e => setEditForm(prev => ({ ...prev, justificativa: e.target.value }))}
@@ -600,13 +602,14 @@ export default function EspelhoPage() {
               {statusModal.tipo === 'desmarcar-faltou' && <>Remover a falta de <span className="font-semibold text-slate-900">{fmtData(statusModal.registro.dataRegistro)}</span>?</>}
             </p>
             <div>
-              <label className={labelCls}>
+              <label htmlFor="status-justificativa" className={labelCls}>
                 Justificativa{' '}
                 {(statusModal.tipo === 'feriado' || statusModal.tipo === 'faltou')
                   ? <span className="text-slate-400">(mín. 10 caracteres)</span>
                   : <span className="text-slate-400">(opcional)</span>}
               </label>
               <input
+                id="status-justificativa"
                 type="text"
                 value={statusJustificativa}
                 onChange={e => setStatusJustificativa(e.target.value)}

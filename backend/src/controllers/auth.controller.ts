@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
@@ -32,10 +33,16 @@ function gerarTokens(payload: Omit<AuthPayload, 'iat' | 'exp'>) {
   const accessToken = jwt.sign(payload, process.env.JWT_ACCESS_SECRET as string, {
     expiresIn: (process.env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn']) || '10m',
   });
-  const refreshToken = jwt.sign({ sub: payload.sub }, process.env.JWT_REFRESH_SECRET as string, {
+  const refreshToken = jwt.sign({ sub: payload.sub, nonce: randomUUID() }, process.env.JWT_REFRESH_SECRET as string, {
     expiresIn: (process.env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn']) || '7d',
   });
   return { accessToken, refreshToken };
+}
+
+function calcularExpiraEmRefresh() {
+  const expiraEm = new Date();
+  expiraEm.setDate(expiraEm.getDate() + 7);
+  return expiraEm;
 }
 
 type UsuarioAutenticavel = {
@@ -111,7 +118,7 @@ export async function login(req: Request, res: Response) {
       token: refreshToken,
       tokenType: 'refresh',
       ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
+      userAgent: req.headers?.['user-agent'],
       expiraEm,
     },
   });
@@ -193,9 +200,27 @@ export async function refreshToken(req: Request, res: Response) {
   const base = await montarPayload(usuario);
 
   // D1 — o novo access token carrega o loginAt original (Sessao.criadoEm).
-  const { accessToken } = gerarTokens({ ...base, loginAt: sessao.criadoEm.getTime() });
+  const { accessToken, refreshToken } = gerarTokens({ ...base, loginAt: sessao.criadoEm.getTime() });
 
-  return res.json({ sucesso: true, dados: { accessToken } });
+  try {
+    await prisma.sessao.update({
+      where: { token },
+      data: {
+        token: refreshToken,
+        expiraEm: calcularExpiraEmRefresh(),
+        ipAddress: req.ip,
+        userAgent: req.headers?.['user-agent'],
+      },
+    });
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'P2025') {
+      throw new UnauthorizedError('Sessão inválida ou já renovada.');
+    }
+
+    throw error;
+  }
+
+  return res.json({ sucesso: true, dados: { accessToken, refreshToken } });
 }
 
 export async function trocarSenha(req: Request, res: Response) {
@@ -255,6 +280,17 @@ export async function resetarSenha(req: Request, res: Response) {
     where: { id: userId, deletedAt: null },
   });
   if (!usuario) throw new NotFoundError('Usuário');
+
+  const solicitante = req.usuario!;
+  const solicitanteEhSuperAdmin = solicitante.tipo === 'super_admin';
+
+  if (!solicitanteEhSuperAdmin && usuario.empresaId !== solicitante.empresaId) {
+    throw new NotFoundError('Usuário');
+  }
+
+  if (!solicitanteEhSuperAdmin && usuario.tipo !== 'colaborador') {
+    throw new ForbiddenError('Administradores não podem redefinir a senha de outro administrador.');
+  }
 
   const hash = await bcrypt.hash(novaSenha, 12);
   await prisma.usuario.update({

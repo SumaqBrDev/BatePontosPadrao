@@ -1,3 +1,5 @@
+import prisma from './prisma';
+
 // utils/timezone.ts — Single source of truth for company-aware timezone ops.
 // The company timezone comes from ConfiguracaoEmpresa.fusoHorario; when no
 // company config exists the system falls back to America/Sao_Paulo (legacy
@@ -111,4 +113,11 @@ export function toUTCNoon(dataStr: string): Date {
     throw new Error(`Invalid calendar date: ${dataStr}`);
   }
   return data;
+}
+
+/** Company-aware timezone lookup with legacy fallback for missing config. */
+export async function fusoHorarioDaEmpresa(empresaId: string | null | undefined): Promise<string> {
+  if (!empresaId) return FUSO_PADRAO;
+  const config = await prisma.configuracaoEmpresa.findUnique({ where: { empresaId } });
+  return resolverFusoHorario(config?.fusoHorario);
 }

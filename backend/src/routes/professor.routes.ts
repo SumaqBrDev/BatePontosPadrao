@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { autenticar, exigirProfessor, exigirHabilitado } from '../middlewares/auth';
+import { exigirAssinaturaAtiva } from '../middlewares/assinatura';
 import { exigirConsentimentoVigente } from '../middlewares/consentimento';
 import {
   listarDiarioTurmas,
@@ -16,6 +17,7 @@ const router = Router();
 router.use(autenticar, exigirProfessor);
 // PER-18 (LGPD) — gate de re-consentimento.
 router.use(exigirConsentimentoVigente);
+router.use(exigirAssinaturaAtiva);
 
 router.get('/turmas',                        listarDiarioTurmas);
 router.get('/turmas/:id',                    obterDiarioTurma);

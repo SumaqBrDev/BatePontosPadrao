@@ -172,7 +172,7 @@ export default function SuperAdminEmpresaForm() {
         </div>
 
         {erro && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">{erro}</div>
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium" role="alert" aria-live="assertive" aria-atomic="true">{erro}</div>
         )}
 
         {/* Preview Card */}
@@ -212,8 +212,9 @@ export default function SuperAdminEmpresaForm() {
           </h2>
 
           <div>
-            <label className={labelCls}>Nome</label>
+            <label htmlFor="super-empresa-nome" className={labelCls}>Nome</label>
             <input
+              id="super-empresa-nome"
               value={nomeWatch}
               onChange={handleNomeChange}
               placeholder="Ex: Escola Municipal Bela Vista"
@@ -223,8 +224,9 @@ export default function SuperAdminEmpresaForm() {
           </div>
 
           <div>
-            <label className={labelCls}>Slug</label>
+            <label htmlFor="super-empresa-slug" className={labelCls}>Slug</label>
             <input
+              id="super-empresa-slug"
               {...register('slug')}
               placeholder="escola-municipal-bela-vista"
               className={`${inputCls} font-mono`}
@@ -246,8 +248,9 @@ export default function SuperAdminEmpresaForm() {
             { id: 'adminSenha' as const, label: 'Senha Inicial', placeholder: 'Mínimo 8 caracteres', type: 'password' },
           ].map(({ id, label, placeholder, type }) => (
             <div key={id}>
-              <label className={labelCls}>{label}</label>
+              <label htmlFor={id} className={labelCls}>{label}</label>
               <input
+                id={id}
                 {...register(id)}
                 type={type}
                 placeholder={placeholder}
@@ -272,32 +275,37 @@ export default function SuperAdminEmpresaForm() {
 
           {/* Logo */}
           <div>
-            <label className={labelCls}>Logo da Empresa</label>
-            <div
+            <label htmlFor="super-empresa-logo-upload" className={labelCls}>Logo da Empresa</label>
+            <input
+              id="super-empresa-logo-upload"
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_IMAGE_TYPES.join(',')}
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <button
+              type="button"
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
               className="w-full px-4 py-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl text-sm text-slate-500 text-center cursor-pointer hover:border-primary transition-all mb-3"
+              aria-describedby="super-empresa-logo-upload-hint"
             >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPTED_IMAGE_TYPES.join(',')}
-                onChange={handleFileChange}
-                className="hidden"
-              />
               <Upload size={24} className="mx-auto mb-2 opacity-40" />
               <p className="font-semibold text-xs text-slate-600">Clique ou arraste uma imagem</p>
-              <p className="text-[11px] text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
-            </div>
+              <p id="super-empresa-logo-upload-hint" className="text-[11px] text-slate-400 mt-1">JPEG, PNG, GIF, WebP ou SVG · Máx 5MB</p>
+            </button>
 
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex-shrink-0">OU URL:</span>
               <input
+                id="super-empresa-logo-url"
                 value={logoUrl || ''}
                 onChange={e => setValue('logoUrl', e.target.value)}
                 placeholder="https://exemplo.com/logo.png"
                 className={inputCls}
+                aria-label="URL da logo da empresa"
               />
             </div>
 
@@ -326,15 +334,17 @@ export default function SuperAdminEmpresaForm() {
 
           {/* Cor Primária */}
           <div>
-            <label className={labelCls}>Cor Primária</label>
+            <label htmlFor="super-empresa-cor-primaria" className={labelCls}>Cor Primária</label>
             <div className="flex items-center gap-3">
               <input
+                id="super-empresa-cor-picker"
                 type="color"
                 value={corPreview}
                 onChange={e => { setCorPreview(e.target.value); setValue('corPrimaria', e.target.value); }}
                 className="h-10 w-16 rounded-lg border border-slate-300 cursor-pointer bg-white p-1"
               />
               <input
+                id="super-empresa-cor-primaria"
                 value={corPreview}
                 onChange={e => { setCorPreview(e.target.value); setValue('corPrimaria', e.target.value); }}
                 placeholder="#1e4fd6"
@@ -352,11 +362,12 @@ export default function SuperAdminEmpresaForm() {
           </h2>
 
           <div>
-            <label className={labelCls}>
+            <label htmlFor="super-empresa-carga-horaria" className={labelCls}>
               Carga Horária Diária (minutos)
             </label>
             <div className="flex items-center gap-3">
               <input
+                id="super-empresa-carga-horaria"
                 type="range"
                 min={120}
                 max={600}
@@ -376,11 +387,12 @@ export default function SuperAdminEmpresaForm() {
           </div>
 
           <div>
-            <label className={labelCls}>
+            <label htmlFor="super-empresa-tempo-almoco" className={labelCls}>
               Tempo Máximo de Almoço (minutos)
             </label>
             <div className="flex items-center gap-3">
               <input
+                id="super-empresa-tempo-almoco"
                 type="range"
                 min={0}
                 max={180}

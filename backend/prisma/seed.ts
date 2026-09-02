@@ -6,7 +6,7 @@
  * SUPER ADMIN (permanente):
  *   - NÃO é removido pelo cleanup
  *   - Credenciais configuráveis via variáveis de ambiente
- *   - Padrão: admin@sistema.com.br / Admin@123
+ *   - Em produção, `SEED_ADMIN_PASSWORD` é obrigatória.
  *
  * DADOS DE TESTE (removíveis pelo cleanup):
  *   - 1 Empresa: Jumper Pomerode
@@ -58,7 +58,11 @@ async function hashSenha(senha: string): Promise<string> {
 
 const ADMIN_EMAIL    = process.env.SEED_ADMIN_EMAIL    || 'admin@sistema.com.br';
 const ADMIN_CPF      = process.env.SEED_ADMIN_CPF      || '00000000000';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'Admin@123';
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+if (!ADMIN_PASSWORD && process.env.NODE_ENV === 'production') {
+  throw new Error('SEED_ADMIN_PASSWORD é obrigatória em produção — não é seguro usar a senha padrão pública documentada no repositório.');
+}
+const adminPassword = ADMIN_PASSWORD || 'Admin@123';
 
 // ─── Main ────────────────────────────────────────────────────────────
 
@@ -69,7 +73,7 @@ async function main() {
   //  1. SUPER ADMIN (PERMANENTE)
   // ══════════════════════════════════════════════════════════════════════
 
-  const senhaHash = await hashSenha(ADMIN_PASSWORD);
+  const senhaHash = await hashSenha(adminPassword);
 
   // Importante: o update também define tipo para 'super_admin' para
   // garantir que mesmo dados corrompidos de execuções anteriores sejam
@@ -429,7 +433,7 @@ async function main() {
   log('');
   log('  Super Admin (permanente):');
   log(`    Email: ${ADMIN_EMAIL}`);
-  log(`    Senha: ${ADMIN_PASSWORD}`);
+  log(`    Senha: ${adminPassword}`);
   log('');
   log('  Admin de Empresa:');
   log('    Email: admin@jumper.com.br');

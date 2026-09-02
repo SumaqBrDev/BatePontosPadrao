@@ -82,3 +82,5 @@ sudo certbot --nginx -d puntos.jumperescola.com.br
 - **Logs de Docker:** `docker-compose logs -f`
 - **Logs de PM2:** `pm2 logs`
 - **Estado de Nginx:** `sudo systemctl status nginx`
+# ⚠️ ARCHIVED — This document describes an abandoned deployment path. The current deployment is Netlify (frontend) + Render (backend); see `netlify.toml` and `render.yaml` in the repository root.
+

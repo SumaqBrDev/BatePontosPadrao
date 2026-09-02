@@ -13,7 +13,7 @@ jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
     usuario: { findUnique: jest.fn(), findFirst: jest.fn() },
-    sessao: { findFirst: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
+    sessao: { findFirst: jest.fn(), update: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
     funcionarioCargo: { findFirst: jest.fn() },
     $disconnect: jest.fn(),
   },
@@ -138,6 +138,7 @@ describe('refreshToken — expiração absoluta via Sessao.criadoEm (D1)', () =>
 
   it('emite novo access token carregando loginAt = Sessao.criadoEm', async () => {
     (prisma.sessao.findFirst as jest.Mock).mockResolvedValue(montarSessao(60_000));
+    (prisma.sessao.update as jest.Mock).mockResolvedValue({ id: 's-1' });
     (prisma.usuario.findUnique as jest.Mock).mockResolvedValue(usuarioMock);
     (prisma.funcionarioCargo.findFirst as jest.Mock).mockResolvedValue(null);
 
@@ -146,6 +147,7 @@ describe('refreshToken — expiração absoluta via Sessao.criadoEm (D1)', () =>
 
     const dados = (res.json as jest.Mock).mock.calls[0][0].dados;
     expect(dados.accessToken).toBeTruthy();
+    expect(dados.refreshToken).toBeTruthy();
     const decodificado = jwt.verify(dados.accessToken, process.env.JWT_ACCESS_SECRET as string) as any;
     expect(decodificado.loginAt).toBe(AGORA - 60_000);
   });
@@ -167,6 +169,7 @@ describe('refreshToken — expiração absoluta via Sessao.criadoEm (D1)', () =>
 
   it('aceita refresh com sessão de 9:59 (599999 ms)', async () => {
     (prisma.sessao.findFirst as jest.Mock).mockResolvedValue(montarSessao(599_999));
+    (prisma.sessao.update as jest.Mock).mockResolvedValue({ id: 's-1' });
     (prisma.usuario.findUnique as jest.Mock).mockResolvedValue(usuarioMock);
     (prisma.funcionarioCargo.findFirst as jest.Mock).mockResolvedValue(null);
 
