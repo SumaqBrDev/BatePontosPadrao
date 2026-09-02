@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
+import { getEmpresaId } from '../utils/tenant';
+import { resolverFusoHorario } from '../utils/timezone';
 import { z } from 'zod';
 import { stripHtml } from '../utils/sanitize';
 
@@ -20,11 +22,7 @@ const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
  * Retorna os dados da empresa do admin autenticado + configurações
  */
 export async function obterMinhaEmpresa(req: Request, res: Response) {
-  const empresaId = req.usuario!.empresaId;
-  
-  if (!empresaId) {
-    throw new ForbiddenError('Super admin deve usar /api/super/empresas/:id');
-  }
+  const empresaId = getEmpresaId(req);
 
   const empresa = await prisma.empresa.findUnique({
     where: { id: empresaId },
@@ -67,11 +65,7 @@ export async function obterMinhaEmpresa(req: Request, res: Response) {
  * - Super admin: pode editar tudo (incluindo nome)
  */
 export async function atualizarMinhaEmpresa(req: Request, res: Response) {
-  const empresaId = req.usuario!.empresaId;
-  
-  if (!empresaId) {
-    throw new ForbiddenError('Super admin deve usar /api/super/empresas/:id');
-  }
+  const empresaId = getEmpresaId(req);
 
   const isSuperAdmin = req.usuario!.tipo === 'super_admin';
   const schema = isSuperAdmin ? atualizarConfigSuperAdminSchema : atualizarConfigAdminSchema;
@@ -139,7 +133,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
       corPrimaria: empresa!.corPrimaria,
       cargaHorariaDiaria: config?.cargaHorariaDiaria ?? 480,
       tempoAlmocoMaximo: config?.tempoAlmocoMaximo ?? 60,
-      fusoHorario: config?.fusoHorario ?? 'America/Sao_Paulo',
+      fusoHorario: resolverFusoHorario(config?.fusoHorario),
     },
   });
 }
