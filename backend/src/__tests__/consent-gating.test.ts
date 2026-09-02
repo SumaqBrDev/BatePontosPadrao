@@ -15,6 +15,7 @@ jest.mock('../utils/prisma', () => ({
     usuario: { findFirst: jest.fn(), findUnique: jest.fn() },
     documentoLegal: { findFirst: jest.fn(), findMany: jest.fn() },
     consentimento: { findMany: jest.fn(), create: jest.fn() },
+    assinatura: { findUnique: jest.fn() },
     registroPonto: { findUnique: jest.fn(), findMany: jest.fn() },
     sessao: { updateMany: jest.fn(), findMany: jest.fn() },
     configuracaoEmpresa: { findUnique: jest.fn() },
@@ -73,6 +74,14 @@ describe('PER-18 — Gate CONSENT_REQUIRED em rotas protegidas', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
+      status: 'active',
+      trialEndsAt: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      stripeCustomerId: 'cus_consent',
+      stripeSubscriptionId: 'sub_consent',
+    });
   });
 
   it('usuário existente SEM consentimento vigente → 403 CONSENT_REQUIRED em /api/ponto/hoje', async () => {

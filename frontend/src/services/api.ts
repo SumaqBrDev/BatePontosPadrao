@@ -1,5 +1,26 @@
 import axios from 'axios';
 
+type RefreshResponseData = {
+  dados?: {
+    accessToken?: string;
+    refreshToken?: string;
+  };
+};
+
+export function extrairTokensRotacionados(
+  resposta: RefreshResponseData,
+  refreshTokenAtual: string,
+) {
+  const accessToken = resposta.dados?.accessToken;
+  const refreshToken = resposta.dados?.refreshToken;
+
+  if (!accessToken || !refreshToken || refreshToken === refreshTokenAtual) {
+    throw new Error('Refresh token rotacionado ausente ou inválido.');
+  }
+
+  return { accessToken, refreshToken };
+}
+
 const api = axios.create({
   baseURL: (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api',
   timeout: 10000,
@@ -32,8 +53,10 @@ api.interceptors.response.use(
 
       try {
         const { data } = await axios.post((import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/auth/refresh', { refreshToken });
-        localStorage.setItem('accessToken', data.dados.accessToken);
-        originalRequest.headers.Authorization = `Bearer ${data.dados.accessToken}`;
+        const tokens = extrairTokensRotacionados(data, refreshToken);
+        localStorage.setItem('refreshToken', tokens.refreshToken);
+        localStorage.setItem('accessToken', tokens.accessToken);
+        originalRequest.headers.Authorization = `Bearer ${tokens.accessToken}`;
         return api(originalRequest);
       } catch {
         localStorage.clear();

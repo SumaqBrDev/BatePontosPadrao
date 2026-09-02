@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import path from 'path';
 import multer from 'multer';
 import { autenticar, exigirAdmin, exigirHabilitado } from '../middlewares/auth';
+import { exigirAssinaturaAtiva } from '../middlewares/assinatura';
 import { exigirConsentimentoVigente } from '../middlewares/consentimento';
+import { ValidationError } from '../utils/errors';
 import {
   listarRelatorioGeral,
   obterRelatorioDetalhado,
@@ -45,13 +48,36 @@ import {
 
 const router = Router();
 
-// WU5 — multer memoryStorage: Excel importa buffers em memória (sem disco).
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const ALLOWED_XLSX_MIME_TYPES = new Set([
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/octet-stream',
+]);
+
+function aceitarSomenteXlsx(_req: Express.Request, file: Express.Multer.File, callback: multer.FileFilterCallback) {
+  const extension = path.extname(file.originalname || '').toLowerCase();
+  const mimetype = (file.mimetype || '').toLowerCase();
+  const hasValidExtension = extension === '.xlsx';
+  const hasValidMimeType = ALLOWED_XLSX_MIME_TYPES.has(mimetype);
+
+  if (hasValidExtension && hasValidMimeType) {
+    return callback(null, true);
+  }
+
+  return callback(new ValidationError('Envie um arquivo .xlsx válido.'));
+}
+
+// WU4/WU5 — multer memoryStorage: rota só admite `.xlsx` antes do parser e mantém os buffers em memória.
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: aceitarSomenteXlsx,
+});
 
 // Todas as rotas /admin exigem autenticação + role de administrador
 router.use(autenticar, exigirAdmin);
 // PER-18 (LGPD) — gate de re-consentimento para ações administrativas.
 router.use(exigirConsentimentoVigente);
+router.use(exigirAssinaturaAtiva);
 
 // ── Relatórios ────────────────────────────────────────────────────────
 router.get('/relatorio/geral',               listarRelatorioGeral);
