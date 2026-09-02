@@ -13,6 +13,7 @@ import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
 import { z } from 'zod';
+import { getEmpresaId } from '../utils/tenant';
 
 // ─── Zod Schemas ─────────────────────────────────────────────────────
 
@@ -73,12 +74,6 @@ const batchSchema = z.object({
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────
-
-function getEmpresaId(req: Request): string {
-  const empresaId = req.usuario!.empresaId;
-  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
-  return empresaId;
-}
 
 // Monta o data de update a partir do corpo validado. `marcadaPor`/`desmarcadaPor`
 // registram quem marcou/desmarcou a aula; campos ausentes não são tocados.
