@@ -24,6 +24,8 @@ interface EmpresaFull {
   cargaHorariaDiaria: number;
   tempoAlmocoMaximo: number;
   fusoHorario: string;
+  billingMode: 'stripe' | 'free_forever';
+  gracePeriodEndsAt: string | null;
 }
 
 // --- Modal Novo Admin ---
@@ -161,6 +163,8 @@ export default function SuperAdminEmpresaDetail() {
   const [editSlug, setEditSlug] = useState('');
   const [editing, setEditing] = useState(false);
   const [saveLoading, setSaveLoading] = useState(false);
+  const [billingMode, setBillingMode] = useState<'stripe' | 'free_forever'>('stripe');
+  const [billingLoading, setBillingLoading] = useState(false);
 
   // Modals
   const [showNewAdmin, setShowNewAdmin] = useState(false);
@@ -191,12 +195,15 @@ export default function SuperAdminEmpresaDetail() {
         cargaHorariaDiaria: d.configuracoes?.cargaHorariaDiaria ?? 480,
         tempoAlmocoMaximo: d.configuracoes?.tempoAlmocoMaximo ?? 60,
         fusoHorario: d.configuracoes?.fusoHorario ?? 'America/Sao_Paulo',
+        billingMode: d.billingMode ?? 'stripe',
+        gracePeriodEndsAt: d.gracePeriodEndsAt ?? null,
       };
       const adm = d.admins as AdminItem[];
       setEmpresa(emp);
       setAdmins(adm);
       setEditNome(emp.nome);
       setEditSlug(emp.slug);
+      setBillingMode(emp.billingMode);
     } catch {
       setErro('Erro ao carregar dados da empresa.');
     } finally {
@@ -222,6 +229,21 @@ export default function SuperAdminEmpresaDetail() {
       setErro(msg || 'Erro ao salvar dados.');
     } finally {
       setSaveLoading(false);
+    }
+  };
+
+  const salvarBillingMode = async () => {
+    if (!id) return;
+    try {
+      setErro('');
+      setBillingLoading(true);
+      await api.patch(`/super/empresas/${id}/billing-mode`, { billingMode });
+      await carregar();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao atualizar modo de faturamento.');
+    } finally {
+      setBillingLoading(false);
     }
   };
 
@@ -486,6 +508,51 @@ export default function SuperAdminEmpresaDetail() {
                   <span className="font-mono text-xs text-slate-400">{empresa.id}</span>
                 </div>
               </div>
+            </Card>
+
+            {/* Faturamento */}
+            <Card className="p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-slate-900">Faturamento</h2>
+                <StatusPill tone={empresa.billingMode === 'free_forever' ? 'green' : 'amber'} dot>
+                  {empresa.billingMode === 'free_forever' ? 'Gratuito permanente' : 'Stripe'}
+                </StatusPill>
+              </div>
+
+              <div>
+                <label className={labelCls}>Modo de faturamento</label>
+                <select
+                  value={billingMode}
+                  onChange={e => setBillingMode(e.target.value as 'stripe' | 'free_forever')}
+                  className={inputCls}
+                >
+                  <option value="stripe">Stripe (pago)</option>
+                  <option value="free_forever">Gratuito permanente</option>
+                </select>
+                <p className="mt-2 text-xs text-slate-500">
+                  Ao mudar de gratuito permanente para Stripe, a empresa recebe 7 dias para regularizar.
+                  Durante esse prazo admins e colaboradores veem o aviso em cada entrada.
+                </p>
+              </div>
+
+              {empresa.gracePeriodEndsAt && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                  Prazo de regularização ativo até{' '}
+                  <strong>{new Date(empresa.gracePeriodEndsAt).toLocaleDateString('pt-BR')}</strong>.
+                </div>
+              )}
+
+              <button
+                onClick={salvarBillingMode}
+                disabled={billingLoading || billingMode === empresa.billingMode}
+                className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {billingLoading ? (
+                  <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <><Save size={13} /> Salvar faturamento</>
+                )}
+              </button>
             </Card>
 
             {/* Administradores */}

@@ -58,6 +58,12 @@ type UsuarioAutenticavel = {
   empresa?: { id: string; slug: string } | null;
 };
 
+type AlertaRegularizacao = {
+  tipo: 'grace_period_admin' | 'grace_period_colaborador';
+  gracePeriodEndsAt: string;
+  diasRestantes: number;
+};
+
 /**
  * D4 — Deriva o papel efetivo de professor a partir de FuncionarioCargo ativo
  * na MESMA empresa. O valor derivado ('professor') vive apenas no JWT; o enum
@@ -76,6 +82,50 @@ async function montarPayload(usuario: UsuarioAutenticavel): Promise<Omit<AuthPay
     empresaId,
     empresaSlug: empresaId ? usuario.empresa?.slug ?? null : null,
     inhabilitado: usuario.inhabilitado,
+  };
+}
+
+async function avaliarRegularizacaoEmpresa(usuario: UsuarioAutenticavel): Promise<AlertaRegularizacao | null> {
+  if (!usuario.empresaId || (usuario.tipo !== 'administrador' && usuario.tipo !== 'colaborador')) {
+    return null;
+  }
+
+  const empresa = await prisma.empresa.findUnique({
+    where: { id: usuario.empresaId },
+    select: { ativo: true, billingMode: true, gracePeriodEndsAt: true },
+  });
+
+  if (!empresa) throw new ForbiddenError('Empresa não encontrada.');
+
+  const now = new Date();
+  if (empresa.billingMode === 'stripe' && empresa.gracePeriodEndsAt && new Date(empresa.gracePeriodEndsAt) <= now) {
+    await prisma.empresa.update({
+      where: { id: usuario.empresaId },
+      data: { ativo: false },
+    });
+    throw new ForbiddenError(
+      'O prazo de regularização expirou. A empresa foi inabilitada. Entre em contato com o suporte.',
+      'EMPRESA_INABILITADA',
+      { gracePeriodEndsAt: empresa.gracePeriodEndsAt }
+    );
+  }
+
+  if (!empresa.ativo) {
+    throw new ForbiddenError(
+      'Empresa inabilitada. Regularize a assinatura para recuperar o acesso.',
+      'EMPRESA_INABILITADA',
+      { gracePeriodEndsAt: empresa.gracePeriodEndsAt }
+    );
+  }
+
+  if (empresa.billingMode !== 'stripe' || !empresa.gracePeriodEndsAt || new Date(empresa.gracePeriodEndsAt) <= now) {
+    return null;
+  }
+
+  return {
+    tipo: usuario.tipo === 'administrador' ? 'grace_period_admin' : 'grace_period_colaborador',
+    gracePeriodEndsAt: empresa.gracePeriodEndsAt.toISOString(),
+    diasRestantes: Math.ceil((new Date(empresa.gracePeriodEndsAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)),
   };
 }
 
@@ -103,6 +153,7 @@ export async function login(req: Request, res: Response) {
     throw new UnauthorizedError('E-mail ou senha inválidos.');
   }
 
+  const alerta = await avaliarRegularizacaoEmpresa(usuario);
   const base = await montarPayload(usuario);
 
   // D1 — loginAt é cunhado no login; Sessao.criadoEm ancora a mesma linha do tempo.
@@ -140,6 +191,7 @@ export async function login(req: Request, res: Response) {
           empresaId: usuario.empresaId,
           empresaSlug: usuario.empresa?.slug ?? null,
         }),
+        alerta,
       },
     },
   });

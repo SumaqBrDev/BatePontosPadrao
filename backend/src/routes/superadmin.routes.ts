@@ -14,6 +14,7 @@ import {
   exportarRelatorioFinanceiro,
   obterMetricasFinanceiras,
   obterTimelineEmpresa,
+  atualizarBillingMode,
 } from '../controllers/superadmin.controller';
 import { autenticar, exigirSuperAdmin } from '../middlewares/auth';
 
@@ -39,6 +40,7 @@ router.patch('/empresas/:id/admins/:userId', atualizarAdmin);
 router.delete('/empresas/:id/admins/:userId', desativarAdmin);
 
 // Dynamic empresa routes must remain after static financial routes.
+router.patch('/empresas/:id/billing-mode', atualizarBillingMode);
 router.get('/empresas/:id', obterEmpresa);
 router.patch('/empresas/:id', atualizarEmpresa);
 router.delete('/empresas/:id', desativarEmpresa);

@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { Card } from '../components/ui';
-import { Fingerprint, Coffee, CornerDownLeft, Timer } from 'lucide-react';
+import { Fingerprint, Coffee, CornerDownLeft, Timer, AlertTriangle } from 'lucide-react';
 
 
 type TipoMarcacao = 'hora_entrada' | 'saida_almoco' | 'retorno_almoco' | 'hora_saida';
@@ -139,6 +139,20 @@ export default function DashboardColaborador() {
       )}
 
       <div className="max-w-md mx-auto space-y-5">
+        {usuario?.alerta?.tipo === 'grace_period_colaborador' && (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3" role="status">
+            <AlertTriangle size={22} className="text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-amber-800">Informação importante</p>
+              <p className="text-xs text-amber-700 mt-1">
+                As condições de uso desta empresa foram atualizadas. Por favor, notifique o seu administrador
+                para que regularize a situação em até{' '}
+                <strong>{usuario.alerta.diasRestantes} dia{usuario.alerta.diasRestantes !== 1 ? 's' : ''}</strong>.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Clock Card */}
         <Card className="p-8 flex flex-col items-center text-center">
           <p className="text-slate-500 text-xs font-semibold uppercase tracking-[0.2em] mb-3 capitalize">{hoje}</p>

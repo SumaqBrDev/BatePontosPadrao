@@ -32,6 +32,7 @@ jest.mock('../utils/prisma', () => ({
     documentoLegal: { findFirst: jest.fn(), findMany: jest.fn() },
     consentimento: { findMany: jest.fn(), create: jest.fn() },
     sessao: { updateMany: jest.fn(), findMany: jest.fn() },
+    empresa: { findUnique: jest.fn(), update: jest.fn() },
     configuracaoEmpresa: { findUnique: jest.fn() },
     registroPonto: { findUnique: jest.fn(), findMany: jest.fn() },
     $transaction: jest.fn(),
@@ -87,6 +88,13 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
   // Gate de consentimento: nenhum documento ativo → nada pendente.
   (prisma.documentoLegal.findMany as jest.Mock).mockResolvedValue([]);
   (prisma.consentimento.findMany as jest.Mock).mockResolvedValue([]);

@@ -56,6 +56,13 @@ describe('sabadoSimplificado per-company behavior', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
     jest.useFakeTimers().setSystemTime(new Date('2026-01-03T15:00:00Z'));
     (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
       status: 'active', trialEndsAt: null, currentPeriodEnd: null,

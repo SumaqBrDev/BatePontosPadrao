@@ -19,6 +19,7 @@ const novaEmpresaSchema = z.object({
   adminEmail: z.string().email('E-mail inválido.'),
   adminCpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }),
   adminSenha: z.string().min(8, 'Senha deve ter ao menos 8 caracteres.'),
+  billingMode: z.enum(['stripe', 'free_forever']),
   logoUrl: z.string().optional(),
   corPrimaria: z.string().optional(),
   cargaHorariaDiaria: z.number().min(120).max(600),
@@ -52,6 +53,7 @@ export default function SuperAdminEmpresaForm() {
       adminEmail: '',
       adminCpf: '',
       adminSenha: '',
+      billingMode: 'stripe',
       logoUrl: '',
       corPrimaria: '#1e4fd6',
       cargaHorariaDiaria: 480,
@@ -130,6 +132,7 @@ export default function SuperAdminEmpresaForm() {
           cpf: data.adminCpf,
           senha: data.adminSenha,
         },
+        billingMode: data.billingMode,
         logoUrl: (data.logoUrl || '').trim() || null,
         corPrimaria: data.corPrimaria || null,
         cargaHorariaDiaria: data.cargaHorariaDiaria,
@@ -232,6 +235,24 @@ export default function SuperAdminEmpresaForm() {
               className={`${inputCls} font-mono`}
             />
             {errors.slug && <p className="mt-1 text-xs text-red-600">{errors.slug.message}</p>}
+          </div>
+        </Card>
+
+        {/* Faturamento */}
+        <Card className="p-6 space-y-5">
+          <h2 className={`${sectionHeader} text-slate-700`}>
+            <Building2 size={16} className="text-primary" /> Faturamento
+          </h2>
+
+          <div>
+            <label htmlFor="super-empresa-billing-mode" className={labelCls}>Modo de faturamento</label>
+            <select id="super-empresa-billing-mode" {...register('billingMode')} className={inputCls}>
+              <option value="stripe">Stripe (pago)</option>
+              <option value="free_forever">Gratuito permanente</option>
+            </select>
+            <p className="mt-2 text-xs text-slate-500">
+              Empresas gratuitas permanentes ignoram o bloqueio de assinatura até o superadmin migrar para Stripe.
+            </p>
           </div>
         </Card>
 

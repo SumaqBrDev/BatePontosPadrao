@@ -25,6 +25,7 @@ jest.mock('../utils/prisma', () => ({
     funcionarioCargo: { findFirst: jest.fn() },
     professorCurso: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     sessao: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
+    empresa: { findUnique: jest.fn(), update: jest.fn() },
     configuracaoEmpresa: { findUnique: jest.fn() },
     registroPonto: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), findMany: jest.fn() },
     historicoEdicao: { create: jest.fn() },
@@ -84,6 +85,13 @@ describe('WU5 — importação atômica de aulas via Excel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
     // Interactive $transaction: callback receives the (mocked) Prisma client,
     // so every write inside the callback is observable on the same mock.
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: any) => fn(prisma));

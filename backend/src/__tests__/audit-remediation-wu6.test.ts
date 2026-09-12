@@ -9,7 +9,7 @@ jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
     assinatura: { findUnique: jest.fn() },
-    empresa: { findUnique: jest.fn() },
+    empresa: { findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
@@ -69,8 +69,11 @@ describe('WU-6: Config/Docs cleanup', () => {
     it('allows access when empresa.trialEndsAt is in future (env-driven trial)', async () => {
       const future = new Date(Date.now() + 86400000); // tomorrow
       (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+        ativo: true,
+        billingMode: 'stripe',
         trialEndsAt: future,
         stripeCustomerId: null,
+        gracePeriodEndsAt: null,
       });
       (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue(null);
 
@@ -79,15 +82,18 @@ describe('WU-6: Config/Docs cleanup', () => {
       expect(next).toHaveBeenCalled();
       expect(prisma.empresa.findUnique).toHaveBeenCalledWith({
         where: { id: 'empresa-123' },
-        select: { trialEndsAt: true, stripeCustomerId: true },
+        select: { ativo: true, trialEndsAt: true, stripeCustomerId: true, billingMode: true, gracePeriodEndsAt: true },
       });
     });
 
     it('denies access when empresa.trialEndsAt is in past', async () => {
       const past = new Date(Date.now() - 86400000); // yesterday
       (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+        ativo: true,
+        billingMode: 'stripe',
         trialEndsAt: past,
         stripeCustomerId: null,
+        gracePeriodEndsAt: null,
       });
       (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue(null);
 
@@ -98,6 +104,13 @@ describe('WU-6: Config/Docs cleanup', () => {
 
     it('allows access when assinatura.status is trialing and trialEndsAt future', async () => {
       const future = new Date(Date.now() + 86400000);
+      (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+        ativo: true,
+        billingMode: 'stripe',
+        trialEndsAt: null,
+        stripeCustomerId: null,
+        gracePeriodEndsAt: null,
+      });
       (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
         status: 'trialing',
         trialEndsAt: future,
@@ -115,6 +128,13 @@ describe('WU-6: Config/Docs cleanup', () => {
 
     it('denies access when assinatura.status is trialing but trialEndsAt past', async () => {
       const past = new Date(Date.now() - 86400000);
+      (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+        ativo: true,
+        billingMode: 'stripe',
+        trialEndsAt: null,
+        stripeCustomerId: null,
+        gracePeriodEndsAt: null,
+      });
       (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
         status: 'trialing',
         trialEndsAt: past,

@@ -18,6 +18,7 @@ jest.mock('../utils/prisma', () => ({
     documentoLegal: { findMany: jest.fn().mockResolvedValue([]) },
     consentimento: { findMany: jest.fn().mockResolvedValue([]) },
     assinatura: { findUnique: jest.fn() },
+    empresa: { findUnique: jest.fn(), update: jest.fn() },
     curso: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
     turma: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     aula: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -77,6 +78,13 @@ describe('WU4 task 4.2 — Diário do professor (scoped /api/professor)', () => 
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
     (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
       status: 'active',
       trialEndsAt: null,

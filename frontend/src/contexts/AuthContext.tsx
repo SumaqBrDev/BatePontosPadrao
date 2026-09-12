@@ -44,6 +44,11 @@ export interface UsuarioLogado {
   periodEnd?: string | null;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string | null;
+  alerta?: {
+    tipo: 'grace_period_admin' | 'grace_period_colaborador';
+    gracePeriodEndsAt: string;
+    diasRestantes: number;
+  } | null;
 }
 
 // D1 — sessão absoluta de 10 minutos espelhando o backend (SESSAO_MAX_MS).

@@ -16,6 +16,8 @@ model Empresa {
   corPrimaria     String?              @map("cor_primaria")
   stripeCustomerId  String?            @unique @map("stripe_customer_id")
   trialEndsAt       DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
+  billingMode       String             @default("stripe") @map("billing_mode") @db.VarChar(20)
+  gracePeriodEndsAt DateTime?          @map("grace_period_ends_at") @db.Timestamptz(6)
   criadoEm        DateTime             @default(now()) @map("criado_em") @db.Timestamptz(6)
   atualizadoEm    DateTime             @updatedAt @map("atualizado_em") @db.Timestamptz(6)
   aulas           Aula[]

@@ -62,10 +62,57 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
     return next();
   }
 
-  // Buscar assinatura da empresa
+  // Buscar contexto de faturamento da empresa. `free_forever` é uma isenção
+  // explícita decidida pelo super_admin; `stripe` mantém a política de
+  // assinatura/trial existente, com janela de regularização quando a empresa
+  // sai de free_forever para o plano pago.
   const empresaId = req.usuario.empresaId;
   if (!empresaId) {
     throw new ForbiddenError('Usuário não vinculado a uma empresa.');
+  }
+
+  const empresa = await prisma.empresa.findUnique({
+    where: { id: empresaId },
+    select: {
+      ativo: true,
+      trialEndsAt: true,
+      stripeCustomerId: true,
+      billingMode: true,
+      gracePeriodEndsAt: true,
+    },
+  });
+  if (!empresa) {
+    throw new ForbiddenError('Empresa não encontrada.');
+  }
+
+  if (empresa.ativo === false) {
+    throw new ForbiddenError(
+      'Empresa inabilitada. Regularize a assinatura para recuperar o acesso.',
+      'EMPRESA_INABILITADA',
+      { gracePeriodEndsAt: empresa.gracePeriodEndsAt }
+    );
+  }
+
+  if (empresa.billingMode === 'free_forever') {
+    return next();
+  }
+
+  const now = new Date();
+
+  if (empresa.gracePeriodEndsAt && new Date(empresa.gracePeriodEndsAt) > now) {
+    return next();
+  }
+
+  if (empresa.gracePeriodEndsAt && new Date(empresa.gracePeriodEndsAt) <= now) {
+    await prisma.empresa.update({
+      where: { id: empresaId },
+      data: { ativo: false },
+    });
+    throw new ForbiddenError(
+      'O prazo de regularização expirou. A empresa foi inabilitada. Entre em contato com o suporte.',
+      'EMPRESA_INABILITADA',
+      { gracePeriodEndsAt: empresa.gracePeriodEndsAt }
+    );
   }
 
   const assinatura = await prisma.assinatura.findUnique({
@@ -80,15 +127,9 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
     },
   });
 
-  // Se não tem assinatura, verificar se a empresa tem trialEndsAt
   if (!assinatura) {
-    const empresa = await prisma.empresa.findUnique({
-      where: { id: empresaId },
-      select: { trialEndsAt: true, stripeCustomerId: true },
-    });
-
     // Se empresa tem trialEndsAt no futuro, permitir (trial ativo)
-    if (empresa?.trialEndsAt && new Date(empresa.trialEndsAt) > new Date()) {
+    if (empresa.trialEndsAt && new Date(empresa.trialEndsAt) > now) {
       return next();
     }
 
@@ -97,15 +138,14 @@ export async function exigirAssinaturaAtiva(req: Request, _res: Response, next: 
       'Sua assinatura expirou ou não está ativa. Acesse a página de assinatura para renovar.',
       'SUBSCRIPTION_REQUIRED',
       {
-        trialEndsAt: empresa?.trialEndsAt,
-        daysRemaining: empresa?.trialEndsAt 
-          ? Math.max(0, Math.ceil((new Date(empresa.trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+        trialEndsAt: empresa.trialEndsAt,
+        daysRemaining: empresa.trialEndsAt
+          ? Math.max(0, Math.ceil((new Date(empresa.trialEndsAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
           : 0,
       }
     );
   }
 
-  const now = new Date();
   const status = assinatura.status as string;
 
   // Status que permitem acesso

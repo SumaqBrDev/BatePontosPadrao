@@ -68,6 +68,13 @@ describe('WU3 attendance API flow (Feriado/Faltou/audit/backfill)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
     (prisma.assinatura.findUnique as jest.Mock).mockResolvedValue({
       status: 'active',
       trialEndsAt: null,

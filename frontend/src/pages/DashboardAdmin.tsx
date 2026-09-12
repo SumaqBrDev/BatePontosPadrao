@@ -25,7 +25,7 @@ interface EmpresaInfo {
 }
 
 export default function DashboardAdmin() {
-  const { empresaBranding } = useAuth();
+  const { empresaBranding, usuario: logado } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
   const [totalColaboradores, setTotalColaboradores] = useState(0);
@@ -79,6 +79,27 @@ export default function DashboardAdmin() {
       subtitle={`Visão geral · ${mesAtual} ${anoAtual}`}
     >
       <div className="space-y-6">
+        {logado?.alerta?.tipo === 'grace_period_admin' && (
+          <div className="bg-red-50 border border-red-300 rounded-xl p-4 flex items-start gap-3" role="alert">
+            <AlertCircle size={22} className="text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-red-800">Regularize sua assinatura</p>
+              <p className="text-xs text-red-700 mt-1">
+                Sua empresa foi migrada para o plano pago. Você tem{' '}
+                <strong>{logado.alerta.diasRestantes} dia{logado.alerta.diasRestantes !== 1 ? 's' : ''}</strong>{' '}
+                para regularizar antes que o acesso seja bloqueado.{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/assinatura')}
+                  className="underline font-semibold"
+                >
+                  Assinar agora
+                </button>
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Subscription Status Banner */}
         {subscriptionStatus && (
           <>

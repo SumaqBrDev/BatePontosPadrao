@@ -13,6 +13,7 @@ import { validarCPF } from '../utils/cpf';
 const criarEmpresaSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres.'),
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/, 'Slug inválido. Use apenas letras minúsculas, números e hífen.'),
+  billingMode: z.enum(['stripe', 'free_forever']).default('stripe'),
   admin: z.object({
     nome: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
     email: z.string().email('E-mail inválido.'),
@@ -30,6 +31,16 @@ const atualizarEmpresaSchema = z.object({
   slug: z.string().min(2).regex(/^[a-z0-9-]+$/).optional(),
   ativo: z.boolean().optional(),
 });
+
+const atualizarBillingModeSchema = z.object({
+  billingMode: z.enum(['stripe', 'free_forever']),
+});
+
+const REGULARIZATION_GRACE_DAYS = 7;
+
+function calcularFimDaRegularizacao() {
+  return new Date(Date.now() + REGULARIZATION_GRACE_DAYS * 24 * 60 * 60 * 1000);
+}
 
 const criarAdminSchema = z.object({
   nome: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
@@ -189,6 +200,8 @@ export async function listarEmpresas(req: Request, res: Response) {
       slug: emp.slug,
       logoUrl: emp.logoUrl,
       corPrimaria: emp.corPrimaria,
+      billingMode: emp.billingMode,
+      gracePeriodEndsAt: emp.gracePeriodEndsAt,
       ativo: emp.ativo,
       criadoEm: emp.criadoEm,
       totalColaboradores: totals.totalColaboradores,
@@ -231,6 +244,7 @@ export async function criarEmpresa(req: Request, res: Response) {
         slug: body.slug,
         logoUrl: body.logoUrl ?? null,
         corPrimaria: body.corPrimaria ?? null,
+        billingMode: body.billingMode,
       },
     });
 
@@ -265,6 +279,8 @@ export async function criarEmpresa(req: Request, res: Response) {
       slug: resultado.empresa.slug,
       logoUrl: resultado.empresa.logoUrl,
       corPrimaria: resultado.empresa.corPrimaria,
+      billingMode: resultado.empresa.billingMode,
+      gracePeriodEndsAt: resultado.empresa.gracePeriodEndsAt,
       ativo: resultado.empresa.ativo,
       admin: {
         id: resultado.admin.id,
@@ -300,6 +316,8 @@ export async function obterEmpresa(req: Request, res: Response) {
       slug: empresa.slug,
       logoUrl: empresa.logoUrl,
       corPrimaria: empresa.corPrimaria,
+      billingMode: empresa.billingMode,
+      gracePeriodEndsAt: empresa.gracePeriodEndsAt,
       ativo: empresa.ativo,
       criadoEm: empresa.criadoEm,
       configuracoes: empresa.configuracoes,
@@ -346,6 +364,41 @@ export async function atualizarEmpresa(req: Request, res: Response) {
       ativo: atualizada.ativo,
     },
   });
+}
+
+// PATCH /api/super/empresas/:id/billing-mode
+export async function atualizarBillingMode(req: Request, res: Response) {
+  const { id } = req.params;
+  const { billingMode } = atualizarBillingModeSchema.parse(req.body);
+
+  const empresa = await prisma.empresa.findUnique({ where: { id } });
+  if (!empresa) throw new NotFoundError('Empresa');
+
+  const saiuDaIsencaoParaStripe = empresa.billingMode === 'free_forever' && billingMode === 'stripe';
+  const voltouParaIsencao = billingMode === 'free_forever';
+
+  const atualizada = await prisma.empresa.update({
+    where: { id },
+    data: {
+      billingMode,
+      gracePeriodEndsAt: saiuDaIsencaoParaStripe
+        ? calcularFimDaRegularizacao()
+        : voltouParaIsencao
+          ? null
+          : empresa.gracePeriodEndsAt,
+      ...(voltouParaIsencao ? { ativo: true } : {}),
+    },
+    select: {
+      id: true,
+      nome: true,
+      slug: true,
+      billingMode: true,
+      gracePeriodEndsAt: true,
+      ativo: true,
+    },
+  });
+
+  return res.json({ sucesso: true, dados: atualizada });
 }
 
 // DELETE /api/super/empresas/:id (soft delete)

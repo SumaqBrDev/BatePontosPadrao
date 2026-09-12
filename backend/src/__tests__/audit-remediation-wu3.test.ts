@@ -77,6 +77,13 @@ describe('WU-3 attendance write integrity', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'free_forever',
+      trialEndsAt: null,
+      gracePeriodEndsAt: null,
+      stripeCustomerId: null,
+    });
     jest.useFakeTimers().setSystemTime(new Date('2026-08-19T13:00:00Z'));
     (prisma.documentoLegal.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.consentimento.findMany as jest.Mock).mockResolvedValue([]);

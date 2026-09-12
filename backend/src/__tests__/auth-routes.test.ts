@@ -12,6 +12,7 @@ jest.mock('../utils/prisma', () => ({
   __esModule: true,
   default: {
     usuario: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    empresa: { findUnique: jest.fn(), update: jest.fn() },
     // PER-18 gate (middlewares/consentimento) consulta estes modelos; [] = sem pendências.
     documentoLegal: { findMany: jest.fn().mockResolvedValue([]) },
     consentimento: { findMany: jest.fn().mockResolvedValue([]) },
@@ -63,6 +64,11 @@ describe('WU2 auth API flow', () => {
       cancelAtPeriodEnd: false,
       stripeCustomerId: 'cus_auth',
       stripeSubscriptionId: 'sub_auth',
+    });
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'stripe',
+      gracePeriodEndsAt: null,
     });
   });
 
@@ -118,6 +124,52 @@ describe('WU2 auth API flow', () => {
     expect(res.body.dados.usuario.trocarSenha).toBe(false);
     const payload = jwt.verify(res.body.dados.accessToken, ACCESS_SECRET) as any;
     expect(payload.tipo).toBe('administrador');
+  });
+
+  it('login retorna alerta quando empresa está em prazo de regularização', async () => {
+    const administrador = { ...colaboradorBase, tipo: 'administrador', email: 'admin@teste.com' };
+    const gracePeriodEndsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(administrador);
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'stripe',
+      gracePeriodEndsAt,
+    });
+    (prisma.funcionarioCargo.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.sessao.create as jest.Mock).mockResolvedValue({ id: 's-grace' });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@teste.com', senha: '123456' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.dados.usuario.alerta).toMatchObject({
+      tipo: 'grace_period_admin',
+      gracePeriodEndsAt: gracePeriodEndsAt.toISOString(),
+    });
+    expect(res.body.dados.usuario.alerta.diasRestantes).toBeGreaterThan(0);
+  });
+
+  it('login inabilita empresa quando prazo de regularização venceu', async () => {
+    const administrador = { ...colaboradorBase, tipo: 'administrador', email: 'admin@teste.com' };
+    const gracePeriodEndsAt = new Date(Date.now() - 1000);
+    (prisma.usuario.findFirst as jest.Mock).mockResolvedValue(administrador);
+    (prisma.empresa.findUnique as jest.Mock).mockResolvedValue({
+      ativo: true,
+      billingMode: 'stripe',
+      gracePeriodEndsAt,
+    });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@teste.com', senha: '123456' });
+
+    expect(res.status).toBe(403);
+    expect(prisma.empresa.update).toHaveBeenCalledWith({
+      where: { id: 'emp-1' },
+      data: { ativo: false },
+    });
+    expect(prisma.sessao.create).not.toHaveBeenCalled();
   });
 
   it('PATCH /auth/profile persiste telefone do próprio usuário', async () => {
