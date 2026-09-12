@@ -44,22 +44,26 @@ export default function DashboardColaborador() {
   const [registro, setRegistro] = useState<RegistroHoje | null>(null);
   const [toast, setToast] = useState<{ msg: string; cor: 'ok' | 'erro' } | null>(null);
   const [loading, setLoading] = useState<TipoMarcacao | null>(null);
+  const [sabadoSimplificado, setSabadoSimplificado] = useState(true);
+  const [fusoHorario, setFusoHorario] = useState('America/Sao_Paulo');
 
   // D5 — inabilitado é somente leitura/exportação: esconde as marcações.
   const ehInabilitado = usuario?.inhabilitado === true;
 
   // Relógio em tempo real
   useEffect(() => {
-    const tick = () => setHora(new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
+    const tick = () => setHora(new Date().toLocaleTimeString('pt-BR', { timeZone: fusoHorario }));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [fusoHorario]);
 
   const buscarHoje = useCallback(async () => {
     try {
       const { data } = await api.get('/ponto/hoje');
       setRegistro(data.dados);
+      setSabadoSimplificado(data.metadata?.sabadoSimplificado ?? true);
+      setFusoHorario(data.metadata?.fusoHorario ?? 'America/Sao_Paulo');
     } catch {
       /* sem registro hoje ainda, normal */
     }
@@ -86,12 +90,13 @@ export default function DashboardColaborador() {
     }
   }, [buscarHoje]);
 
-  // Detecta se hoje é sábado em America/Sao_Paulo
+  // Detecta sábado no fuso da empresa retornado pelo backend.
   const ehSabado = new Date().toLocaleDateString('pt-BR', {
-    timeZone: 'America/Sao_Paulo', weekday: 'short'
+    timeZone: fusoHorario, weekday: 'short'
   }).toLowerCase().includes('sáb');
 
-  const botoesExibidos = ehSabado
+  const usarSabadoSimplificado = ehSabado && sabadoSimplificado;
+  const botoesExibidos = usarSabadoSimplificado
     ? BOTOES.filter(b => b.tipo === 'hora_entrada' || b.tipo === 'hora_saida')
     : BOTOES;
 
@@ -114,7 +119,7 @@ export default function DashboardColaborador() {
   };
 
   const hoje = new Date().toLocaleDateString('pt-BR', {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo',
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: fusoHorario,
   });
 
   return (
@@ -139,7 +144,7 @@ export default function DashboardColaborador() {
           <p className="text-slate-500 text-xs font-semibold uppercase tracking-[0.2em] mb-3 capitalize">{hoje}</p>
           <p className="text-6xl font-bold tracking-tighter text-slate-900 mb-5 tabular-nums">{hora}</p>
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider px-4 py-2 rounded-full bg-primary/10 text-primary">
-            <span className="size-1.5 rounded-full bg-primary animate-pulse" /> Servidor: São Paulo
+            <span className="size-1.5 rounded-full bg-primary animate-pulse" /> Fuso da empresa
           </div>
         </Card>
 
@@ -152,7 +157,7 @@ export default function DashboardColaborador() {
             </p>
           </Card>
         ) : (
-          <div className={`grid gap-3 ${ehSabado ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          <div className={`grid gap-3 ${usarSabadoSimplificado ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {botoesExibidos.map(({ tipo, label, icone }) => {
               const marcado = isMarcado(tipo);
               const eProximo = proximoTipo() === tipo;
@@ -202,7 +207,7 @@ export default function DashboardColaborador() {
                 <span className="text-slate-500">{label}</span>
                 <span className={campo ? 'font-medium text-slate-900' : 'text-slate-300'}>
                   {campo
-                    ? (String(campo).includes('T') ? new Date(campo as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : String(campo).slice(0,5))
+                    ? (String(campo).includes('T') ? new Date(campo as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: fusoHorario }) : String(campo).slice(0,5))
                     : '--:--'}
                 </span>
               </div>

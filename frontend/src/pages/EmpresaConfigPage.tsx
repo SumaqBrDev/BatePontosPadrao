@@ -14,6 +14,7 @@ interface EmpresaConfig {
   ativo: boolean;
   cargaHorariaDiaria: number;
   tempoAlmocoMaximo: number;
+  sabadoSimplificado: boolean;
   fusoHorario: string;
 }
 
@@ -44,6 +45,7 @@ export default function EmpresaConfigPage() {
   const [corPrimaria, setCorPrimaria] = useState('#1e4fd6');
   const [cargaHoraria, setCargaHoraria] = useState(480);
   const [tempoAlmoco, setTempoAlmoco] = useState(60);
+  const [sabadoSimplificado, setSabadoSimplificado] = useState(true);
 
   const carregar = useCallback(async () => {
     try {
@@ -55,6 +57,7 @@ export default function EmpresaConfigPage() {
       setCorPrimaria(c.corPrimaria || '#1e4fd6');
       setCargaHoraria(c.cargaHorariaDiaria);
       setTempoAlmoco(c.tempoAlmocoMaximo);
+      setSabadoSimplificado(c.sabadoSimplificado ?? true);
     } catch {
       setErro('Erro ao carregar configurações da empresa.');
     } finally {
@@ -116,6 +119,7 @@ export default function EmpresaConfigPage() {
         corPrimaria,
         cargaHorariaDiaria: cargaHoraria,
         tempoAlmocoMaximo: tempoAlmoco,
+        sabadoSimplificado,
       };
       // Apenas super_admin pode enviar nome
       if (usuario?.tipo === 'super_admin') {
@@ -351,6 +355,34 @@ export default function EmpresaConfigPage() {
                     <span>2h</span>
                     <span>10h</span>
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-4 border-y border-slate-100">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Sábado simplificado</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {sabadoSimplificado
+                        ? 'Sábado aceita apenas Entrada e Saída (2 batidas).'
+                        : 'Sábado funciona como dia normal: Entrada, Saída Almoço, Retorno e Saída (4 batidas).'}
+                    </p>
+                    <p className="text-xs text-amber-600 mt-1 font-medium">
+                      Alterar este valor afeta como os pontos de sábado serão calculados.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={sabadoSimplificado}
+                    aria-label="Sábado simplificado"
+                    onClick={() => setSabadoSimplificado(value => !value)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      sabadoSimplificado ? 'bg-primary' : 'bg-slate-200'
+                    }`}
+                  >
+                    <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      sabadoSimplificado ? 'translate-x-6' : 'translate-x-1'
+                    }`} />
+                  </button>
                 </div>
 
                 <div>

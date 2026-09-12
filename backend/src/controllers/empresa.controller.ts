@@ -11,6 +11,7 @@ const atualizarConfigAdminSchema = z.object({
   corPrimaria: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #RRGGBB.').optional().nullable(),
   cargaHorariaDiaria: z.number().int().min(1, 'Carga horária deve ser positiva.').optional(),
   tempoAlmocoMaximo: z.number().int().min(0, 'Tempo de almoço não pode ser negativo.').optional(),
+  sabadoSimplificado: z.boolean().optional(),
 });
 
 const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
@@ -52,6 +53,7 @@ export async function obterMinhaEmpresa(req: Request, res: Response) {
       ativo: empresa.ativo,
       cargaHorariaDiaria: config.cargaHorariaDiaria,
       tempoAlmocoMaximo: config.tempoAlmocoMaximo,
+      sabadoSimplificado: config.sabadoSimplificado,
       fusoHorario: config.fusoHorario,
     },
   });
@@ -93,6 +95,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
   const configData: Record<string, unknown> = {};
   if (body.cargaHorariaDiaria !== undefined) configData.cargaHorariaDiaria = body.cargaHorariaDiaria;
   if (body.tempoAlmocoMaximo !== undefined) configData.tempoAlmocoMaximo = body.tempoAlmocoMaximo;
+  if (body.sabadoSimplificado !== undefined) configData.sabadoSimplificado = body.sabadoSimplificado;
 
   if (Object.keys(configData).length > 0) {
     // Upsert: cria se não existir
@@ -109,7 +112,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
       await prisma.configuracaoEmpresa.create({
         data: {
           empresaId,
-          ...configData as { cargaHorariaDiaria?: number; tempoAlmocoMaximo?: number },
+          ...configData as { cargaHorariaDiaria?: number; tempoAlmocoMaximo?: number; sabadoSimplificado?: boolean },
         },
       });
     }
@@ -133,6 +136,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
       corPrimaria: empresa!.corPrimaria,
       cargaHorariaDiaria: config?.cargaHorariaDiaria ?? 480,
       tempoAlmocoMaximo: config?.tempoAlmocoMaximo ?? 60,
+      sabadoSimplificado: config?.sabadoSimplificado ?? true,
       fusoHorario: resolverFusoHorario(config?.fusoHorario),
     },
   });

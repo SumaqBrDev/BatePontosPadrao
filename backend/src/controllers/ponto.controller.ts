@@ -36,6 +36,16 @@ const CAMPO_MAP: Record<TipoMarcacao, keyof Pick<
 // Sábado: só aceita entrada e saída
 const MARCACOES_SABADO: TipoMarcacao[] = ['hora_entrada', 'hora_saida'];
 
+/** Returns whether the company uses the legacy two-punch Saturday flow. */
+async function sabadoSimplificadoDaEmpresa(empresaId: string | null | undefined): Promise<boolean> {
+  if (!empresaId) return true;
+  const config = await prisma.configuracaoEmpresa.findUnique({
+    where: { empresaId },
+    select: { sabadoSimplificado: true },
+  });
+  return config?.sabadoSimplificado ?? true;
+}
+
 const editarPontoSchema = z.object({
   horaEntrada:    z.string().optional().nullable(),
   saidaAlmoco:    z.string().optional().nullable(),
@@ -117,7 +127,8 @@ function validarSequenciaDeHorarios(horarios: CamposHorarioRegistro) {
 function calcularTotaisERegistro(
   registro: RegistroPonto,
   dow: number,
-  fuso: string
+  fuso: string,
+  sabadoSimplificado = true
 ): {
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   totalTrabalhado: string | null;
@@ -138,8 +149,8 @@ function calcularTotaisERegistro(
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   };
 
-  // Sábado: só entrada e saída
-  if (dow === 6) {
+  // Sábado simplificado: só entrada e saída
+  if (dow === 6 && sabadoSimplificado) {
     const temEntrada = !!registro.horaEntrada;
     const temSaida = !!registro.horaSaida;
 
@@ -204,9 +215,12 @@ export async function marcarPonto(req: Request, res: Response) {
   }
 
   const ehSabado = dow === 6;
+  const usarSabadoSimplificado = ehSabado
+    ? await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId)
+    : false;
   console.info(`[Ponto] Marcando ponto: usuarioId=${usuarioId}, hoje=${hoje}, dow=${dow}, ehSabado=${ehSabado}`);
 
-  const sequenciaPermitida = ehSabado ? MARCACOES_SABADO : [...SEQUENCIA_MARCACOES];
+  const sequenciaPermitida = usarSabadoSimplificado ? MARCACOES_SABADO : [...SEQUENCIA_MARCACOES];
 
   // Busca ou cria registro do dia — usa noon UTC para evitar off-by-one de timezone
   const dataHoje = toUTCNoon(hoje);
@@ -280,7 +294,7 @@ export async function marcarPonto(req: Request, res: Response) {
   }
 
   // Recalcula status e totais (WU3: total via calcularTotal no fuso da empresa)
-  const calculados = calcularTotaisERegistro(registro, dow, fuso);
+  const calculados = calcularTotaisERegistro(registro, dow, fuso, usarSabadoSimplificado);
   registro = await prisma.registroPonto.update({
     where: { id: registro.id },
     data: {
@@ -311,9 +325,11 @@ export async function obterHoje(req: Request, res: Response) {
     where: { usuarioId_dataRegistro: { usuarioId, dataRegistro: dataHoje } },
   });
 
+  const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId);
   return res.json({
     sucesso: true,
     dados: registro ?? null,
+    metadata: { fusoHorario: fuso, sabadoSimplificado },
   });
 }
 
@@ -339,6 +355,7 @@ export async function obterEspelho(req: Request, res: Response) {
     },
     orderBy: { dataRegistro: 'asc' },
   });
+  const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId);
 
   // WU3 — backfill idempotente de totais faltantes na leitura do espelho (D3):
   // apenas registros com entrada+saída e sem total são gravados; rerun não muda nada.
@@ -356,7 +373,7 @@ export async function obterEspelho(req: Request, res: Response) {
 
   const registrosConStatus = registros.map(r => {
     const dow = new Date(r.dataRegistro).getUTCDay();
-    const calculados = calcularTotaisERegistro(r, dow, fuso);
+    const calculados = calcularTotaisERegistro(r, dow, fuso, sabadoSimplificado);
     return {
       ...r,
       status: calculados.status,
@@ -484,6 +501,7 @@ export async function editarPonto(req: Request, res: Response) {
 
   // Fuso da empresa do dono do ponto (cross-company já bloqueado acima)
   const fuso = await fusoHorarioDaEmpresa(ponto.usuario.empresaId);
+  const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(ponto.usuario.empresaId);
 
   // Salva snapshot para auditoria
   const snapshotAnterior = { ...ponto };
@@ -514,7 +532,7 @@ export async function editarPonto(req: Request, res: Response) {
 
   // Recalcula status e total (WU3: total via calcularTotal no fuso da empresa)
   const dowEdit = diaDaSemana(pontoAtualizado.dataRegistro.toISOString().split('T')[0]);
-  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit, fuso);
+  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit, fuso, sabadoSimplificado);
 
   const pontoFinal = await prisma.registroPonto.update({
     where: { id: pontoAtualizado.id },
