@@ -213,6 +213,12 @@ export async function criarEmpresa(req: Request, res: Response) {
   });
   if (emailExistente) throw new ConflictError('E-mail do administrador já está em uso.');
 
+  // Verificar CPF único globalmente
+  const cpfExistente = await prisma.usuario.findFirst({
+    where: { cpf: body.admin.cpf, deletedAt: null },
+  });
+  if (cpfExistente) throw new ConflictError('CPF do administrador já está em uso.');
+
   // Criar empresa + config + admin em transação
   const resultado = await prisma.$transaction(async (tx) => {
     const empresa = await tx.empresa.create({
