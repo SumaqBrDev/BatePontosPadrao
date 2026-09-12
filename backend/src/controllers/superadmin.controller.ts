@@ -220,6 +220,10 @@ export async function criarEmpresa(req: Request, res: Response) {
   if (cpfExistente) throw new ConflictError('CPF do administrador já está em uso.');
 
   // Criar empresa + config + admin em transação
+  // Hash password before the transaction to avoid holding the connection
+  // open during the bcrypt computation (reduces P2028 transaction timeout risk on Neon serverless).
+  const senhaHash = await bcrypt.hash(body.admin.senha, 12);
+
   const resultado = await prisma.$transaction(async (tx) => {
     const empresa = await tx.empresa.create({
       data: {
@@ -243,7 +247,7 @@ export async function criarEmpresa(req: Request, res: Response) {
         nomeCompleto: body.admin.nome,
         email: body.admin.email,
         cpf: body.admin.cpf,
-        senhaHash: await bcrypt.hash(body.admin.senha, 12),
+        senhaHash,
         tipo: 'administrador',
         trocarSenha: true,
         empresaId: empresa.id,
@@ -251,7 +255,7 @@ export async function criarEmpresa(req: Request, res: Response) {
     });
 
     return { empresa, admin };
-  });
+  }, { timeout: 30000 });
 
   return res.status(201).json({
     sucesso: true,
