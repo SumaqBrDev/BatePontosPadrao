@@ -338,6 +338,13 @@ export default function RelatorioDetalhadoPage() {
     0,
   );
   const totalTrabalhadoLabel = formatWorkedMinutes(totalMinutosTrabalhados);
+  const totalMinutosExtra = (dados?.registros ?? []).reduce(
+    (sum, r) => sum + parseWorkedMinutes(r.horasExtras ?? null),
+    0,
+  );
+  const totalMinutosNormales = Math.max(0, totalMinutosTrabalhados - totalMinutosExtra);
+  const totalNormalesLabel = formatWorkedMinutes(totalMinutosNormales);
+  const totalExtraLabel = formatWorkedMinutes(totalMinutosExtra);
   const salarioMensal = toMoneyNumber(dados?.usuario.salario);
   const horasMensuais = dados?.usuario.horasMensuais ?? null;
   const salarioAcumulado = salarioMensal && horasMensuais
@@ -465,13 +472,19 @@ export default function RelatorioDetalhadoPage() {
             )}
 
             {/* Metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <Card className="p-4 border-primary/20 bg-primary/[0.06]">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total trabalhado</p>
-                <p className="mt-3 text-2xl font-extrabold text-primary tabular-nums">{totalTrabalhadoLabel}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Horas normais</p>
+                <p className="mt-3 text-2xl font-extrabold text-primary tabular-nums">{totalNormalesLabel}</p>
                 <p className="text-xs text-slate-500 mt-1">
                   {totalDiasRegistrados} dia{totalDiasRegistrados !== 1 ? 's' : ''} registrados
                 </p>
+              </Card>
+
+              <Card className="p-4 border-emerald-200 bg-emerald-50/70">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Horas extras</p>
+                <p className="mt-3 text-2xl font-extrabold text-emerald-700 tabular-nums">{totalExtraLabel}</p>
+                <p className="text-xs text-slate-500 mt-1">acumuladas no mês</p>
               </Card>
 
               <Card className="p-4 border-emerald-200 bg-emerald-50/70">

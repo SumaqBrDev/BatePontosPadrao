@@ -18,6 +18,9 @@ interface Usuario {
   ativo: boolean;
   trocarSenha: boolean;
   inhabilitado?: boolean;
+  telefone?: string | null;
+  salario?: number | string | null;
+  horasMensuais?: number | null;
 }
 
 interface Cargo {
@@ -38,6 +41,9 @@ const LABELS_CAMPO: Record<string, string> = {
   senhaInicial: 'Senha Inicial',
   cargoId: 'Cargo',
   cargoIds: 'Cargos',
+  telefone: 'Telefone',
+  salario: 'Salário',
+  horasMensuais: 'Horas por mês',
 };
 
 /**
@@ -288,8 +294,13 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
 
 const editarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.'),
+  cpf: z.string().length(11, 'CPF deve ter 11 dígitos.').regex(/^\d+$/, 'Apenas dígitos.'),
   email: z.string().email('E-mail inválido.'),
+  telefone: z.string().max(20, 'Telefone muito longo.').optional(),
   tipo: z.enum(['administrador', 'colaborador']),
+  salario: z.number().positive('Salário deve ser positivo.').optional(),
+  horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').optional(),
+  cargoIds: z.array(z.number().int().positive('Cargo inválido.')).optional(),
 });
 type EditarUsuarioForm = z.infer<typeof editarUsuarioSchema>;
 
@@ -297,21 +308,66 @@ type EditarUsuarioForm = z.infer<typeof editarUsuarioSchema>;
 function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; onClose: () => void; onSaved: () => void }) {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
+  const [cargos, setCargos] = useState<Cargo[]>([]);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<EditarUsuarioForm>({
+  const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<EditarUsuarioForm>({
     resolver: zodResolver(editarUsuarioSchema),
     defaultValues: {
       nomeCompleto: usuario.nomeCompleto,
+      cpf: usuario.cpf,
       email: usuario.email,
+      telefone: usuario.telefone ?? '',
       tipo: (usuario.tipo === 'colaborador' ? 'colaborador' : 'administrador') as EditarUsuarioForm['tipo'],
+      salario: usuario.salario ? Number(usuario.salario) : undefined,
+      horasMensuais: usuario.horasMensuais ?? undefined,
+      cargoIds: [],
     },
   });
+
+  const tipoSelecionado = useWatch({ control, name: 'tipo' });
+
+  useEffect(() => {
+    let ativo = true;
+    Promise.all([
+      api.get('/admin/cargos').catch(() => ({ data: { dados: [] } })),
+      usuario.tipo === 'colaborador'
+        ? api.get(`/admin/funcionarios/${usuario.id}/cargos`).catch(() => ({ data: { dados: [] } }))
+        : Promise.resolve({ data: { dados: [] } }),
+    ]).then(([cargosResp, atuaisResp]) => {
+      if (!ativo) return;
+      setCargos(cargosResp.data.dados ?? []);
+      const ids = (atuaisResp.data.dados ?? [])
+        .filter((fc: { ativo?: boolean }) => fc.ativo !== false)
+        .map((fc: { cargoId?: number; cargo?: { id?: number } }) => fc.cargoId ?? fc.cargo?.id)
+        .filter((id: unknown): id is number => typeof id === 'number');
+      setValue('cargoIds', ids);
+    });
+    return () => { ativo = false; };
+  }, [usuario.id, usuario.tipo, setValue]);
+
+  useEffect(() => {
+    if (tipoSelecionado !== 'colaborador') {
+      setValue('cargoIds', []);
+      setValue('salario', undefined);
+      setValue('horasMensuais', undefined);
+    }
+  }, [tipoSelecionado, setValue]);
 
   const onSubmit = async (data: EditarUsuarioForm) => {
     try {
       setErro('');
       setLoading(true);
-      await api.patch(`/admin/usuarios/${usuario.id}`, data);
+      const payload = data.tipo === 'colaborador'
+        ? data
+        : {
+            nomeCompleto: data.nomeCompleto,
+            cpf: data.cpf,
+            email: data.email,
+            telefone: data.telefone || null,
+            tipo: data.tipo,
+            cargoIds: [],
+          };
+      await api.patch(`/admin/usuarios/${usuario.id}`, payload);
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -333,6 +389,31 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
           {errors.nomeCompleto && <p className="mt-1 text-xs text-red-600">{errors.nomeCompleto.message}</p>}
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>CPF</label>
+            <Controller
+              name="cpf"
+              control={control}
+              render={({ field }) => (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={maskCPFInput(field.value ?? '')}
+                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                  className={inputCls}
+                />
+              )}
+            />
+            {errors.cpf && <p className="mt-1 text-xs text-red-600">{errors.cpf.message}</p>}
+          </div>
+          <div>
+            <label className={labelCls}>Telefone</label>
+            <input {...register('telefone')} type="text" placeholder="+55 (47) 99999-9999" className={inputCls} />
+            {errors.telefone && <p className="mt-1 text-xs text-red-600">{errors.telefone.message}</p>}
+          </div>
+        </div>
+
         <div>
           <label className={labelCls}>E-mail</label>
           <input {...register('email')} type="email" className={inputCls} />
@@ -346,6 +427,50 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
             <option value="administrador">Administrador</option>
           </select>
         </div>
+
+        {tipoSelecionado === 'colaborador' && cargos.length > 0 && (
+          <div>
+            <span className={labelCls}>Cargos</span>
+            <Controller
+              name="cargoIds"
+              control={control}
+              render={({ field }) => {
+                const selecionados: number[] = field.value ?? [];
+                const alternar = (id: number) => {
+                  field.onChange(selecionados.includes(id) ? selecionados.filter((x) => x !== id) : [...selecionados, id]);
+                };
+                return (
+                  <div className="space-y-2" role="group" aria-label="Cargos">
+                    {cargos.map((c) => {
+                      const marcado = selecionados.includes(c.id);
+                      return (
+                        <label key={c.id} className={`flex items-center gap-3 px-3 py-2 rounded-lg border cursor-pointer select-none transition-colors ${marcado ? 'border-primary bg-primary-bg text-slate-900' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+                          <input type="checkbox" checked={marcado} onChange={() => alternar(c.id)} className="size-4 shrink-0" />
+                          <span className="text-sm font-medium">{c.nome}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                );
+              }}
+            />
+          </div>
+        )}
+
+        {tipoSelecionado === 'colaborador' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Salário</label>
+              <input type="number" min="0" step="0.01" {...register('salario', { setValueAs: (v) => v === '' ? undefined : Number(v) })} className={inputCls} />
+              {errors.salario && <p className="mt-1 text-xs text-red-600">{errors.salario.message}</p>}
+            </div>
+            <div>
+              <label className={labelCls}>Horas por mês</label>
+              <input type="number" min="1" max="744" step="1" {...register('horasMensuais', { setValueAs: (v) => v === '' ? undefined : Number(v) })} className={inputCls} />
+              {errors.horasMensuais && <p className="mt-1 text-xs text-red-600">{errors.horasMensuais.message}</p>}
+            </div>
+          </div>
+        )}
 
         <button type="submit" disabled={loading} className={`${btnPrimary} w-full mt-2`}>
           {loading ? <Spinner className="size-5" /> : <><UserPlus size={16} /> Salvar Alterações</>}

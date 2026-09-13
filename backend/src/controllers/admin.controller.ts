@@ -34,6 +34,9 @@ const atualizarUsuarioSchema = z.object({
   ativo:        z.boolean().optional(),
   salario:       z.number().positive('Salário deve ser positivo.').nullable().optional(),
   horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').nullable().optional(),
+  cpf:           z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }).optional(),
+  telefone:      z.string().max(20, 'Telefone muito longo.').nullable().optional(),
+  cargoIds:      z.array(z.number().int().positive('Cargo inválido.')).nullable().optional(),
 });
 
 function tempoParaMinutos(valor: string | null | undefined): number {
@@ -120,7 +123,7 @@ export async function listarUsuarios(req: Request, res: Response) {
       id: true, nomeCompleto: true, cpf: true,
       email: true, tipo: true, ativo: true,
       trocarSenha: true, inhabilitado: true, criadoEm: true,
-      salario: true, horasMensuais: true,
+      salario: true, horasMensuais: true, telefone: true,
     },
     orderBy: { nomeCompleto: 'asc' },
   });
@@ -145,6 +148,7 @@ export async function listarTodosFuncionarios(req: Request, res: Response) {
       ativo: true,
       salario: true,
       horasMensuais: true,
+      telefone: true,
     },
     orderBy: { nomeCompleto: 'asc' },
   });
@@ -228,13 +232,14 @@ export async function criarUsuario(req: Request, res: Response) {
 export async function atualizarUsuario(req: Request, res: Response) {
   const { id } = req.params;
   const body = atualizarUsuarioSchema.parse(req.body);
+  const { cargoIds, ...dadosUsuario } = body;
 
   const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...escopoEmpresa(req) } });
   if (!existe) throw new NotFoundError('Usuário');
 
   // Equipe — desativar (ativo: false) é proibido para si mesmo e para
   // administradores/super_admin. Reativar (ativo: true) continua permitido.
-  if (body.ativo === false) {
+  if (dadosUsuario.ativo === false) {
     if (existe.id === req.usuario!.sub) {
       throw new ForbiddenError('Você não pode desativar a si mesmo.');
     }
@@ -244,9 +249,9 @@ export async function atualizarUsuario(req: Request, res: Response) {
   }
 
   // D5 — email uniqueness must be enforced on update as well.
-  if (body.email && body.email !== existe.email) {
+  if (dadosUsuario.email && dadosUsuario.email !== existe.email) {
     const existingByEmail = await prisma.usuario.findFirst({
-      where: { email: body.email, deletedAt: null },
+      where: { email: dadosUsuario.email, deletedAt: null },
       select: { id: true },
     });
     if (existingByEmail) {
@@ -254,11 +259,67 @@ export async function atualizarUsuario(req: Request, res: Response) {
     }
   }
 
+  if (dadosUsuario.cpf && dadosUsuario.cpf !== existe.cpf) {
+    const existingByCpf = await prisma.usuario.findFirst({
+      where: { cpf: dadosUsuario.cpf, deletedAt: null },
+      select: { id: true },
+    });
+    if (existingByCpf) {
+      throw new ConflictError('CPF já cadastrado.');
+    }
+  }
+
+  const empresaId = req.usuario!.empresaId;
+  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
+
   const atualizado = await prisma.usuario.update({
     where: { id },
-    data: body,
-    select: { id: true, nomeCompleto: true, email: true, tipo: true, ativo: true, salario: true, horasMensuais: true },
+    data: dadosUsuario,
+    select: { id: true, nomeCompleto: true, cpf: true, telefone: true, email: true, tipo: true, ativo: true, salario: true, horasMensuais: true },
   });
+
+  if (cargoIds !== undefined) {
+    await prisma.$transaction(async (tx) => {
+      if (atualizado.tipo !== 'colaborador') {
+        await tx.funcionarioCargo.updateMany({
+          where: { funcionarioId: id, ativo: true },
+          data: { ativo: false, dataRemocao: new Date(), removidoPor: req.usuario!.sub },
+        });
+        return;
+      }
+
+      const ids = [...new Set(cargoIds ?? [])];
+      if (ids.length > 0) {
+        const cargosValidos = await tx.cargo.findMany({
+          where: { id: { in: ids }, empresaId },
+          select: { id: true },
+        });
+        if (cargosValidos.length !== ids.length) throw new NotFoundError('Cargo');
+      }
+
+      await tx.funcionarioCargo.updateMany({
+        where: { funcionarioId: id, ativo: true, cargoId: { notIn: ids } },
+        data: { ativo: false, dataRemocao: new Date(), removidoPor: req.usuario!.sub },
+      });
+
+      for (const cargoId of ids) {
+        const existenteCargo = await tx.funcionarioCargo.findFirst({
+          where: { funcionarioId: id, cargoId, empresaId },
+          select: { id: true },
+        });
+        if (existenteCargo) {
+          await tx.funcionarioCargo.update({
+            where: { id: existenteCargo.id },
+            data: { ativo: true, dataRemocao: null, removidoPor: null },
+          });
+        } else {
+          await tx.funcionarioCargo.create({
+            data: { funcionarioId: id, cargoId, empresaId, atribuidoPor: req.usuario!.sub },
+          });
+        }
+      }
+    });
+  }
 
   return res.json({ sucesso: true, dados: atualizado });
 }
