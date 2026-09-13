@@ -16,6 +16,8 @@ interface UsuarioInfo {
   nomeCompleto: string;
   email: string;
   tipo: string;
+  salario?: number | string | null;
+  horasMensuais?: number | null;
 }
 
 interface Registro {
@@ -26,6 +28,7 @@ interface Registro {
   retornoAlmoco: string | null;
   horaSaida: string | null;
   totalTrabalhado: string | null;
+  horasExtras?: string | null;
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   editado: boolean;
   feriado?: boolean;
@@ -41,6 +44,7 @@ interface StatusModalState {
 interface Dados {
   usuario: UsuarioInfo;
   periodo: string;
+  cargaHorariaDiaria?: number;
   registros: Registro[];
 }
 
@@ -99,6 +103,29 @@ function formatWorkedMinutes(totalMinutes: number): string {
   const hours = Math.floor(safe / 60);
   const minutes = safe % 60;
   return `${hours}h${String(minutes).padStart(2, '0')}`;
+}
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+}
+
+function toMoneyNumber(value: number | string | null | undefined): number | null {
+  if (value == null) return null;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function SalarioGauge({ atual, maximo }: { atual: number; maximo: number }) {
+  const pct = maximo > 0 ? Math.min(Math.max(atual / maximo, 0), 1) : 0;
+  const dash = Math.PI * 60 * pct;
+  const total = Math.PI * 60;
+  return (
+    <svg viewBox="0 0 160 96" className="w-40 h-24" aria-hidden="true">
+      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#e2e8f0" strokeWidth="12" strokeLinecap="round" />
+      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="var(--color-primary)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${dash} ${total}`} />
+      <text x="80" y="76" textAnchor="middle" className="fill-slate-700 text-sm font-bold">{Math.round(pct * 100)}%</text>
+    </svg>
+  );
 }
 
 function RelatorioDetalhadoSkeleton() {
@@ -311,6 +338,14 @@ export default function RelatorioDetalhadoPage() {
     0,
   );
   const totalTrabalhadoLabel = formatWorkedMinutes(totalMinutosTrabalhados);
+  const salarioMensal = toMoneyNumber(dados?.usuario.salario);
+  const horasMensuais = dados?.usuario.horasMensuais ?? null;
+  const salarioAcumulado = salarioMensal && horasMensuais
+    ? Math.min(totalMinutosTrabalhados * (salarioMensal / (horasMensuais * 60)), salarioMensal)
+    : null;
+  const percentualSalario = salarioMensal && salarioAcumulado !== null
+    ? Math.min((salarioAcumulado / salarioMensal) * 100, 100)
+    : null;
 
   return (
     <AppShell title="Relatório Detalhado" subtitle={dados ? dados.usuario.nomeCompleto : periodoLabel}>
@@ -408,6 +443,27 @@ export default function RelatorioDetalhadoPage() {
               </Card>
             )}
 
+            {salarioMensal && horasMensuais && salarioAcumulado !== null && percentualSalario !== null && (
+              <Card className="p-5 border-primary/15">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+                  <div className="space-y-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Salário acumulado</p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold text-primary tabular-nums">{formatCurrency(salarioAcumulado)}</span>
+                      <span className="text-sm text-slate-400">/ {formatCurrency(salarioMensal)}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {formatWorkedMinutes(totalMinutosTrabalhados)} trabalhadas de {horasMensuais}h mensais configuradas.
+                    </p>
+                    <div className="h-2 bg-slate-100 rounded-full max-w-xs overflow-hidden">
+                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${percentualSalario}%` }} />
+                    </div>
+                  </div>
+                  <SalarioGauge atual={salarioAcumulado} maximo={salarioMensal} />
+                </div>
+              </Card>
+            )}
+
             {/* Metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Card className="p-4 border-primary/20 bg-primary/[0.06]">
@@ -460,7 +516,7 @@ export default function RelatorioDetalhadoPage() {
                   <strong className="text-primary tabular-nums">{totalTrabalhadoLabel}</strong>
                 </p>
               </div>
-              <table className="w-full min-w-[680px]">
+              <table className="w-full min-w-[760px]">
                 <thead>
                   <tr className="border-b border-primary/15 bg-primary/[0.06] text-xs font-semibold text-slate-500">
                     <th className="p-4 pl-6 text-left">Data</th>
@@ -468,7 +524,8 @@ export default function RelatorioDetalhadoPage() {
                     <th className="p-3 text-center">Al. Saída</th>
                     <th className="p-3 text-center">Al. Retorno</th>
                     <th className="p-3 text-center">Saída</th>
-                    <th className="p-3 text-center">Total</th>
+                    <th className="p-3 text-center">Tempo trabalhado</th>
+                    <th className="p-3 text-center">Tempo extra</th>
                     <th className="p-3 text-center">Status</th>
                     <th className="p-4 pr-6 text-center">Ações</th>
                   </tr>
@@ -492,6 +549,7 @@ export default function RelatorioDetalhadoPage() {
                           <td className="p-3 text-center text-sm text-slate-600">{fmt(r.retornoAlmoco)}</td>
                           <td className="p-3 text-center text-sm text-slate-600">{fmt(r.horaSaida)}</td>
                           <td className="p-3 text-center text-sm font-semibold text-slate-900 tabular-nums">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</td>
+                          <td className="p-3 text-center text-sm font-semibold text-emerald-600 tabular-nums">{r.horasExtras ? String(r.horasExtras).slice(0,5) : '--'}</td>
                           <td className="p-4 pr-6 text-center">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${cfg.cls}`}>
                               <span className={`size-1.5 rounded-full ${cfg.dot}`} />
@@ -536,7 +594,7 @@ export default function RelatorioDetalhadoPage() {
                         </tr>
                         {expandedRow === r.id && hasHistorico && (
                           <tr style={{ backgroundColor: 'var(--color-primary-bg)' }}>
-                            <td colSpan={8} className="px-6 py-3">
+                            <td colSpan={9} className="px-6 py-3">
                               <p className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-primary">Histórico de Edições</p>
                               {r.historicos!.map((h, i) => (
                                 <div key={i} className="text-xs text-slate-600 mb-1">

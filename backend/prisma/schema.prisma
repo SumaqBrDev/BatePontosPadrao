@@ -64,6 +64,8 @@ model Usuario {
   atualizadoEm    DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(6)
   deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(6)
   telefone        String?
+  salario         Decimal?           @db.Decimal(10, 2)
+  horasMensuais   Int?               @map("horas_mensais")
   inhabilitado    Boolean            @default(false)
   cargos          FuncionarioCargo[]
   consentimentos  Consentimento[]

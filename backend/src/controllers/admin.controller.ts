@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { validarCPF } from '../utils/cpf';
 import { stripHtml } from '../utils/sanitize';
 import { escopoEmpresa } from '../utils/tenant';
-import { agoraEm, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
+import { agoraEm, cargaHorariaDiariaDaEmpresa, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
 
 const criarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.').transform(s => stripHtml(s) ?? ''),
@@ -23,6 +23,8 @@ const criarUsuarioSchema = z.object({
     .array(z.number().int().positive('Cargo inválido.'))
     .optional()
     .transform((ids) => (ids ? [...new Set(ids)] : undefined)),
+  salario:       z.number().positive('Salário deve ser positivo.').optional(),
+  horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').optional(),
 });
 
 const atualizarUsuarioSchema = z.object({
@@ -30,7 +32,22 @@ const atualizarUsuarioSchema = z.object({
   email:        z.string().email().toLowerCase().optional(),
   tipo:         z.enum(['administrador', 'colaborador']).optional(),
   ativo:        z.boolean().optional(),
+  salario:       z.number().positive('Salário deve ser positivo.').nullable().optional(),
+  horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').nullable().optional(),
 });
+
+function tempoParaMinutos(valor: string | null | undefined): number {
+  if (!valor) return 0;
+  const [h = 0, m = 0] = String(valor).split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function minutosParaHHMM(minutos: number): string | null {
+  if (minutos <= 0) return null;
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
 
 export async function listarRelatorioGeral(req: Request, res: Response) {
   const { mes, ano } = req.query as { mes?: string; ano?: string };
@@ -103,6 +120,7 @@ export async function listarUsuarios(req: Request, res: Response) {
       id: true, nomeCompleto: true, cpf: true,
       email: true, tipo: true, ativo: true,
       trocarSenha: true, inhabilitado: true, criadoEm: true,
+      salario: true, horasMensuais: true,
     },
     orderBy: { nomeCompleto: 'asc' },
   });
@@ -125,6 +143,8 @@ export async function listarTodosFuncionarios(req: Request, res: Response) {
       email: true,
       tipo: true,
       ativo: true,
+      salario: true,
+      horasMensuais: true,
     },
     orderBy: { nomeCompleto: 'asc' },
   });
@@ -177,12 +197,14 @@ export async function criarUsuario(req: Request, res: Response) {
         cpf:          body.cpf,
         email:        body.email,
         tipo:         body.tipo,
+        salario:      body.salario ?? null,
+        horasMensuais: body.horasMensuais ?? 176,
         senhaHash:    hash,
         trocarSenha:  true, // Usuário troca na 1ª vez
         empresaId:    req.usuario!.empresaId,
       },
       select: {
-        id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true,
+        id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true, salario: true, horasMensuais: true,
       },
     });
 
@@ -235,7 +257,7 @@ export async function atualizarUsuario(req: Request, res: Response) {
   const atualizado = await prisma.usuario.update({
     where: { id },
     data: body,
-    select: { id: true, nomeCompleto: true, email: true, tipo: true, ativo: true },
+    select: { id: true, nomeCompleto: true, email: true, tipo: true, ativo: true, salario: true, horasMensuais: true },
   });
 
   return res.json({ sucesso: true, dados: atualizado });
@@ -278,11 +300,12 @@ export async function obterRelatorioDetalhado(req: Request, res: Response) {
       deletedAt: null,
       ...escopoEmpresa(req),
     },
-    select: { id: true, nomeCompleto: true, email: true, tipo: true },
+    select: { id: true, nomeCompleto: true, email: true, tipo: true, salario: true, horasMensuais: true },
   });
   if (!usuario) throw new NotFoundError('Usuário');
 
   const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(empresaId);
   const now = agoraEm(fuso);
   const m = mes ? parseInt(mes) - 1 : now.getUTCMonth();
   const a = ano ? parseInt(ano) : now.getUTCFullYear();
@@ -297,9 +320,22 @@ export async function obterRelatorioDetalhado(req: Request, res: Response) {
     include: { historicos: { select: { justificativa: true, dataEdicao: true } } },
   });
 
+  const registrosComExtras = registros.map((registro) => {
+    const minutosTrabalhados = tempoParaMinutos(registro.totalTrabalhado);
+    return {
+      ...registro,
+      horasExtras: minutosParaHHMM(minutosTrabalhados - cargaHorariaDiaria),
+    };
+  });
+
   return res.json({
     sucesso: true,
-    dados: { usuario, periodo: `${String(m + 1).padStart(2, '0')}/${a}`, registros },
+    dados: {
+      usuario,
+      periodo: `${String(m + 1).padStart(2, '0')}/${a}`,
+      cargaHorariaDiaria,
+      registros: registrosComExtras,
+    },
   });
 }
 

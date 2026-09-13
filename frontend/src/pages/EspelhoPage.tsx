@@ -14,6 +14,7 @@ interface RegistroPonto {
   retornoAlmoco: string | null;
   horaSaida: string | null;
   totalTrabalhado: string | null;
+  horasExtras?: string | null;
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   editado: boolean;
   feriado?: boolean;
@@ -75,6 +76,42 @@ function getNowBRT() {
   return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
 }
 
+function parseWorkedMinutes(value: string | null): number {
+  if (!value) return 0;
+  const [h = 0, m = 0] = String(value).split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function formatWorkedMinutes(totalMinutes: number): string {
+  const safe = Math.max(0, Math.floor(totalMinutes));
+  const hours = Math.floor(safe / 60);
+  const minutes = safe % 60;
+  return `${hours}h${String(minutes).padStart(2, '0')}`;
+}
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+}
+
+function toMoneyNumber(value: number | string | null | undefined): number | null {
+  if (value == null) return null;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function SalarioGauge({ atual, maximo }: { atual: number; maximo: number }) {
+  const pct = maximo > 0 ? Math.min(Math.max(atual / maximo, 0), 1) : 0;
+  const dash = Math.PI * 60 * pct;
+  const total = Math.PI * 60;
+  return (
+    <svg viewBox="0 0 160 96" className="w-40 h-24" aria-hidden="true">
+      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#e2e8f0" strokeWidth="12" strokeLinecap="round" />
+      <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="var(--color-primary)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${dash} ${total}`} />
+      <text x="80" y="76" textAnchor="middle" className="fill-slate-700 text-sm font-bold">{Math.round(pct * 100)}%</text>
+    </svg>
+  );
+}
+
 // Verifica se um dataRegistro (ISO string de banco) é o dia de hoje no BRT
 function isToday(dataRegistro: string): boolean {
   const brt = getNowBRT();
@@ -104,6 +141,7 @@ export default function EspelhoPage() {
   const [mes, setMes] = useState(nowBRT.getMonth() + 1);
   const [ano, setAno] = useState(nowBRT.getFullYear());
   const [registros, setRegistros] = useState<RegistroPonto[]>([]);
+  const [dadosSalariais, setDadosSalariais] = useState<{ salario?: number | string | null; horasMensuais?: number | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; tipo: 'ok' | 'erro' } | null>(null);
   const [showAddDia, setShowAddDia] = useState(false);
@@ -128,7 +166,8 @@ export default function EspelhoPage() {
     setLoading(true);
     try {
       const { data } = await api.get(`/ponto/espelho?mes=${m}&ano=${a}`);
-      setRegistros(data.dados);
+      setRegistros(data.dados ?? []);
+      setDadosSalariais(data.metadata?.usuario ?? null);
     } finally {
       setLoading(false);
     }
@@ -156,6 +195,15 @@ export default function EspelhoPage() {
   const completos   = registros.filter(r => r.status === 'verde').length;
   const incompletos = registros.filter(r => r.status === 'amarelo' || r.status === 'incompleto').length;
   const problemas   = registros.filter(r => r.status === 'vermelho').length;
+  const totalMinutosTrabalhados = registros.reduce((sum, r) => sum + parseWorkedMinutes(r.totalTrabalhado), 0);
+  const salarioMensal = toMoneyNumber(dadosSalariais?.salario);
+  const horasMensuais = dadosSalariais?.horasMensuais ?? null;
+  const salarioAcumulado = salarioMensal && horasMensuais
+    ? Math.min(totalMinutosTrabalhados * (salarioMensal / (horasMensuais * 60)), salarioMensal)
+    : null;
+  const percentualSalario = salarioMensal && salarioAcumulado !== null
+    ? Math.min((salarioAcumulado / salarioMensal) * 100, 100)
+    : null;
 
   // Iniciar edição de um registro
   const iniciarEdicao = (r: RegistroPonto) => {
@@ -391,6 +439,27 @@ export default function EspelhoPage() {
           </button>
         </div>
 
+        {salarioMensal && horasMensuais && salarioAcumulado !== null && percentualSalario !== null && (
+          <Card className="p-5 border-primary/15">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Salário acumulado</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-extrabold text-primary tabular-nums">{formatCurrency(salarioAcumulado)}</span>
+                  <span className="text-sm text-slate-400">/ {formatCurrency(salarioMensal)}</span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {formatWorkedMinutes(totalMinutosTrabalhados)} trabalhadas de {horasMensuais}h mensais configuradas.
+                </p>
+                <div className="h-2 bg-slate-100 rounded-full max-w-xs overflow-hidden">
+                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${percentualSalario}%` }} />
+                </div>
+              </div>
+              <SalarioGauge atual={salarioAcumulado} maximo={salarioMensal} />
+            </div>
+          </Card>
+        )}
+
         {/* Summary Pills */}
         <div className="grid grid-cols-3 gap-3">
           {[
@@ -469,9 +538,15 @@ export default function EspelhoPage() {
                       </div>
 
                       {/* Total */}
-                      <div className="text-center min-w-[48px]">
-                        <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Total</p>
-                        <p className="text-sm font-semibold text-slate-900">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</p>
+                      <div className="text-center min-w-[92px] grid grid-cols-2 gap-2">
+                        <div>
+                          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Trabalhado</p>
+                          <p className="text-sm font-semibold text-slate-900">{r.totalTrabalhado ? String(r.totalTrabalhado).slice(0,5) : '--'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Extra</p>
+                          <p className="text-sm font-semibold text-emerald-600">{r.horasExtras ? String(r.horasExtras).slice(0,5) : '--'}</p>
+                        </div>
                       </div>
 
                       {/* Ações — ocultas para inabilitado (D5: leitura/exportação) */}

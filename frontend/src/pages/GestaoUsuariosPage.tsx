@@ -72,6 +72,8 @@ const novoUsuarioSchema = z.object({
   senhaInicial: z.string().min(8, 'Senha inicial deve ter ao menos 8 caracteres.'),
   // Cargos opcionais (zero, um ou vários) — somente para colaboradores.
   cargoIds: z.array(z.number().int().positive('Cargo inválido.')).optional(),
+  salario: z.number().positive('Salário deve ser positivo.').optional(),
+  horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').optional(),
 });
 type NovoUsuarioForm = z.infer<typeof novoUsuarioSchema>;
 
@@ -84,7 +86,7 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
 
   const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<NovoUsuarioForm>({
     resolver: zodResolver(novoUsuarioSchema),
-    defaultValues: { tipo: 'colaborador', cargoIds: [] },
+    defaultValues: { tipo: 'colaborador', cargoIds: [], horasMensuais: 176 },
   });
 
   // Cargos predefinidos (GET /admin/cargos) para o seletor de cargos do
@@ -116,7 +118,10 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
       setLoading(true);
       // cpf já está normalizado (somente dígitos) no estado do formulário;
       // cargoIds é array de números (ou vazio) — payload compatível com o backend.
-      await api.post('/admin/usuarios', data);
+      const payload = data.tipo === 'colaborador'
+        ? data
+        : { ...data, cargoIds: [], salario: undefined, horasMensuais: undefined };
+      await api.post('/admin/usuarios', payload);
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -240,6 +245,36 @@ function ModalNovoUsuario({ onClose, onSaved }: { onClose: () => void; onSaved: 
               }}
             />
             {errors.cargoIds && <p className="mt-1 text-xs text-red-600">{errors.cargoIds.message}</p>}
+          </div>
+        )}
+
+        {tipoSelecionado === 'colaborador' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Salário <span className="text-slate-400 font-normal text-xs">opcional</span></label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Ex: 2500.00"
+                {...register('salario', { setValueAs: (v) => v === '' ? undefined : Number(v) })}
+                className={inputCls}
+              />
+              {errors.salario && <p className="mt-1 text-xs text-red-600">{errors.salario.message}</p>}
+            </div>
+            <div>
+              <label className={labelCls}>Horas por mês <span className="text-slate-400 font-normal text-xs">default 176</span></label>
+              <input
+                type="number"
+                min="1"
+                max="744"
+                step="1"
+                placeholder="176"
+                {...register('horasMensuais', { setValueAs: (v) => v === '' ? undefined : Number(v) })}
+                className={inputCls}
+              />
+              {errors.horasMensuais && <p className="mt-1 text-xs text-red-600">{errors.horasMensuais.message}</p>}
+            </div>
           </div>
         )}
 

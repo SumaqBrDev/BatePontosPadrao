@@ -121,3 +121,10 @@ export async function fusoHorarioDaEmpresa(empresaId: string | null | undefined)
   const config = await prisma.configuracaoEmpresa.findUnique({ where: { empresaId } });
   return resolverFusoHorario(config?.fusoHorario);
 }
+
+/** Daily work target in minutes, with the legacy 8h fallback. */
+export async function cargaHorariaDiariaDaEmpresa(empresaId: string | null | undefined): Promise<number> {
+  if (!empresaId) return 480;
+  const config = await prisma.configuracaoEmpresa.findUnique({ where: { empresaId } });
+  return config?.cargaHorariaDiaria ?? 480;
+}

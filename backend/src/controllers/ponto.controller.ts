@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Prisma, RegistroPonto } from '@prisma/client';
 import {
   agoraEm,
+  cargaHorariaDiariaDaEmpresa,
   dataLocalString,
   fusoHorarioDaEmpresa,
   offsetMinutosDoFuso,
@@ -123,20 +124,35 @@ function validarSequenciaDeHorarios(horarios: CamposHorarioRegistro) {
   }
 }
 
-/** Calcula status, total trabalhado (calcularTotal) e tempo de almoço. */
+/** Calcula status, total trabalhado, tempo de almoço e excedente diário. */
 function calcularTotaisERegistro(
   registro: RegistroPonto,
   dow: number,
   fuso: string,
-  sabadoSimplificado = true
+  sabadoSimplificado = true,
+  cargaHorariaMinutos = 480
 ): {
   status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto';
   totalTrabalhado: string | null;
   tempoAlmoco: string | null;
+  horasExtras: string | null;
 } {
+  const paraMinutos = (valor: string | null): number => {
+    if (!valor) return 0;
+    const [h = 0, m = 0] = String(valor).split(':').map(Number);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+  };
+
+  const paraHHMM = (minutos: number): string | null => {
+    if (minutos <= 0) return null;
+    const h = Math.floor(minutos / 60);
+    const m = minutos % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+
   // Domingo
   if (dow === 0) {
-    return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
+    return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null, horasExtras: null };
   }
 
   // Helper para diff em HH:mm
@@ -154,13 +170,9 @@ function calcularTotaisERegistro(
     const temEntrada = !!registro.horaEntrada;
     const temSaida = !!registro.horaSaida;
 
-    if (!temEntrada && !temSaida) {
-      return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
+    if (!temEntrada || !temSaida) {
+      return { status: temEntrada || temSaida ? 'incompleto' : 'incompleto', totalTrabalhado: null, tempoAlmoco: null, horasExtras: null };
     }
-    if (temEntrada && !temSaida) {
-      return { status: 'incompleto', totalTrabalhado: null, tempoAlmoco: null };
-    }
-    // Ambas presentes
     const total = calcularTotal(
       registro.horaEntrada,
       registro.saidaAlmoco,
@@ -168,7 +180,9 @@ function calcularTotaisERegistro(
       registro.horaSaida,
       fuso
     );
-    return { status: 'verde', totalTrabalhado: total, tempoAlmoco: null };
+    const minutos = paraMinutos(total);
+    const status = minutos >= cargaHorariaMinutos - 10 ? 'verde' : 'amarelo';
+    return { status, totalTrabalhado: total, tempoAlmoco: null, horasExtras: paraHHMM(minutos - cargaHorariaMinutos) };
   }
 
   // Segunda a Sexta: 4 marcações
@@ -180,13 +194,6 @@ function calcularTotaisERegistro(
   ];
   const preenchidas = marcacoes.filter(Boolean).length;
 
-  let status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto' = 'incompleto';
-  if (preenchidas === 4) status = 'verde';
-  else if (preenchidas === 3) status = 'amarelo';
-  else if (preenchidas >= 1) status = 'vermelho';
-  else status = 'incompleto';
-
-  // Total trabalhado = (saída − entrada) − almoço, no fuso da empresa
   const totalTrabalhado = calcularTotal(
     registro.horaEntrada,
     registro.saidaAlmoco,
@@ -194,11 +201,22 @@ function calcularTotaisERegistro(
     registro.horaSaida,
     fuso
   );
+  const minutosTrabalhados = paraMinutos(totalTrabalhado);
 
-  // Tempo almoço = retornoAlmoco - saidaAlmoco
+  let status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto' = 'incompleto';
+  if (preenchidas === 4) {
+    status = minutosTrabalhados >= cargaHorariaMinutos - 10 ? 'verde' : 'amarelo';
+  } else if (preenchidas === 3) status = 'amarelo';
+  else if (preenchidas >= 1) status = 'vermelho';
+  else status = 'incompleto';
+
   const almoco = diffHoras(registro.saidaAlmoco, registro.retornoAlmoco);
-
-  return { status, totalTrabalhado, tempoAlmoco: almoco };
+  return {
+    status,
+    totalTrabalhado,
+    tempoAlmoco: almoco,
+    horasExtras: paraHHMM(minutosTrabalhados - cargaHorariaMinutos),
+  };
 }
 
 // ---------- CONTROLLERS ----------
@@ -215,6 +233,7 @@ export async function marcarPonto(req: Request, res: Response) {
   }
 
   const ehSabado = dow === 6;
+  const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(req.usuario!.empresaId);
   const usarSabadoSimplificado = ehSabado
     ? await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId)
     : false;
@@ -294,7 +313,7 @@ export async function marcarPonto(req: Request, res: Response) {
   }
 
   // Recalcula status e totais (WU3: total via calcularTotal no fuso da empresa)
-  const calculados = calcularTotaisERegistro(registro, dow, fuso, usarSabadoSimplificado);
+  const calculados = calcularTotaisERegistro(registro, dow, fuso, usarSabadoSimplificado, cargaHorariaDiaria);
   registro = await prisma.registroPonto.update({
     where: { id: registro.id },
     data: {
@@ -355,7 +374,12 @@ export async function obterEspelho(req: Request, res: Response) {
     },
     orderBy: { dataRegistro: 'asc' },
   });
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { salario: true, horasMensuais: true },
+  });
   const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId);
+  const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(req.usuario!.empresaId);
 
   // WU3 — backfill idempotente de totais faltantes na leitura do espelho (D3):
   // apenas registros com entrada+saída e sem total são gravados; rerun não muda nada.
@@ -373,15 +397,23 @@ export async function obterEspelho(req: Request, res: Response) {
 
   const registrosConStatus = registros.map(r => {
     const dow = new Date(r.dataRegistro).getUTCDay();
-    const calculados = calcularTotaisERegistro(r, dow, fuso, sabadoSimplificado);
+    const calculados = calcularTotaisERegistro(r, dow, fuso, sabadoSimplificado, cargaHorariaDiaria);
     return {
       ...r,
       status: calculados.status,
       totalTrabalhado: calculados.totalTrabalhado ?? r.totalTrabalhado,
       tempoAlmoco: calculados.tempoAlmoco,
+      horasExtras: calculados.horasExtras,
     };
   });
-  return res.json({ sucesso: true, dados: registrosConStatus });
+  return res.json({
+    sucesso: true,
+    dados: registrosConStatus,
+    metadata: {
+      usuario,
+      cargaHorariaDiaria,
+    },
+  });
 }
 
 // Colaborador pode adicionar um dia faltante SOMENTE do mês atual
@@ -502,6 +534,7 @@ export async function editarPonto(req: Request, res: Response) {
   // Fuso da empresa do dono do ponto (cross-company já bloqueado acima)
   const fuso = await fusoHorarioDaEmpresa(ponto.usuario.empresaId);
   const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(ponto.usuario.empresaId);
+  const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(ponto.usuario.empresaId);
 
   // Salva snapshot para auditoria
   const snapshotAnterior = { ...ponto };
@@ -532,7 +565,7 @@ export async function editarPonto(req: Request, res: Response) {
 
   // Recalcula status e total (WU3: total via calcularTotal no fuso da empresa)
   const dowEdit = diaDaSemana(pontoAtualizado.dataRegistro.toISOString().split('T')[0]);
-  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit, fuso, sabadoSimplificado);
+  const calculadosEdit = calcularTotaisERegistro(pontoAtualizado, dowEdit, fuso, sabadoSimplificado, cargaHorariaDiaria);
 
   const pontoFinal = await prisma.registroPonto.update({
     where: { id: pontoAtualizado.id },

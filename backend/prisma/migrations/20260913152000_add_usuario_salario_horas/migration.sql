@@ -1,0 +1,3 @@
+ALTER TABLE "tb_usuarios"
+  ADD COLUMN IF NOT EXISTS "salario" DECIMAL(10,2),
+  ADD COLUMN IF NOT EXISTS "horas_mensais" INTEGER;
