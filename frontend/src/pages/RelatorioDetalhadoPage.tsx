@@ -199,7 +199,9 @@ export default function RelatorioDetalhadoPage() {
         const { data } = await api.get('/admin/funcionarios');
         if (data.sucesso && Array.isArray(data.dados)) {
           setColaboradores(
-            data.dados.map((c: { id: string; nomeCompleto: string }) => ({
+            data.dados
+              .filter((c: { id: string; nomeCompleto: string; tipo: string }) => c.tipo !== 'administrador')
+              .map((c: { id: string; nomeCompleto: string }) => ({
               id: c.id,
               nomeCompleto: c.nomeCompleto,
             }))
@@ -322,29 +324,6 @@ export default function RelatorioDetalhadoPage() {
       )}
 
       <div className="max-w-4xl mx-auto space-y-5">
-        {/* Selector de colaborador */}
-        {colaboradores.length > 0 && (
-          <div className="flex items-center gap-3">
-            <label htmlFor="relatorio-colaborador-select" className="text-sm font-semibold text-slate-700 flex-shrink-0">
-              Funcionário:
-            </label>
-            <select
-              id="relatorio-colaborador-select"
-              value={userId}
-              onChange={(e) => {
-                const novoId = e.target.value;
-                if (novoId) navigate(`/admin/relatorio?userId=${novoId}`);
-              }}
-              className="flex-1 max-w-xs px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/50"
-            >
-              <option value="">Selecione um funcionário</option>
-              {colaboradores.map((c) => (
-                <option key={c.id} value={c.id}>{c.nomeCompleto}</option>
-              ))}
-            </select>
-          </div>
-        )}
-
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <BackButton label="Voltar" />
@@ -381,6 +360,29 @@ export default function RelatorioDetalhadoPage() {
             <ChevronRight size={20} />
           </button>
         </div>
+
+        {/* Selector de funcionário — imediatamente acima da tabela */}
+        {colaboradores.length > 0 && (
+          <div className="flex items-center gap-3">
+            <label htmlFor="relatorio-funcionario-select" className="text-sm font-semibold text-slate-700 flex-shrink-0">
+              Funcionário:
+            </label>
+            <select
+              id="relatorio-funcionario-select"
+              value={userId}
+              onChange={(e) => {
+                const novoId = e.target.value;
+                if (novoId) navigate(`/admin/relatorio?userId=${novoId}`);
+              }}
+              className="flex-1 max-w-sm px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+            >
+              <option value="">Selecione um funcionário</option>
+              {colaboradores.map((c) => (
+                <option key={c.id} value={c.id}>{c.nomeCompleto}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {!userId && !loading ? (
           <Card className="text-center py-16">
