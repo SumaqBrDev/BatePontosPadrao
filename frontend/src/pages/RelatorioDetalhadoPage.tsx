@@ -326,7 +326,7 @@ export default function RelatorioDetalhadoPage() {
         {colaboradores.length > 0 && (
           <div className="flex items-center gap-3">
             <label htmlFor="relatorio-colaborador-select" className="text-sm font-semibold text-slate-700 flex-shrink-0">
-              Colaborador:
+              Funcionário:
             </label>
             <select
               id="relatorio-colaborador-select"
@@ -337,7 +337,7 @@ export default function RelatorioDetalhadoPage() {
               }}
               className="flex-1 max-w-xs px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/50"
             >
-              <option value="">Selecione um colaborador</option>
+              <option value="">Selecione um funcionário</option>
               {colaboradores.map((c) => (
                 <option key={c.id} value={c.id}>{c.nomeCompleto}</option>
               ))}
