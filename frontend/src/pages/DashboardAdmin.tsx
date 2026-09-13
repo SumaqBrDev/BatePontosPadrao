@@ -2,9 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
-import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
+import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, ChevronLeft, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, StatusPill, MetricCard, SectionHeading, quickActionPrimaryCls, theadCls, thCls } from '../components/ui';
+import { Card, StatusPill, MetricCard, SectionHeading, quickActionPrimaryCls, thCls } from '../components/ui';
 
 interface ResumoItem {
   id: string;
@@ -24,6 +24,11 @@ interface EmpresaInfo {
   corPrimaria: string | null;
 }
 
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
 export default function DashboardAdmin() {
   const { empresaBranding, usuario: logado } = useAuth();
   const navigate = useNavigate();
@@ -37,12 +42,17 @@ export default function DashboardAdmin() {
     trialEndsAt: string | null;
   } | null>(null);
 
+  const hoje = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const [mes, setMes] = useState(hoje.getMonth() + 1);
+  const [ano, setAno] = useState(hoje.getFullYear());
+
   const primaria = empresaInfo?.corPrimaria || empresaBranding?.corPrimaria || '#1e4fd6';
 
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (mesSelecionado: number, anoSelecionado: number) => {
+    setLoading(true);
     try {
       const [relRes, empRes, subRes] = await Promise.all([
-        api.get('/admin/relatorio/geral'),
+        api.get('/admin/relatorio/geral', { params: { mes: mesSelecionado, ano: anoSelecionado } }),
         api.get('/admin/empresa').catch(() => null),
         api.get('/stripe/status').catch(() => null),
       ]);
@@ -65,18 +75,39 @@ export default function DashboardAdmin() {
     }
   }, []);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { carregar(mes, ano); }, [carregar, mes, ano]);
 
   const totalCompletos = relatorio.reduce((s, r) => s + r.completos, 0);
   const totalProblemas = relatorio.reduce((s, r) => s + r.problemas, 0);
 
-  const mesAtual = new Date().toLocaleDateString('pt-BR', { month: 'long' });
-  const anoAtual = new Date().getFullYear();
+  const mesAtualNum = hoje.getMonth() + 1;
+  const anoAtualNum = hoje.getFullYear();
+  const mesNome = MESES[mes - 1];
+  const bloqueiaMesSeguinte = ano > anoAtualNum || (ano === anoAtualNum && mes >= mesAtualNum);
+
+  const irMesAnterior = () => {
+    if (mes === 1) {
+      setMes(12);
+      setAno(a => a - 1);
+      return;
+    }
+    setMes(m => m - 1);
+  };
+
+  const irMesSeguinte = () => {
+    if (bloqueiaMesSeguinte) return;
+    if (mes === 12) {
+      setMes(1);
+      setAno(a => a + 1);
+      return;
+    }
+    setMes(m => m + 1);
+  };
 
   return (
     <AppShell
       title={empresaInfo?.nome || 'Painel Administrativo'}
-      subtitle={`Visão geral · ${mesAtual} ${anoAtual}`}
+      subtitle={`Visão geral · ${mesNome} ${ano}`}
     >
       <div className="space-y-6">
         {logado?.alerta?.tipo === 'grace_period_admin' && (
@@ -177,21 +208,21 @@ export default function DashboardAdmin() {
           <MetricCard
             label="Dias Completos"
             value={totalCompletos}
-            sub="este mês"
+            sub="no período"
             icon={<TrendingUp size={18} />}
             tone="emerald"
           />
           <MetricCard
             label="Irregulares"
             value={totalProblemas}
-            sub="este mês"
+            sub="no período"
             icon={<AlertTriangle size={18} />}
             tone="amber"
           />
           <MetricCard
             label="Período"
-            value={mesAtual}
-            sub={String(anoAtual)}
+            value={mesNome}
+            sub={String(ano)}
             icon={<Clock size={18} />}
             tone="violet"
           />
@@ -279,8 +310,32 @@ export default function DashboardAdmin() {
 
         {/* Team Table */}
         <Card className="overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <SectionHeading title={`Equipe — ${mesAtual} ${anoAtual}`} />
+          <div
+            className="px-6 py-4 flex items-center justify-between gap-3"
+            style={{ backgroundColor: primaria }}
+          >
+            <p className="text-sm font-bold text-white capitalize">
+              Equipe — {mesNome} {ano}
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={irMesAnterior}
+                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                aria-label="Mês anterior"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={irMesSeguinte}
+                disabled={bloqueiaMesSeguinte}
+                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                aria-label="Mês seguinte"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -291,13 +346,13 @@ export default function DashboardAdmin() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className={theadCls}>
-                    <th className={`${thCls} text-left pl-6`}>Colaborador</th>
-                    <th className={`${thCls} text-center`}>Dias Reg.</th>
-                    <th className={`${thCls} text-center`}>Completos</th>
-                    <th className={`${thCls} text-center`}>Parciais</th>
-                    <th className={`${thCls} text-center`}>Irregular</th>
-                    <th className={`${thCls} pr-6`} />
+                  <tr style={{ backgroundColor: `${primaria}18` }}>
+                    <th className={`${thCls} text-left pl-6`} style={{ color: primaria }}>Colaborador</th>
+                    <th className={`${thCls} text-center`} style={{ color: primaria }}>Dias Reg.</th>
+                    <th className={`${thCls} text-center`} style={{ color: primaria }}>Completos</th>
+                    <th className={`${thCls} text-center`} style={{ color: primaria }}>Parciais</th>
+                    <th className={`${thCls} text-center`} style={{ color: primaria }}>Irregular</th>
+                    <th className={`${thCls} pr-6`} style={{ color: primaria }} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60">
@@ -346,7 +401,7 @@ export default function DashboardAdmin() {
                   {relatorio.length === 0 && (
                     <tr>
                       <td colSpan={6} className="text-center py-16 text-slate-500 font-medium">
-                        Nenhum colaborador encontrado para este mês.
+                        Nenhum registro encontrado para {mesNome} {ano}.
                       </td>
                     </tr>
                   )}

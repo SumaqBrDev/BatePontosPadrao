@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Plus, BookOpen, ChevronRight, Pencil, Save, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface Curso {
@@ -41,6 +41,8 @@ export default function CursosPage() {
   return (
     <AppShell title="Cursos" subtitle="Cadastro de cursos e aulas">
       <div className="space-y-4">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">{cursos.length} curso{cursos.length !== 1 ? 's' : ''} cadastrado{cursos.length !== 1 ? 's' : ''}</p>
@@ -61,10 +63,20 @@ export default function CursosPage() {
         {loading ? (
           <div className="flex justify-center py-20"><Spinner /></div>
         ) : cursos.length === 0 ? (
-          <Card className="text-center py-20">
+          <Card className="text-center py-16">
             <BookOpen size={40} className="mx-auto mb-4 text-slate-300" />
             <p className="text-slate-500 font-semibold text-sm">Nenhum curso cadastrado</p>
-            <p className="text-xs text-slate-400 mt-1">Crie o primeiro curso para começar.</p>
+            <p className="text-xs text-slate-400 mt-2 max-w-sm mx-auto">
+              Os cursos, turmas e aulas são gerenciados diretamente aqui.
+              Clique em <strong>Novo Curso</strong> para começar.
+            </p>
+            <button
+              type="button"
+              onClick={() => setModal({ tipo: 'criar' })}
+              className={`${btnPrimary} mt-4 mx-auto`}
+            >
+              <Plus size={16} /> Novo Curso
+            </button>
           </Card>
         ) : (
           cursos.map(curso => (

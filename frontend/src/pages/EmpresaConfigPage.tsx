@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
+import { BackButton, Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
 import { Save, Palette, Clock, Globe, Upload, Trash2 } from 'lucide-react';
 
 interface EmpresaConfig {
@@ -109,6 +109,18 @@ export default function EmpresaConfigPage() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const handleCancel = () => {
+    if (!config) return;
+    setNome(config.nome);
+    setLogoUrl(config.logoUrl || '');
+    setCorPrimaria(config.corPrimaria || '#1e4fd6');
+    setCargaHoraria(config.cargaHorariaDiaria);
+    setTempoAlmoco(config.tempoAlmocoMaximo);
+    setSabadoSimplificado(config.sabadoSimplificado ?? true);
+    setErro('');
+    setSuccess(false);
+  };
+
   const salvar = async () => {
     try {
       setErro('');
@@ -148,7 +160,9 @@ export default function EmpresaConfigPage() {
       title="Configurações da Empresa"
       subtitle={config?.nome || 'Marca, horários e informações'}
     >
-      <div className="space-y-6">
+      <div className="space-y-6 pb-24">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         {/* Tabs */}
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-0">
           {TABS.map(t => (
@@ -433,8 +447,17 @@ export default function EmpresaConfigPage() {
               </Card>
             )}
 
-            <div className="flex justify-end">
+            <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-end gap-3 shadow-[0_-2px_8px_rgba(15,23,42,0.06)]">
               <button
+                type="button"
+                onClick={handleCancel}
+                disabled={saving}
+                className={btnOutline}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
                 onClick={salvar}
                 disabled={saving}
                 className={btnPrimary}

@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Spinner, btnPrimary, btnOutline, StatusPill } from '../components/ui';
-import { ArrowLeft, BookOpen, Check, Lock } from 'lucide-react';
+import { BackButton, Card, Spinner, btnPrimary, StatusPill } from '../components/ui';
+import { BookOpen, Check, Lock } from 'lucide-react';
 
 // WU6 — Diário do Professor: GET /professor/turmas/:id retorna a turma com
 // `aulas: [{id, concluida, dataRealizacao, aula: {id, numero, titulo}}]`.
@@ -55,7 +55,6 @@ function getTodayInputValue(): string {
 
 export default function ProfessorTurmaDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { usuario } = useAuth();
   const [turma, setTurma] = useState<TurmaDetalhe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,9 +148,7 @@ export default function ProfessorTurmaDetailPage() {
       <div className="max-w-3xl mx-auto space-y-5">
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
-          <button onClick={() => navigate('/professor')} className={btnOutline}>
-            <ArrowLeft size={16} /> Voltar às Turmas
-          </button>
+          <BackButton to="/professor" label="Voltar às Turmas" />
           {!ehInabilitado && !turmaFechada && (
             <button onClick={salvarLote} disabled={saving || !temMudancas} className={btnPrimary}>
               {saving ? <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Check size={14} />}

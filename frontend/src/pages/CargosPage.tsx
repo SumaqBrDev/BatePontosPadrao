@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, StatusPill, Modal, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
+import { BackButton, Card, StatusPill, Modal, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
 import { Plus, Briefcase, Pencil, Trash2, Save, Shield } from 'lucide-react';
 
 interface Cargo {
@@ -47,6 +47,8 @@ export default function CargosPage() {
   return (
     <AppShell title="Cargos" subtitle="Funções da equipe">
       <div className="space-y-5">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm text-slate-500">{cargos.length} cargo{cargos.length !== 1 ? 's' : ''} cadastrado{cargos.length !== 1 ? 's' : ''}</p>
           <button onClick={() => setModal({ tipo: 'criar' })} className={btnPrimary}>

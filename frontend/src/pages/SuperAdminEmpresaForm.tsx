@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, inputCls, labelCls, btnPrimary, btnGhost } from '../components/ui';
+import { BackButton, Card, inputCls, labelCls, btnPrimary, btnGhost } from '../components/ui';
 import { Save, Upload, Trash2, Building2, ShieldCheck, Palette, Clock } from 'lucide-react';
 import { validarCPF } from '../utils/cpf';
 
@@ -152,6 +152,8 @@ export default function SuperAdminEmpresaForm() {
   return (
     <AppShell title="Nova Empresa" subtitle="Cadastro de empresa e administrador inicial">
       <form onSubmit={handleSubmit(onSubmit)} className="max-w-2xl space-y-6">
+        <BackButton to="/super" label="Voltar às Empresas" />
+
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <button

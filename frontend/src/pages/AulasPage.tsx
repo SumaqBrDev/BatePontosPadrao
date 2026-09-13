@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
-import { ArrowLeft, Plus, BookOpen, Pencil, Trash2, Save, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
+import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { Plus, BookOpen, Pencil, Trash2, Save, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface Aula {
   id: number;
@@ -23,7 +23,6 @@ interface CursoFull {
 
 export default function AulasPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { empresaBranding } = useAuth();
   const primaria = empresaBranding?.corPrimaria || '#1e4fd6';
   const [curso, setCurso] = useState<CursoFull | null>(null);
@@ -62,9 +61,7 @@ export default function AulasPage() {
       <div className="space-y-6">
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
-          <button onClick={() => navigate('/admin/cursos')} className={btnOutline}>
-            <ArrowLeft size={16} /> Voltar para Cursos
-          </button>
+          <BackButton to="/admin/cursos" label="Voltar para Cursos" />
           <div className="flex items-center gap-2">
             <button onClick={() => setModalImportar(true)} className={btnOutline}>
               <FileSpreadsheet size={16} /> Importar Excel
@@ -120,6 +117,17 @@ export default function AulasPage() {
                 <div className="text-center py-16">
                   <BookOpen size={32} className="mx-auto mb-3 text-slate-300" />
                   <p className="text-slate-500 font-medium text-sm">Nenhuma aula cadastrada</p>
+                  <p className="text-xs text-slate-400 mt-2 max-w-sm mx-auto">
+                    As aulas deste curso precisam ser cadastradas aqui. Use <strong>Nova Aula</strong>
+                    ou <strong>Importar Excel</strong> para montar o conteúdo pedagógico.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setModalAula({ tipo: 'criar' })}
+                    className={`${btnPrimary} mt-4 mx-auto`}
+                  >
+                    <Plus size={16} /> Nova Aula
+                  </button>
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">

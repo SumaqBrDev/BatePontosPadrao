@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import AppShell from '../components/AppShell';
-import { Card, Spinner, StatusPill, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
+import { BackButton, Card, Spinner, StatusPill, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Download, ChevronLeft, ChevronRight, CalendarPlus, Sun, CalendarOff, Check } from 'lucide-react';
 
 const MESES = [
@@ -230,9 +230,7 @@ export default function RelatorioDetalhadoPage() {
       <div className="max-w-4xl mx-auto space-y-5">
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
-          <button onClick={() => navigate(-1)} className={btnOutline}>
-            <ChevronLeft size={16} /> Voltar
-          </button>
+          <BackButton label="Voltar" />
           <div className="flex items-center gap-2">
             {isMesAnterior && dados && (
               <button

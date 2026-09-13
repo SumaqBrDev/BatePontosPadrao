@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, X } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
 /* Shared light-system primitives (Stitch-aligned)                     */
@@ -33,6 +34,32 @@ export const btnDanger =
 /** Compact outline button for dense card actions (same vocabulary as btnOutline). */
 export const btnOutlineSm =
   'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+
+/* ------------------------------------------------------------------ */
+/* BackButton — standardized return navigation                         */
+/* ------------------------------------------------------------------ */
+export function BackButton({
+  to,
+  label = 'Voltar',
+  className = '',
+}: {
+  to?: string;
+  label?: string;
+  className?: string;
+}) {
+  const navigate = useNavigate();
+
+  return (
+    <button
+      type="button"
+      onClick={() => (to ? navigate(to) : navigate(-1))}
+      className={`inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 px-3 py-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${className}`}
+    >
+      <ArrowLeft size={16} />
+      {label}
+    </button>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Card                                                                */

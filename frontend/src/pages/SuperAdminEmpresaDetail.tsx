@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Modal, StatusPill, Spinner, inputCls, labelCls, btnPrimary, btnOutline, btnDanger, btnGhost } from '../components/ui';
+import { BackButton, Card, Modal, StatusPill, Spinner, inputCls, labelCls, btnPrimary, btnOutline, btnDanger } from '../components/ui';
 import { Save, UserPlus, ToggleLeft, ToggleRight, Trash2, AlertTriangle, RotateCcw, Skull, Pencil } from 'lucide-react';
 
 interface AdminItem {
@@ -213,6 +213,20 @@ export default function SuperAdminEmpresaDetail() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const handleCancelEdits = () => {
+    if (!empresa) return;
+    setEditing(false);
+    setEditNome(empresa.nome);
+    setEditSlug(empresa.slug);
+    setBillingMode(empresa.billingMode);
+    setErro('');
+  };
+
+  const salvarAlteracoesVisiveis = async () => {
+    if (editing) await salvarDados();
+    if (empresa && billingMode !== empresa.billingMode) await salvarBillingMode();
+  };
+
   const salvarDados = async () => {
     if (!id || !empresa) return;
     try {
@@ -385,7 +399,9 @@ export default function SuperAdminEmpresaDetail() {
         </Modal>
       )}
 
-      <div className="max-w-2xl space-y-6">
+      <div className="max-w-2xl space-y-6 pb-24">
+        <BackButton to="/super" label="Voltar às Empresas" />
+
         {loading ? (
           <div className="flex justify-center py-20"><Spinner /></div>
         ) : erro && !empresa ? (
@@ -437,25 +453,7 @@ export default function SuperAdminEmpresaDetail() {
                     <Pencil size={13} /> Editar
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => { setEditing(false); setEditNome(empresa.nome); setEditSlug(empresa.slug); }}
-                      className={btnGhost}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      onClick={salvarDados}
-                      disabled={saveLoading}
-                      className={btnPrimary}
-                    >
-                      {saveLoading ? (
-                        <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <><Save size={13} /> Salvar</>
-                      )}
-                    </button>
-                  </div>
+                  <p className="text-xs font-medium text-primary">Use a barra fixa para cancelar ou salvar.</p>
                 )}
               </div>
 
@@ -542,17 +540,9 @@ export default function SuperAdminEmpresaDetail() {
                 </div>
               )}
 
-              <button
-                onClick={salvarBillingMode}
-                disabled={billingLoading || billingMode === empresa.billingMode}
-                className={`${btnPrimary} disabled:opacity-50 disabled:cursor-not-allowed`}
-              >
-                {billingLoading ? (
-                  <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <><Save size={13} /> Salvar faturamento</>
-                )}
-              </button>
+              {billingMode !== empresa.billingMode && (
+                <p className="text-xs font-medium text-primary">Use a barra fixa para cancelar ou salvar o faturamento.</p>
+              )}
             </Card>
 
             {/* Administradores */}
@@ -619,6 +609,31 @@ export default function SuperAdminEmpresaDetail() {
                 </div>
               )}
             </Card>
+
+            {(editing || billingMode !== empresa.billingMode) && (
+              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-end gap-3 shadow-[0_-2px_8px_rgba(15,23,42,0.06)]">
+                <button
+                  type="button"
+                  onClick={handleCancelEdits}
+                  disabled={saveLoading || billingLoading}
+                  className={btnOutline}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={salvarAlteracoesVisiveis}
+                  disabled={saveLoading || billingLoading}
+                  className={btnPrimary}
+                >
+                  {saveLoading || billingLoading ? (
+                    <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <><Save size={13} /> Salvar</>
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* Danger Zone */}
             <Card className="p-6 space-y-4 border-red-200">

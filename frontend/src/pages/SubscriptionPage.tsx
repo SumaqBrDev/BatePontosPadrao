@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, StatusPill, btnPrimary, btnOutline, btnDanger } from '../components/ui';
+import { BackButton, Card, StatusPill, btnPrimary, btnOutline, btnDanger } from '../components/ui';
 import api from '../services/api';
 
 interface SubscriptionStatus {
@@ -183,6 +183,8 @@ export default function SubscriptionPage() {
   return (
     <AppShell title="Assinatura" subtitle="Plano e faturamento">
       <div className="max-w-3xl mx-auto space-y-6">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         {/* Status Card */}
         <Card className="p-6">
           <div className="flex items-center justify-between mb-4 gap-3">

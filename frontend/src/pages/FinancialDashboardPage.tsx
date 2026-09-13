@@ -14,7 +14,7 @@ import {
   Eye,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { Card, Modal, StatusPill, Spinner, MetricCard, inputCls, inputCompactCls, btnOutline, theadCls, thCls } from '../components/ui';
+import { BackButton, Card, Modal, StatusPill, Spinner, MetricCard, inputCls, inputCompactCls, btnOutline, theadCls, thCls } from '../components/ui';
 import api from '../services/api';
 
 interface EmpresaFinanceira {
@@ -250,6 +250,8 @@ export default function FinancialDashboardPage() {
   return (
     <AppShell title="Painel Financeiro" subtitle="Super Admin · Controle de assinaturas">
       <div className="space-y-6">
+        <BackButton to="/super" label="Voltar às Empresas" />
+
         {error && (
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
             <AlertCircle size={16} /> {error}

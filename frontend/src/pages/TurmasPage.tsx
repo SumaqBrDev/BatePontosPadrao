@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
+import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
 import { Plus, GraduationCap, Pencil, Save, LockKeyhole, CalendarDays, Clock3 } from 'lucide-react';
 
 interface Turma {
@@ -57,6 +57,8 @@ export default function TurmasPage() {
   return (
     <AppShell title="Turmas" subtitle="Agrupamento de alunos por curso e professor">
       <div className="space-y-4">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">{turmas.length} turma{turmas.length !== 1 ? 's' : ''} cadastrada{turmas.length !== 1 ? 's' : ''}</p>
@@ -72,10 +74,20 @@ export default function TurmasPage() {
         {loading ? (
           <div className="flex justify-center py-20"><Spinner /></div>
         ) : turmas.length === 0 ? (
-          <Card className="text-center py-20">
+          <Card className="text-center py-16">
             <GraduationCap size={40} className="mx-auto mb-4 text-slate-300" />
             <p className="text-slate-500 font-semibold text-sm">Nenhuma turma cadastrada</p>
-            <p className="text-xs text-slate-400 mt-1">Crie a primeira turma para começar.</p>
+            <p className="text-xs text-slate-400 mt-2 max-w-sm mx-auto">
+              As turmas não foram importadas automaticamente. Cadastre a primeira turma,
+              vincule o curso e selecione o professor responsável.
+            </p>
+            <button
+              type="button"
+              onClick={() => setModal({ tipo: 'criar' })}
+              className={`${btnPrimary} mt-4 mx-auto`}
+            >
+              <Plus size={16} /> Nova Turma
+            </button>
           </Card>
         ) : (
           <div className="space-y-6">

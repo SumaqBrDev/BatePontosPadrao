@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
+import { BackButton, Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
 import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight } from 'lucide-react';
 import { maskCPFInput } from '../utils/cpf';
 
@@ -432,6 +432,8 @@ export default function GestaoUsuariosPage() {
       {editTarget && <ModalEditarUsuario usuario={editTarget} onClose={() => setEditTarget(null)} onSaved={carregar} />}
 
       <div className="space-y-5">
+        <BackButton to="/admin" label="Voltar ao Dashboard" />
+
         {/* Search + actions */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="relative flex-1 max-w-md">
