@@ -28,14 +28,9 @@ BEGIN
   END IF;
 END $$;
 
--- Ensure the tenant default cargo exists without relying on a missing unique constraint.
-INSERT INTO tb_cargos (empresa_id, nome, descricao, is_protegido, criado_em, atualizado_em)
-SELECT e.id, 'Colaborador', 'Cargo padrão para colaboradores importados do sistema legado', false, NOW(), NOW()
-FROM tb_empresas e
-WHERE e.slug = 'jumper-pomerode'
-  AND NOT EXISTS (
-    SELECT 1 FROM tb_cargos c WHERE c.empresa_id = e.id AND c.nome = 'Colaborador'
-  );
+-- NOTE: The legacy "Colaborador" cargo was removed (2026-09-13).
+-- Imported users no longer require a default cargo assignment;
+-- cargos are assigned explicitly after import via the admin UI.
 
 -- Record source users that cannot be inserted unchanged.
 INSERT INTO migration_jumper_batch (entity_type, source_id, dest_id, action, notes)
@@ -75,17 +70,8 @@ JOIN tb_usuarios u ON u.id = j.id
 WHERE j.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM migration_jumper_batch b WHERE b.entity_type = 'usuario' AND b.source_id = j.id);
 
-INSERT INTO tb_funcionario_cargos (empresa_id, funcionario_id, cargo_id, ativo, data_atribuicao)
-SELECT e.id, b.dest_id, c.id, true, NOW()
-FROM migration_jumper_batch b
-JOIN tb_usuarios u ON u.id = b.dest_id AND u.tipo = 'colaborador'
-JOIN tb_empresas e ON e.slug = 'jumper-pomerode'
-JOIN tb_cargos c ON c.empresa_id = e.id AND c.nome = 'Colaborador'
-WHERE b.entity_type = 'usuario' AND b.action = 'imported'
-  AND NOT EXISTS (
-    SELECT 1 FROM tb_funcionario_cargos fc
-    WHERE fc.empresa_id = e.id AND fc.funcionario_id = b.dest_id AND fc.cargo_id = c.id AND fc.ativo = true
-  );
+-- NOTE: Auto-assignment of the "Colaborador" cargo was removed (2026-09-13).
+-- Assign cargos explicitly via the admin UI after import.
 
 INSERT INTO tb_registros_ponto (
   id, usuario_id, data_registro, hora_entrada, saida_almoco, retorno_almoco,
