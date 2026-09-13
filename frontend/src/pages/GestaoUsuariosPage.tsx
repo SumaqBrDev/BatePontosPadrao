@@ -8,6 +8,7 @@ import AppShell from '../components/AppShell';
 import { BackButton, Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
 import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { maskCPFInput } from '../utils/cpf';
+import type { TipoContrato } from '../types/contrato';
 
 interface Usuario {
   id: string;
@@ -21,6 +22,7 @@ interface Usuario {
   telefone?: string | null;
   salario?: number | string | null;
   horasMensuais?: number | null;
+  tipoContrato?: TipoContrato | null;
 }
 
 interface Cargo {
@@ -44,6 +46,7 @@ const LABELS_CAMPO: Record<string, string> = {
   telefone: 'Telefone',
   salario: 'Salário',
   horasMensuais: 'Horas por mês',
+  tipoContratoId: 'Contrato',
 };
 
 /**
@@ -300,6 +303,7 @@ const editarUsuarioSchema = z.object({
   tipo: z.enum(['administrador', 'colaborador']),
   salario: z.number().positive('Salário deve ser positivo.').optional(),
   horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').optional(),
+  tipoContratoId: z.number().int().positive('Contrato inválido.').nullable().optional(),
   cargoIds: z.array(z.number().int().positive('Cargo inválido.')).optional(),
 });
 type EditarUsuarioForm = z.infer<typeof editarUsuarioSchema>;
@@ -309,6 +313,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
   const [cargos, setCargos] = useState<Cargo[]>([]);
+  const [contratos, setContratos] = useState<TipoContrato[]>([]);
 
   const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<EditarUsuarioForm>({
     resolver: zodResolver(editarUsuarioSchema),
@@ -320,22 +325,27 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
       tipo: (usuario.tipo === 'colaborador' ? 'colaborador' : 'administrador') as EditarUsuarioForm['tipo'],
       salario: usuario.salario ? Number(usuario.salario) : undefined,
       horasMensuais: usuario.horasMensuais ?? undefined,
+      tipoContratoId: usuario.tipoContrato?.id ?? null,
       cargoIds: [],
     },
   });
 
   const tipoSelecionado = useWatch({ control, name: 'tipo' });
+  const tipoContratoId = useWatch({ control, name: 'tipoContratoId' });
+  const contratoSelecionado = contratos.find((contrato) => contrato.id === tipoContratoId) ?? usuario.tipoContrato ?? null;
 
   useEffect(() => {
     let ativo = true;
     Promise.all([
       api.get('/admin/cargos').catch(() => ({ data: { dados: [] } })),
+      api.get('/admin/contratos').catch(() => ({ data: { dados: [] } })),
       usuario.tipo === 'colaborador'
         ? api.get(`/admin/funcionarios/${usuario.id}/cargos`).catch(() => ({ data: { dados: [] } }))
         : Promise.resolve({ data: { dados: [] } }),
-    ]).then(([cargosResp, atuaisResp]) => {
+    ]).then(([cargosResp, contratosResp, atuaisResp]) => {
       if (!ativo) return;
       setCargos(cargosResp.data.dados ?? []);
+      setContratos((contratosResp.data.dados ?? []).filter((contrato: TipoContrato) => contrato.ativo));
       const ids = (atuaisResp.data.dados ?? [])
         .filter((fc: { ativo?: boolean }) => fc.ativo !== false)
         .map((fc: { cargoId?: number; cargo?: { id?: number } }) => fc.cargoId ?? fc.cargo?.id)
@@ -350,6 +360,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
       setValue('cargoIds', []);
       setValue('salario', undefined);
       setValue('horasMensuais', undefined);
+      setValue('tipoContratoId', null);
     }
   }, [tipoSelecionado, setValue]);
 
@@ -358,7 +369,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
       setErro('');
       setLoading(true);
       const payload = data.tipo === 'colaborador'
-        ? data
+        ? { ...data, ...(data.tipoContratoId ? { horasMensuais: undefined } : {}) }
         : {
             nomeCompleto: data.nomeCompleto,
             cpf: data.cpf,
@@ -464,11 +475,21 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
               <input type="number" min="0" step="0.01" {...register('salario', { setValueAs: (v) => v === '' ? undefined : Number(v) })} className={inputCls} />
               {errors.salario && <p className="mt-1 text-xs text-red-600">{errors.salario.message}</p>}
             </div>
-            <div>
+            <div className="sm:col-span-2">
+              <label className={labelCls}>Contrato</label>
+              <Controller name="tipoContratoId" control={control} render={({ field }) => (
+                <select value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value === '' ? null : Number(event.target.value))} className={inputCls}>
+                  <option value="">Sem contrato (usar horas manuais)</option>
+                  {contratos.map((contrato) => <option key={contrato.id} value={contrato.id}>{contrato.nome} · {contrato.horasMensuais}h/mês</option>)}
+                </select>
+              )} />
+              {contratoSelecionado && <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.06] p-3 text-xs text-slate-700"><strong className="text-primary">Horas mensais: {contratoSelecionado.horasMensuais}h</strong>{' · '}{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((dia, index) => `${dia} ${contratoSelecionado.diasConfig[String(index + 1)] ?? 0}h`).join(', ')}{' · '}Almoço: dias &gt; 8h</div>}
+            </div>
+            {!tipoContratoId && <div>
               <label className={labelCls}>Horas por mês</label>
               <input type="number" min="1" max="744" step="1" {...register('horasMensuais', { setValueAs: (v) => v === '' ? undefined : Number(v) })} className={inputCls} />
               {errors.horasMensuais && <p className="mt-1 text-xs text-red-600">{errors.horasMensuais.message}</p>}
-            </div>
+            </div>}
           </div>
         )}
 

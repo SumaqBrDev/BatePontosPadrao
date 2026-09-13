@@ -30,6 +30,7 @@ model Empresa {
   turmas          Turma[]
   usuarios        Usuario[]
   assinatura      Assinatura?
+  tiposContrato   TipoContrato[]
 
   @@index([slug])
   @@index([stripeCustomerId])
@@ -66,6 +67,7 @@ model Usuario {
   telefone        String?
   salario         Decimal?           @db.Decimal(10, 2)
   horasMensuais   Int?               @map("horas_mensais")
+  tipoContratoId  Int?               @map("tipo_contrato_id")
   inhabilitado    Boolean            @default(false)
   cargos          FuncionarioCargo[]
   consentimentos  Consentimento[]
@@ -75,10 +77,30 @@ model Usuario {
   sessoes         Sessao[]
   turmas          Turma[]            @relation("TurmaProfessor")
   empresa         Empresa?           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoContrato    TipoContrato?      @relation(fields: [tipoContratoId], references: [id], onDelete: SetNull)
 
   @@index([empresaId])
   @@index([empresaId, tipo])
+  @@index([tipoContratoId])
   @@map("tb_usuarios")
+}
+
+model TipoContrato {
+  id             Int               @id @default(autoincrement())
+  empresaId      String            @map("empresa_id") @db.Uuid
+  nome           String
+  tipoBase       TipoContratoBase  @map("tipo_base")
+  horasMensuais  Int               @default(0) @map("horas_mensais")
+  diasConfig     Json              @map("dias_config")
+  ativo          Boolean           @default(true)
+  criadoEm       DateTime          @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm   DateTime          @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  empresa        Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuarios       Usuario[]
+
+  @@unique([empresaId, nome])
+  @@index([empresaId, ativo])
+  @@map("tb_tipos_contrato")
 }
 
 model RegistroPonto {
@@ -280,6 +302,14 @@ enum TipoUsuario {
   colaborador
 
   @@map("tp_usuario")
+}
+
+enum TipoContratoBase {
+  fulltime
+  meio_periodo
+  por_horas
+
+  @@map("tp_tipo_contrato_base")
 }
 
 enum StatusPonto {

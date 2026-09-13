@@ -36,10 +36,10 @@ interface StatusModalState {
 }
 
 const STATUS_CONFIG = {
-  verde:      { dot: 'bg-primary',  label: 'OK' },
-  amarelo:    { dot: 'bg-amber-400',  label: 'Parcial' },
-  vermelho:   { dot: 'bg-red-500',    label: 'Irregular' },
-  incompleto: { dot: 'bg-slate-400',  label: 'Pendente' },
+  verde:      { dot: 'bg-primary',  label: 'Completo', hint: 'Jornada registrada e concluída.' },
+  amarelo:    { dot: 'bg-amber-400',  label: 'Parcial', hint: 'Há marcações obrigatórias pendentes.' },
+  vermelho:   { dot: 'bg-red-500',    label: 'Irregular', hint: 'As horas registradas não atendem à jornada.' },
+  incompleto: { dot: 'bg-slate-400',  label: 'Pendente', hint: 'Registro ainda não possui classificação contratual.' },
 };
 
 const STATUS_TEXT: Record<string, string> = {
@@ -502,7 +502,7 @@ export default function EspelhoPage() {
                         <div className={`w-1 self-stretch rounded-full min-h-[36px] flex-shrink-0 ${STATUS_BAR[r.status]}`} />
                         <div>
                           <p className="text-sm font-semibold text-slate-900">{fmtData(r.dataRegistro)}</p>
-                          <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                          <span title={cfg.hint} className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-semibold uppercase tracking-wider cursor-help">
                             <span className={STATUS_TEXT[r.status]}>{cfg.label}</span>
                             {r.editado && <span className="ml-1 text-primary">✎</span>}
                           </span>

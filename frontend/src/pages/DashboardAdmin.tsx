@@ -5,6 +5,7 @@ import api from '../services/api';
 import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, ChevronLeft, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { Card, StatusPill, MetricCard, SectionHeading, quickActionPrimaryCls, thCls } from '../components/ui';
+import type { SalarioMensalColaborador } from '../types/contrato';
 
 interface ResumoItem {
   id: string;
@@ -29,10 +30,19 @@ const MESES = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 
+function formatarHoras(minutos: number) {
+  return `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, '0')}`;
+}
+
+function formatarMoeda(valor: number) {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+}
+
 export default function DashboardAdmin() {
   const { empresaBranding, usuario: logado } = useAuth();
   const navigate = useNavigate();
   const [relatorio, setRelatorio] = useState<ResumoItem[]>([]);
+  const [salarios, setSalarios] = useState<SalarioMensalColaborador[]>([]);
   const [totalColaboradores, setTotalColaboradores] = useState(0);
   const [loading, setLoading] = useState(true);
   const [empresaInfo, setEmpresaInfo] = useState<EmpresaInfo | null>(null);
@@ -51,14 +61,16 @@ export default function DashboardAdmin() {
   const carregar = useCallback(async (mesSelecionado: number, anoSelecionado: number) => {
     setLoading(true);
     try {
-      const [relRes, empRes, subRes] = await Promise.all([
+      const [relRes, salarioRes, empRes, subRes] = await Promise.all([
         api.get('/admin/relatorio/geral', { params: { mes: mesSelecionado, ano: anoSelecionado } }),
+        api.get('/admin/salario-mensal', { params: { mes: mesSelecionado, ano: anoSelecionado } }).catch(() => ({ data: { dados: [] } })),
         api.get('/admin/empresa').catch(() => null),
         api.get('/stripe/status').catch(() => null),
       ]);
       // Filtrar apenas colaboradores (excluir administradores do relatório)
       const apenasColaboradores = relRes.data.dados.filter((r: ResumoItem) => r.tipo === 'colaborador');
       setRelatorio(apenasColaboradores);
+      setSalarios(salarioRes.data.dados ?? []);
       setTotalColaboradores(relRes.data.totalColaboradores ?? apenasColaboradores.length);
       if (empRes?.data?.dados) {
         setEmpresaInfo(empRes.data.dados);
@@ -307,6 +319,32 @@ export default function DashboardAdmin() {
             </button>
           </div>
         </div>
+
+        {/* Salary breakdown and daily classifications */}
+        <section className="space-y-3">
+          <SectionHeading title="Salários e jornada" description={`Referência de pagamento para ${mesNome} ${ano}`} />
+          {!loading && salarios.length === 0 && <Card className="p-6 text-sm text-slate-500">Nenhum colaborador com salário configurado neste período.</Card>}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {salarios.map((salario) => {
+              const horasEfetivas = Math.max(0, salario.horasTotaisMin - salario.horasExcedenteMin);
+              return <Card key={salario.usuarioId} className="overflow-hidden border-primary/15">
+                <div className="border-b border-primary/15 bg-primary/[0.06] px-5 py-4">
+                  <p className="font-semibold text-slate-900">{salario.nome}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">{salario.tipoContrato ?? 'Sem contrato'} · teto {salario.horasContratoMes > 0 ? `${salario.horasContratoMes}h` : 'sem limite'}</p>
+                </div>
+                <div className="space-y-4 p-5">
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div><p className="text-xs text-slate-500">Pagamento normal</p><p className="font-semibold text-emerald-700">{formatarMoeda(salario.pagamentoNormal)}</p><p className="text-xs text-slate-500">{formatarHoras(salario.horasNormaisMin)}</p></div>
+                    <div><p className="text-xs text-slate-500">Horas efetivas</p><p className="font-semibold text-slate-900">{formatarHoras(horasEfetivas)}</p><p className="text-xs text-slate-500">de {salario.horasContratoMes || '∞'}h</p></div>
+                  </div>
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>Horas extras: {formatarHoras(salario.horasExtrasMin)} · {formatarMoeda(salario.pagamentoExtras)}</strong><br /><span className="font-medium">Referência apenas — a empresa não paga horas extras.</span></div>
+                  <div className="grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-slate-500">Excedente não pago</p><p className="font-semibold text-red-700">{formatarHoras(salario.horasExcedenteMin)} · {formatarMoeda(salario.valorExcedente)}</p></div><div><p className="text-xs text-slate-500">Pagamento estimado</p><p className="font-semibold text-primary">{formatarMoeda(salario.pagamentoTotal)}</p></div></div>
+                  <div className="border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Classificação dos dias</p><div className="grid grid-cols-5 gap-1 text-center text-[10px]"><span title="Completo" className="rounded bg-emerald-50 p-2 text-emerald-700">✅<br />{salario.diasCompletos}</span><span title="Parcial" className="rounded bg-amber-50 p-2 text-amber-700">🟡<br />{salario.diasParciais}</span><span title="Irregular" className="rounded bg-red-50 p-2 text-red-700">🔴<br />{salario.diasIrregulares}</span><span title="Falta" className="rounded bg-slate-100 p-2 text-slate-700">⚫<br />{salario.diasFalta}</span><span title="Não laboral" className="rounded bg-slate-50 p-2 text-slate-600">—<br />{salario.diasNaoLaborais}</span></div></div>
+                </div>
+              </Card>;
+            })}
+          </div>
+        </section>
 
         {/* Team Table */}
         <Card className="overflow-hidden">

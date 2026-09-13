@@ -18,6 +18,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import { Avatar, StatusPill } from './ui';
@@ -66,6 +67,7 @@ function useNavItems(): NavItem[] {
     { to: '/admin/cursos', label: 'Cursos', icon: <BookOpen size={18} />, section: 'Gestão' },
     { to: '/admin/turmas', label: 'Turmas', icon: <GraduationCap size={18} />, section: 'Gestão' },
     { to: '/admin/cargos', label: 'Cargos', icon: <Briefcase size={18} />, section: 'Gestão' },
+    { to: '/admin/contratos', label: 'Contratos', icon: <ClipboardList size={18} />, section: 'Gestão' },
     { to: '/admin/assinatura', label: 'Assinatura', icon: <CreditCard size={18} />, section: 'Conta' },
     { to: '/privacidade/consentimentos', label: 'Privacidade', icon: <ShieldCheck size={18} />, section: 'Conta' },
   ];

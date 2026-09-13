@@ -20,7 +20,7 @@
  *   npx ts-node prisma/seed.ts
  */
 
-import { PrismaClient, TipoUsuario } from '@prisma/client';
+import { PrismaClient, TipoContratoBase, TipoUsuario } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { seedLegalDocs, seedLegalDocsMvp } from './seedLegalDocs';
 import { garantirCargosProtegidos } from './seedCargos';
@@ -131,6 +131,18 @@ async function main() {
     },
   });
   log(`✅ Configuração da empresa criada`);
+
+  // Tipos canônicos, idempotentes por empresa/nome. O seed não atualiza nem
+  // remove contratos existentes para preservar configurações do administrador.
+  await prisma.tipoContrato.createMany({
+    data: [
+      { empresaId: empresa.id, nome: 'Full Time', tipoBase: TipoContratoBase.fulltime, horasMensuais: 176, diasConfig: { '1': 8, '2': 8, '3': 8, '4': 8, '5': 8, '6': 4 } },
+      { empresaId: empresa.id, nome: 'Meio Período', tipoBase: TipoContratoBase.meio_periodo, horasMensuais: 88, diasConfig: { '1': 4, '2': 4, '3': 4, '4': 4, '5': 4, '6': 2 } },
+      { empresaId: empresa.id, nome: 'Por Horas', tipoBase: TipoContratoBase.por_horas, horasMensuais: 0, diasConfig: {} },
+    ],
+    skipDuplicates: true,
+  });
+  log('✅ Tipos de contrato base garantidos');
 
   // ══════════════════════════════════════════════════════════════════════
   //  3. USUÁRIOS DE TESTE

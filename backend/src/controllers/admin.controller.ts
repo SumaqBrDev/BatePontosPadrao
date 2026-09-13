@@ -7,6 +7,7 @@ import { validarCPF } from '../utils/cpf';
 import { stripHtml } from '../utils/sanitize';
 import { escopoEmpresa } from '../utils/tenant';
 import { agoraEm, cargaHorariaDiariaDaEmpresa, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
+import { calcularResumoSalario } from '../utils/salarioMensal';
 
 const criarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.').transform(s => stripHtml(s) ?? ''),
@@ -25,6 +26,7 @@ const criarUsuarioSchema = z.object({
     .transform((ids) => (ids ? [...new Set(ids)] : undefined)),
   salario:       z.number().positive('Salário deve ser positivo.').optional(),
   horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').optional(),
+  tipoContratoId: z.number().int().positive('Contrato inválido.').nullable().optional(),
 });
 
 const atualizarUsuarioSchema = z.object({
@@ -34,6 +36,7 @@ const atualizarUsuarioSchema = z.object({
   ativo:        z.boolean().optional(),
   salario:       z.number().positive('Salário deve ser positivo.').nullable().optional(),
   horasMensuais: z.number().int().min(1, 'Horas mensais deve ser maior que zero.').max(744, 'Máximo 744 horas/mês.').nullable().optional(),
+  tipoContratoId: z.number().int().positive('Contrato inválido.').nullable().optional(),
   cpf:           z.string().length(11, 'CPF deve ter exatamente 11 dígitos.').regex(/^\d+$/, 'CPF deve conter apenas dígitos.').refine(validarCPF, { message: 'CPF inválido. Verifique os dígitos verificadores.' }).optional(),
   telefone:      z.string().max(20, 'Telefone muito longo.').nullable().optional(),
   cargoIds:      z.array(z.number().int().positive('Cargo inválido.')).nullable().optional(),
@@ -124,11 +127,80 @@ export async function listarUsuarios(req: Request, res: Response) {
       email: true, tipo: true, ativo: true,
       trocarSenha: true, inhabilitado: true, criadoEm: true,
       salario: true, horasMensuais: true, telefone: true,
+      tipoContrato: { select: { id: true, nome: true, tipoBase: true, horasMensuais: true, diasConfig: true } },
     },
     orderBy: { nomeCompleto: 'asc' },
   });
 
   return res.json({ sucesso: true, dados: usuarios });
+}
+
+export async function buscarUsuario(req: Request, res: Response) {
+  const usuario = await prisma.usuario.findFirst({
+    where: { id: req.params.id, deletedAt: null, ...escopoEmpresa(req) },
+    select: {
+      id: true, nomeCompleto: true, cpf: true, email: true, tipo: true, ativo: true,
+      trocarSenha: true, inhabilitado: true, criadoEm: true, salario: true, horasMensuais: true, telefone: true,
+      tipoContrato: { select: { id: true, nome: true, tipoBase: true, horasMensuais: true, diasConfig: true } },
+    },
+  });
+  if (!usuario) throw new NotFoundError('Usuário');
+  return res.json({ sucesso: true, dados: usuario });
+}
+
+export async function listarSalarioMensal(req: Request, res: Response) {
+  const empresaId = req.usuario!.empresaId;
+  if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
+  const { mes, ano } = req.query as { mes?: string; ano?: string };
+  const fuso = await fusoHorarioDaEmpresa(empresaId);
+  const agora = agoraEm(fuso);
+  const mesNumero = mes === undefined ? agora.getUTCMonth() + 1 : Number(mes);
+  const anoNumero = ano === undefined ? agora.getUTCFullYear() : Number(ano);
+  if (!Number.isInteger(mesNumero) || mesNumero < 1 || mesNumero > 12 || !Number.isInteger(anoNumero) || anoNumero < 2000 || anoNumero > 9999) {
+    throw new ValidationError('mes (1-12) e ano válidos são obrigatórios.');
+  }
+
+  const mm = String(mesNumero).padStart(2, '0');
+  const ultimoDia = new Date(anoNumero, mesNumero, 0).getDate();
+  const inicio = toUTCNoon(`${anoNumero}-${mm}-01`);
+  const fim = toUTCNoon(`${anoNumero}-${mm}-${String(ultimoDia).padStart(2, '0')}`);
+  const cargaDiaria = await cargaHorariaDiariaDaEmpresa(empresaId);
+  const usuarios = await prisma.usuario.findMany({
+    where: { deletedAt: null, ativo: true, tipo: 'colaborador', salario: { not: null }, ...escopoEmpresa(req) },
+    select: {
+      id: true, nomeCompleto: true, salario: true, horasMensuais: true,
+      tipoContrato: { select: { nome: true, tipoBase: true, horasMensuais: true, diasConfig: true } },
+      registros: {
+        where: { dataRegistro: { gte: inicio, lte: fim } },
+        select: { dataRegistro: true, totalTrabalhado: true, horaEntrada: true, saidaAlmoco: true, retornoAlmoco: true, horaSaida: true, faltou: true, feriado: true },
+      },
+    },
+    orderBy: { nomeCompleto: 'asc' },
+  });
+
+  const dados = usuarios.map((usuario) => {
+    const contrato = usuario.tipoContrato
+      ? {
+        tipoBase: usuario.tipoContrato.tipoBase,
+        horasMensuais: usuario.tipoContrato.horasMensuais,
+        diasConfig: usuario.tipoContrato.diasConfig as Record<string, number>,
+      }
+      : {
+        tipoBase: 'fulltime' as const,
+        horasMensuais: usuario.horasMensuais ?? 0,
+        diasConfig: Object.fromEntries([1, 2, 3, 4, 5, 6].map((dia) => [String(dia), cargaDiaria / 60])),
+      };
+    const resumo = calcularResumoSalario({ salarioBase: Number(usuario.salario), contrato, registros: usuario.registros });
+    return {
+      usuarioId: usuario.id,
+      nome: usuario.nomeCompleto,
+      tipoContrato: usuario.tipoContrato?.nome ?? null,
+      tipoBase: usuario.tipoContrato?.tipoBase ?? null,
+      ...resumo,
+    };
+  });
+
+  return res.json({ sucesso: true, dados, periodo: `${mm}/${anoNumero}` });
 }
 
 // Lista TODOS os usuários da empresa (colaboradores + administradores) sem
@@ -190,6 +262,12 @@ export async function criarUsuario(req: Request, res: Response) {
     if (cargos.length !== cargoIds.length) throw new NotFoundError('Cargo');
   }
 
+  const contrato = body.tipoContratoId == null ? null : await prisma.tipoContrato.findFirst({
+    where: { id: body.tipoContratoId, empresaId, ativo: true },
+    select: { id: true, horasMensuais: true },
+  });
+  if (body.tipoContratoId != null && !contrato) throw new NotFoundError('Contrato');
+
   const hash = await bcrypt.hash(body.senhaInicial, 12);
 
   // Cria usuário + atribuição de cargos atomicamente: ou tudo persiste, ou
@@ -202,13 +280,15 @@ export async function criarUsuario(req: Request, res: Response) {
         email:        body.email,
         tipo:         body.tipo,
         salario:      body.salario ?? null,
-        horasMensuais: body.horasMensuais ?? 176,
+        tipoContratoId: body.tipoContratoId ?? null,
+        horasMensuais: contrato?.horasMensuais ?? body.horasMensuais ?? 176,
         senhaHash:    hash,
         trocarSenha:  true, // Usuário troca na 1ª vez
         empresaId:    req.usuario!.empresaId,
       },
       select: {
         id: true, nomeCompleto: true, email: true, tipo: true, criadoEm: true, salario: true, horasMensuais: true,
+        tipoContrato: { select: { id: true, nome: true, tipoBase: true, horasMensuais: true, diasConfig: true } },
       },
     });
 
@@ -232,7 +312,7 @@ export async function criarUsuario(req: Request, res: Response) {
 export async function atualizarUsuario(req: Request, res: Response) {
   const { id } = req.params;
   const body = atualizarUsuarioSchema.parse(req.body);
-  const { cargoIds, ...dadosUsuario } = body;
+  const { cargoIds, tipoContratoId, ...dadosUsuario } = body;
 
   const existe = await prisma.usuario.findFirst({ where: { id, deletedAt: null, ...escopoEmpresa(req) } });
   if (!existe) throw new NotFoundError('Usuário');
@@ -272,10 +352,23 @@ export async function atualizarUsuario(req: Request, res: Response) {
   const empresaId = req.usuario!.empresaId;
   if (!empresaId) throw new ForbiddenError('Super admin não tem empresa associada.');
 
+  const contrato = tipoContratoId == null ? null : await prisma.tipoContrato.findFirst({
+    where: { id: tipoContratoId, empresaId, ativo: true },
+    select: { id: true, horasMensuais: true },
+  });
+  if (tipoContratoId != null && !contrato) throw new NotFoundError('Contrato');
+
   const atualizado = await prisma.usuario.update({
     where: { id },
-    data: dadosUsuario,
-    select: { id: true, nomeCompleto: true, cpf: true, telefone: true, email: true, tipo: true, ativo: true, salario: true, horasMensuais: true },
+    data: {
+      ...dadosUsuario,
+      ...(tipoContratoId !== undefined ? {
+        tipoContratoId,
+        // Contract assignment is authoritative; ignore any manual value in the same request.
+        ...(contrato ? { horasMensuais: contrato.horasMensuais } : {}),
+      } : {}),
+    },
+    select: { id: true, nomeCompleto: true, cpf: true, telefone: true, email: true, tipo: true, ativo: true, salario: true, horasMensuais: true, tipoContrato: { select: { id: true, nome: true, tipoBase: true, horasMensuais: true, diasConfig: true } } },
   });
 
   if (cargoIds !== undefined) {

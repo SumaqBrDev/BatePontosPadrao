@@ -35,6 +35,7 @@ const CursosPage = lazy(() => import('./pages/CursosPage'));
 const TurmasPage = lazy(() => import('./pages/TurmasPage'));
 const AulasPage = lazy(() => import('./pages/AulasPage'));
 const CargosPage = lazy(() => import('./pages/CargosPage'));
+const TiposContratoPage = lazy(() => import('./pages/TiposContratoPage'));
 const ProfessorTurmasPage = lazy(() => import('./pages/ProfessorTurmasPage'));
 const ProfessorTurmaDetailPage = lazy(() => import('./pages/ProfessorTurmaDetailPage'));
 
@@ -155,6 +156,7 @@ export default function App() {
                   <Route path="/admin/cursos/:id"   element={<Suspense fallback={<Spinner />}><AulasPage /></Suspense>} />
                   <Route path="/admin/turmas"       element={<Suspense fallback={<Spinner />}><TurmasPage /></Suspense>} />
                   <Route path="/admin/cargos"       element={<Suspense fallback={<Spinner />}><CargosPage /></Suspense>} />
+                  <Route path="/admin/contratos"    element={<Suspense fallback={<Spinner />}><TiposContratoPage /></Suspense>} />
                 </Route>
 
                 {/* Rotas do Super Admin */}

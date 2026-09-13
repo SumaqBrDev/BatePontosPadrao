@@ -7,8 +7,10 @@ import { exigirConsentimentoVigente } from '../middlewares/consentimento';
 import { ValidationError } from '../utils/errors';
 import {
   listarRelatorioGeral,
+  listarSalarioMensal,
   obterRelatorioDetalhado,
   listarUsuarios,
+  buscarUsuario,
   criarUsuario,
   atualizarUsuario,
   desativarUsuario,
@@ -82,6 +84,7 @@ router.use(exigirAssinaturaAtiva);
 
 // ── Relatórios ────────────────────────────────────────────────────────
 router.get('/relatorio/geral',               listarRelatorioGeral);
+router.get('/salario-mensal',                 listarSalarioMensal);
 router.get('/relatorio/detalhado',           obterRelatorioDetalhado);
 router.get('/relatorio/exportar-excel',      exportarExcelAdmin);
 router.get('/relatorio/exportar-excel-empresa', exportarExcelEmpresa);
@@ -89,6 +92,7 @@ router.post('/relatorio/preencher-faltantes', preencherDiasFaltantes);
 
 // ── Usuários ──────────────────────────────────────────────────────────
 router.get('/usuarios',                      listarUsuarios);
+router.get('/usuarios/:id',                  buscarUsuario);
 router.get('/funcionarios',                  listarTodosFuncionarios);
 router.post('/usuarios',                     criarUsuario);
 router.patch('/usuarios/:id',                atualizarUsuario);

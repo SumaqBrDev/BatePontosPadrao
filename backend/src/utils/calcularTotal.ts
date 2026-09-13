@@ -18,13 +18,15 @@ function minutosDePartes(p: Record<string, string>): number {
  * @param retornoAlmoco retorno do almoço (opcional)
  * @param horaSaidaVal hora de saída final
  * @param fuso         fuso da empresa (padrão America/Sao_Paulo)
+ * @param descontaAlmoco se false, ignora integralmente as marcações de almoço
  */
 export function calcularTotal(
   entradaVal: unknown,
   saidaAlmocoVal: unknown,
   retornoAlmocoVal: unknown,
   horaSaidaVal: unknown,
-  fuso: string = FUSO_PADRAO
+  fuso: string = FUSO_PADRAO,
+  descontaAlmoco: boolean = true
 ): string | null {
   const tz = resolverFusoHorario(fuso);
 
@@ -75,7 +77,7 @@ export function calcularTotal(
   const almSaida = getLocalTimeStr(saidaAlmocoVal);
   const almRetorno = getLocalTimeStr(retornoAlmocoVal);
 
-  if (almSaida && almRetorno) {
+  if (descontaAlmoco && almSaida && almRetorno) {
     const almSaidaMin = minutosDePartes({
       hour: almSaida.slice(0, 2),
       minute: almSaida.slice(3, 5),
