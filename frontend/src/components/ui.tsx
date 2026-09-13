@@ -77,6 +77,42 @@ export function Card({
 }
 
 /* ------------------------------------------------------------------ */
+/* Skeleton primitives — brand-aware loading placeholders              */
+/* ------------------------------------------------------------------ */
+export function SkeletonBlock({
+  className = '',
+}: {
+  className?: string;
+}) {
+  return (
+    <div
+      className={`animate-pulse rounded-lg bg-primary/[0.08] border border-primary/10 ${className}`}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function SkeletonCard({
+  className = '',
+  children,
+}: {
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Card className={`p-5 border-primary/15 bg-primary/[0.04] ${className}`}>
+      {children ?? (
+        <div className="space-y-3">
+          <SkeletonBlock className="h-3 w-24" />
+          <SkeletonBlock className="h-8 w-32" />
+          <SkeletonBlock className="h-3 w-20" />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Semantic accent tones (brand blue + status hues)                    */
 /* ------------------------------------------------------------------ */
 export type AccentTone = 'blue' | 'emerald' | 'amber' | 'violet' | 'red' | 'slate';

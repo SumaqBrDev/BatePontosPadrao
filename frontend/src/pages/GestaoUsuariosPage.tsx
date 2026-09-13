@@ -463,17 +463,31 @@ export default function GestaoUsuariosPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtrados.map(u => (
-              <Card key={u.id} className={`p-5 border-l-4 ${u.tipo === 'administrador' ? 'border-l-violet-500' : 'border-l-primary'} hover:-translate-y-0.5 hover:shadow-md transition-all ${u.ativo ? '' : 'opacity-60'}`}>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar name={u.nomeCompleto} />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-slate-900 truncate">{u.nomeCompleto}</p>
-                      <p className="text-xs text-slate-500 truncate">{u.email}</p>
-                    </div>
+              <Card key={u.id} className={`overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-all ${u.ativo ? '' : 'opacity-60'}`}>
+                <div className={`px-4 py-4 flex items-center gap-3 ${
+                  u.tipo === 'administrador'
+                    ? 'bg-violet-500/[0.08] border-b border-violet-200/60'
+                    : 'bg-primary/[0.08] border-b border-primary/15'
+                }`}>
+                  <Avatar
+                    name={u.nomeCompleto}
+                    className={u.tipo === 'administrador' ? 'bg-violet-100 text-violet-700' : ''}
+                  />
+                  <div className="min-w-0">
+                    <p className={`font-semibold text-sm truncate ${
+                      u.tipo === 'administrador' ? 'text-violet-900' : 'text-primary'
+                    }`}>
+                      {u.nomeCompleto}
+                    </p>
+                    <p className={`text-xs truncate mt-0.5 ${
+                      u.tipo === 'administrador' ? 'text-violet-700/70' : 'text-primary/70'
+                    }`}>
+                      {u.email}
+                    </p>
                   </div>
                 </div>
 
+                <div className="p-4">
                 <div className="flex flex-wrap items-center gap-2 mb-4">
                   <StatusPill tone={u.tipo === 'administrador' ? 'purple' : 'primary'}>
                     {u.tipo === 'administrador' ? 'Admin' : 'Colaborador'}
@@ -492,7 +506,7 @@ export default function GestaoUsuariosPage() {
                 {/* Actions — administradores/super_admin não recebem edição
                     nem desativação (back-end também rejeita com 403); o
                     próprio usuário logado também não pode se desativar. */}
-                <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-slate-100">
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
                   <button
                     onClick={() => setResetTarget(u)}
                     className={btnOutlineSm}
@@ -525,6 +539,7 @@ export default function GestaoUsuariosPage() {
                       {u.inhabilitado === true ? <><ToggleRight size={14} /> Reabilitar</> : <><ToggleLeft size={14} /> Inabilitar</>}
                     </button>
                   )}
+                </div>
                 </div>
               </Card>
             ))}
