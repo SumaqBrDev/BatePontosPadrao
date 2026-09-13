@@ -110,6 +110,27 @@ export async function listarUsuarios(req: Request, res: Response) {
   return res.json({ sucesso: true, dados: usuarios });
 }
 
+// Lista TODOS os usuários da empresa (colaboradores + administradores) sem
+// filtro de tipo — usado pelo seletor de funcionários no Relatório Detalhado,
+// onde qualquer usuário da empresa pode ter registros de ponto.
+export async function listarTodosFuncionarios(req: Request, res: Response) {
+  const usuarios = await prisma.usuario.findMany({
+    where: {
+      deletedAt: null,
+      ...escopoEmpresa(req),
+    },
+    select: {
+      id: true,
+      nomeCompleto: true,
+      email: true,
+      tipo: true,
+      ativo: true,
+    },
+    orderBy: { nomeCompleto: 'asc' },
+  });
+  return res.json({ sucesso: true, dados: usuarios });
+}
+
 export async function criarUsuario(req: Request, res: Response) {
   const body = criarUsuarioSchema.parse(req.body);
   // Admin de empresa obrigatório: super_admin cria usuários pelo endpoint

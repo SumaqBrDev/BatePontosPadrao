@@ -15,6 +15,7 @@ import {
   preencherDiasFaltantes,
   toggleInhabilitado,
   listarConsentimentosUsuario,
+  listarTodosFuncionarios,
 } from '../controllers/admin.controller';
 import { exportarExcelAdmin, exportarExcelEmpresa, importarCursoExcel, importarAulasExcel } from '../controllers/excel.controller';
 import {
@@ -88,6 +89,7 @@ router.post('/relatorio/preencher-faltantes', preencherDiasFaltantes);
 
 // ── Usuários ──────────────────────────────────────────────────────────
 router.get('/usuarios',                      listarUsuarios);
+router.get('/funcionarios',                  listarTodosFuncionarios);
 router.post('/usuarios',                     criarUsuario);
 router.patch('/usuarios/:id',                atualizarUsuario);
 router.patch('/usuarios/:id/inhabilitado',   toggleInhabilitado);

@@ -196,7 +196,7 @@ export default function RelatorioDetalhadoPage() {
   useEffect(() => {
     const carregarColaboradores = async () => {
       try {
-        const { data } = await api.get('/admin/usuarios');
+        const { data } = await api.get('/admin/funcionarios');
         if (data.sucesso && Array.isArray(data.dados)) {
           setColaboradores(
             data.dados.map((c: { id: string; nomeCompleto: string }) => ({
