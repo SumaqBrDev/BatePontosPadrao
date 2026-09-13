@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { BackButton, Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
-import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight } from 'lucide-react';
+import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { maskCPFInput } from '../utils/cpf';
 
 interface Usuario {
@@ -25,6 +25,8 @@ interface Cargo {
   nome: string;
   descricao?: string | null;
 }
+
+type TabFiltro = 'todos' | 'ativos' | 'inativos';
 
 // Rótulos amigáveis para os campos expostos pelo backend em detalhes.fieldErrors
 // (erros Zod). Campos desconhecidos caem no próprio nome do campo.
@@ -383,6 +385,10 @@ export default function GestaoUsuariosPage() {
   const [showModal, setShowModal] = useState(false);
   const [resetTarget, setResetTarget] = useState<Usuario | null>(null);
   const [editTarget, setEditTarget] = useState<Usuario | null>(null);
+  const [eliminarTarget, setEliminarTarget] = useState<Usuario | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+  const [eliminandoErro, setEliminandoErro] = useState('');
+  const [tabFiltro, setTabFiltro] = useState<TabFiltro>('ativos');
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -420,16 +426,82 @@ export default function GestaoUsuariosPage() {
     }
   };
 
-  const filtrados = usuarios.filter(u =>
+  const eliminarUsuario = async (u: Usuario) => {
+    try {
+      setEliminando(true);
+      setEliminandoErro('');
+      await api.delete(`/admin/usuarios/${u.id}`);
+      setEliminarTarget(null);
+      carregar();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setEliminandoErro(msg || 'Erro ao eliminar colaborador.');
+    } finally {
+      setEliminando(false);
+    }
+  };
+
+  const filtradosPorTab = usuarios.filter(u => {
+    if (tabFiltro === 'ativos') return u.ativo;
+    if (tabFiltro === 'inativos') return !u.ativo;
+    return true;
+  });
+
+  const filtrados = filtradosPorTab.filter(u =>
     u.nomeCompleto.toLowerCase().includes(busca.toLowerCase()) ||
     u.email.toLowerCase().includes(busca.toLowerCase())
   );
+
+  const countAtivos = usuarios.filter(u => u.ativo).length;
+  const countInativos = usuarios.filter(u => !u.ativo).length;
+  const tabs: { key: TabFiltro; label: string; count: number }[] = [
+    { key: 'todos', label: 'Todos', count: usuarios.length },
+    { key: 'ativos', label: 'Ativos', count: countAtivos },
+    { key: 'inativos', label: 'Inativos', count: countInativos },
+  ];
 
   return (
     <AppShell title="Equipe" subtitle="Usuários, acessos e senhas">
       {showModal && <ModalNovoUsuario onClose={() => setShowModal(false)} onSaved={carregar} />}
       {resetTarget && <ModalResetSenha usuario={resetTarget} onClose={() => setResetTarget(null)} />}
       {editTarget && <ModalEditarUsuario usuario={editTarget} onClose={() => setEditTarget(null)} onSaved={carregar} />}
+      {eliminarTarget && (
+        <Modal title="Eliminar Colaborador" onClose={() => { setEliminarTarget(null); setEliminandoErro(''); }}>
+          <div className="p-6 space-y-4">
+            {eliminandoErro && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+                {eliminandoErro}
+              </div>
+            )}
+            <p className="text-sm text-slate-600">
+              Tem certeza que deseja eliminar{' '}
+              <span className="font-semibold text-slate-900">{eliminarTarget.nomeCompleto}</span>?
+            </p>
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+              O colaborador não conseguirá mais fazer login. O histórico de pontos é preservado por exigência da LGPD.
+              Esta ação é <strong>irreversível</strong> pelo painel de administração.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => { setEliminarTarget(null); setEliminandoErro(''); }}
+                className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => void eliminarUsuario(eliminarTarget)}
+                disabled={eliminando}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 active:scale-[0.99] transition-all disabled:opacity-60"
+              >
+                {eliminando
+                  ? <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  : <Trash2 size={14} />}
+                Eliminar permanentemente
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <div className="space-y-5">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
@@ -453,8 +525,31 @@ export default function GestaoUsuariosPage() {
           </button>
         </div>
 
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200">
+          {tabs.map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setTabFiltro(tab.key)}
+              className={`relative px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-t-lg ${
+                tabFiltro === tab.key
+                  ? 'text-primary after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-primary after:rounded-full'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+              aria-current={tabFiltro === tab.key ? 'true' : undefined}
+            >
+              {tab.label}
+              <span className={`ml-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                tabFiltro === tab.key ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-500'
+              }`}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </div>
+
         <p className="text-sm text-slate-500">
           {filtrados.length} colaborador{filtrados.length !== 1 ? 'es' : ''} encontrado{filtrados.length !== 1 ? 's' : ''}
+          {busca && <span className="ml-1">para "<strong>{busca}</strong>"</span>}
         </p>
 
         {/* Card grid */}
@@ -463,7 +558,13 @@ export default function GestaoUsuariosPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtrados.map(u => (
-              <Card key={u.id} className={`overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-all ${u.ativo ? '' : 'opacity-60'}`}>
+              <Card key={u.id} className="overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-all">
+                {!u.ativo && (
+                  <div className="px-3 py-1 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full bg-red-400 flex-shrink-0" />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Inativo</span>
+                  </div>
+                )}
                 <div className={`px-4 py-4 flex items-center gap-3 ${
                   u.tipo === 'administrador'
                     ? 'bg-violet-500/[0.08] border-b border-violet-200/60'
@@ -537,6 +638,15 @@ export default function GestaoUsuariosPage() {
                       title={u.inhabilitado === true ? 'Reabilitar acesso de leitura/escrita' : 'Restringir a somente leitura/exportação'}
                     >
                       {u.inhabilitado === true ? <><ToggleRight size={14} /> Reabilitar</> : <><ToggleLeft size={14} /> Inabilitar</>}
+                    </button>
+                  )}
+                  {u.tipo === 'colaborador' && logado?.id !== u.id && (
+                    <button
+                      onClick={() => setEliminarTarget(u)}
+                      className={`${btnOutlineSm} text-red-600 border-red-200 hover:bg-red-50`}
+                      title="Eliminar colaborador permanentemente"
+                    >
+                      <Trash2 size={14} /> Eliminar
                     </button>
                   )}
                 </div>

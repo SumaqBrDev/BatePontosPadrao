@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
-import { Plus, BookOpen, ChevronRight, Pencil, Save, FileSpreadsheet, Upload } from 'lucide-react';
+import { Plus, BookOpen, ChevronRight, Pencil, Save, FileSpreadsheet, Upload, Trash2 } from 'lucide-react';
 
 interface Curso {
   id: number;
@@ -23,6 +23,7 @@ export default function CursosPage() {
   const [erro, setErro] = useState('');
   const [modal, setModal] = useState<{ tipo: 'criar' | 'editar'; curso?: Curso } | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [cursoParaEliminar, setCursoParaEliminar] = useState<Curso | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -37,6 +38,18 @@ export default function CursosPage() {
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  const eliminarCurso = async (curso: Curso) => {
+    try {
+      setErro('');
+      await api.delete(`/admin/cursos/${curso.id}`);
+      await carregar();
+      setCursoParaEliminar(null);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao eliminar curso.');
+    }
+  };
 
   return (
     <AppShell title="Cursos" subtitle="Cadastro de cursos e aulas">
@@ -119,6 +132,14 @@ export default function CursosPage() {
                   >
                     <Pencil size={14} />
                   </button>
+                  <button
+                    onClick={e => { e.stopPropagation(); setCursoParaEliminar(curso); }}
+                    className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                    aria-label="Eliminar curso"
+                    title="Eliminar curso"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                   <ChevronRight size={16} className="text-slate-300" />
                 </div>
               </div>
@@ -132,6 +153,37 @@ export default function CursosPage() {
 
       {/* Modal Importar Excel (WU5/WU6 — POST /admin/cursos/importar-excel) */}
       {showImport && <ImportarCursoModal onClose={() => setShowImport(false)} onSaved={carregar} />}
+
+      {cursoParaEliminar && (
+        <Modal title="Eliminar Curso" onClose={() => setCursoParaEliminar(null)}>
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-slate-600">
+              Tem certeza que deseja eliminar o curso{' '}
+              <span className="font-semibold text-slate-900">"{cursoParaEliminar.nome}"</span>?
+              {cursoParaEliminar._count.turmas > 0 && (
+                <span className="block mt-2 text-amber-700 font-medium">
+                  Este curso possui {cursoParaEliminar._count.turmas} turma{cursoParaEliminar._count.turmas !== 1 ? 's' : ''} associada{cursoParaEliminar._count.turmas !== 1 ? 's' : ''}.
+                  Desative as turmas antes se o servidor rejeitar a eliminação.
+                </span>
+              )}
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setCursoParaEliminar(null)}
+                className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => void eliminarCurso(cursoParaEliminar)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 active:scale-[0.99] transition-all"
+              >
+                <Trash2 size={14} /> Eliminar
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </AppShell>
   );
 }

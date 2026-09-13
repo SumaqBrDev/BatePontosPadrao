@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
 import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
-import { Plus, GraduationCap, Pencil, Save, LockKeyhole, CalendarDays, Clock3 } from 'lucide-react';
+import { Plus, GraduationCap, Pencil, Save, LockKeyhole, CalendarDays, Clock3, Trash2 } from 'lucide-react';
 
 interface Turma {
   id: number;
@@ -32,7 +32,7 @@ export default function TurmasPage() {
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
-  const [modal, setModal] = useState<{ tipo: 'criar' | 'editar' | 'fechar'; turma?: Turma } | null>(null);
+  const [modal, setModal] = useState<{ tipo: 'criar' | 'editar' | 'fechar' | 'eliminar'; turma?: Turma } | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -45,6 +45,18 @@ export default function TurmasPage() {
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  const eliminarTurma = async (turma: Turma) => {
+    try {
+      setErro('');
+      await api.delete(`/admin/turmas/${turma.id}`);
+      await carregar();
+      setModal(null);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem;
+      setErro(msg || 'Erro ao eliminar turma.');
+    }
+  };
 
   const turmasPorDia = DIAS_SEMANA.map((nome, dia) => ({
     nome,
@@ -157,6 +169,14 @@ export default function TurmasPage() {
                               <span>Fechar</span>
                             </button>
                           )}
+                          <button
+                            onClick={() => setModal({ tipo: 'eliminar', turma })}
+                            className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            aria-label="Eliminar turma"
+                            title="Eliminar turma"
+                          >
+                            <Trash2 size={14} />
+                          </button>
                         </div>
                       </div>
                     </Card>
@@ -168,7 +188,34 @@ export default function TurmasPage() {
         )}
       </div>
 
-      {modal && <TurmaModal tipo={modal.tipo} turma={modal.turma} onClose={() => setModal(null)} onSaved={carregar} />}
+      {modal?.tipo === 'eliminar' && modal.turma && (
+        <Modal title="Eliminar Turma" onClose={() => setModal(null)}>
+          <div className="p-6 space-y-4">
+            <p className="text-sm text-slate-600">
+              Tem certeza que deseja eliminar a turma{' '}
+              <span className="font-semibold text-slate-900">"{modal.turma.nome}"</span>?
+              Esta ação desativa a turma e ela deixará de aparecer na listagem. O histórico de aulas é preservado.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setModal(null)}
+                className="px-4 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => void eliminarTurma(modal.turma!)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 active:scale-[0.99] transition-all"
+              >
+                <Trash2 size={14} /> Eliminar
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {modal && modal.tipo !== 'eliminar' && (
+        <TurmaModal tipo={modal.tipo} turma={modal.turma} onClose={() => setModal(null)} onSaved={carregar} />
+      )}
     </AppShell>
   );
 }

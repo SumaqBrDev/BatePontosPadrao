@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { applyPalette, resetPalette } from '../utils/palette';
@@ -55,6 +55,8 @@ export interface UsuarioLogado {
 // O loginAt é cunhado no login e NUNCA desliza: expirou → sessão encerrada.
 export const SESSAO_MAX_MS = 10 * 60 * 1000;
 export const SESSAO_CHECK_INTERVAL_MS = 15 * 1000;
+export const SESSAO_AVISO_MS = 30 * 1000;
+export const SESSAO_COUNTDOWN_TOTAL = 30;
 
 export interface EmpresaBranding {
   nome: string;
@@ -74,6 +76,7 @@ type AuthState =
 export interface AuthContextType {
   usuario: UsuarioLogado | null;
   isLoading: boolean;
+  brandingLoading: boolean;
   isAuthenticated: boolean;
   empresaBranding: EmpresaBranding | null;
   /** PER-18 — usuário autenticado sem evidência vigente de documentos obrigatórios. */
@@ -88,10 +91,17 @@ export interface AuthContextType {
   loadConsentStatus: () => Promise<void>;
   /** Atualiza o usuário autenticado no estado vivo e no localStorage. */
   updateUsuario: (patch: Partial<UsuarioLogado>) => void;
+  sessionWarning: boolean;
+  sessionSecondsLeft: number;
+  extenderSessao: () => void;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authState, setAuthState] = useState<AuthState>({ status: 'INICIAL', isLoading: true });
+  const [brandingLoading, setBrandingLoading] = useState(false);
+  const [sessionWarning, setSessionWarning] = useState(false);
+  const [sessionSecondsLeft, setSessionSecondsLeft] = useState(SESSAO_COUNTDOWN_TOTAL);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // PER-18 (LGPD) — gate de re-consentimento. Fail-open na UI: se o status não
   // carregar, não bloqueamos a navegação (o backend ainda responde 403
   // CONSENT_REQUIRED nas APIs protegidas). super_admin é isento (backend).
@@ -165,7 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const loadConsentStatus = useCallback(async (tipoUsuario?: string) => {
     const tipo = tipoUsuario ?? usuario?.tipo;
-    if (!tipo || tipo === 'super_admin') {
+    if (!tipo || tipo === 'super_admin' || tipo === 'administrador') {
       setConsentimentoPendente(false);
       setConsentStatusCarregado(true);
       return;
@@ -190,14 +200,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const loadEmpresaBranding = useCallback(async () => {
-    if (!usuario) return;
+  const loadEmpresaBranding = useCallback(async (usuarioOverride?: UsuarioLogado) => {
+    const usuarioAtual = usuarioOverride ?? usuario;
+    if (!usuarioAtual) return;
+    setBrandingLoading(true);
     try {
       let data;
-      if (usuario.tipo === 'administrador') {
+      if (usuarioAtual.tipo === 'administrador') {
         const response = await api.get('/admin/empresa');
         data = response.data.dados;
-      } else if (usuario.tipo === 'colaborador' || usuario.tipo === 'professor') {
+      } else if (usuarioAtual.tipo === 'colaborador' || usuarioAtual.tipo === 'professor') {
         const response = await api.get('/empresa/config');
         data = response.data.dados;
       } else {
@@ -235,6 +247,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return prev;
       });
       aplicarBranding(fallback);
+    } finally {
+      setBrandingLoading(false);
     }
   }, [aplicarBranding, usuario]);
 
@@ -271,8 +285,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (authState.status === 'RESTORING') {
       const { usuario: user } = authState;
 
-      // PER-18 — verifica pendência de consentimento na restauração de sessão.
-      if (user.tipo !== 'super_admin') {
+      // PER-18 — somente colaboradores/professores passam pelo gate de consentimento.
+      if (user.tipo === 'colaborador' || user.tipo === 'professor') {
         void loadConsentStatus();
       } else {
         setConsentimentoPendente(false);
@@ -284,10 +298,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
       } else if (user.tipo === 'administrador') {
         setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
-        loadEmpresaBranding();
+        loadEmpresaBranding(user);
       } else {
         setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
-        loadEmpresaBranding();
+        loadEmpresaBranding(user);
       }
     }
   }, [authState, loadConsentStatus, loadEmpresaBranding, resetarBranding]);
@@ -308,21 +322,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem('usuario', JSON.stringify(user));
 
         // PER-18 — verifica se o usuário precisa re-consentir os documentos
-        // obrigatórios (gate CONSENT_REQUIRED). super_admin é isento.
+        // obrigatórios (gate CONSENT_REQUIRED). super_admin/admin são isentos.
         setConsentimentoPendente(false);
-        setConsentStatusCarregado(user.tipo === 'super_admin');
+        setConsentStatusCarregado(user.tipo === 'super_admin' || user.tipo === 'administrador');
 
         if (user.tipo === 'super_admin') {
           resetarBranding();
           setAuthState({ status: 'AUTH_SUPER_ADMIN', isLoading: false, usuario: user });
         } else if (user.tipo === 'administrador') {
           setAuthState({ status: 'AUTH_ADMIN', isLoading: false, usuario: user, empresaBranding: null });
-          loadEmpresaBranding();
+          loadEmpresaBranding(user);
           loadSubscriptionStatus();
-          void loadConsentStatus(user.tipo);
         } else {
           setAuthState({ status: 'AUTH_COLABORADOR', isLoading: false, usuario: user, empresaBranding: null });
-          loadEmpresaBranding();
+          loadEmpresaBranding(user);
           void loadConsentStatus(user.tipo);
         }
 
@@ -349,11 +362,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       localStorage.clear();
       resetarBranding();
+      setSessionWarning(false);
+      setSessionSecondsLeft(SESSAO_COUNTDOWN_TOTAL);
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+        countdownRef.current = null;
+      }
       setConsentimentoPendente(false);
       setConsentStatusCarregado(false);
       setAuthState({ status: 'NO_AUTH', isLoading: false });
     }
   }, [resetarBranding]);
+
+  const extenderSessao = useCallback(() => {
+    localStorage.setItem('loginAt', String(Date.now()));
+    setSessionWarning(false);
+    setSessionSecondsLeft(SESSAO_COUNTDOWN_TOTAL);
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
+  }, []);
 
   // D1 — timer absoluto de 10 minutos (espelha o backend). Enquanto houver
   // sessão, verifica a idade do loginAt a cada 15s; ao expirar, encerra a
@@ -362,24 +391,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated) return;
 
+    const forcarLogout = () => {
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+        countdownRef.current = null;
+      }
+      setSessionWarning(false);
+      localStorage.clear();
+      resetarBranding();
+      setAuthState({ status: 'NO_AUTH', isLoading: false });
+      navigate('/login', { replace: true });
+    };
+
     const verificarSessao = () => {
       const loginAt = Number(localStorage.getItem('loginAt') || 0);
-      if (!loginAt || !Number.isFinite(loginAt) || Date.now() - loginAt >= SESSAO_MAX_MS) {
-        localStorage.clear();
-        resetarBranding();
-        setAuthState({ status: 'NO_AUTH', isLoading: false });
-        navigate('/login', { replace: true });
+      if (!loginAt || !Number.isFinite(loginAt)) {
+        forcarLogout();
+        return;
+      }
+
+      const elapsed = Date.now() - loginAt;
+      if (elapsed >= SESSAO_MAX_MS) {
+        forcarLogout();
+        return;
+      }
+
+      if (elapsed >= SESSAO_MAX_MS - SESSAO_AVISO_MS && !countdownRef.current) {
+        const remaining = Math.max(1, Math.ceil((SESSAO_MAX_MS - elapsed) / 1000));
+        setSessionSecondsLeft(remaining);
+        setSessionWarning(true);
+        countdownRef.current = setInterval(() => {
+          setSessionSecondsLeft(prev => {
+            if (prev <= 1) {
+              forcarLogout();
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
       }
     };
 
     const id = setInterval(verificarSessao, SESSAO_CHECK_INTERVAL_MS);
-    return () => clearInterval(id);
+    verificarSessao();
+    return () => {
+      clearInterval(id);
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+        countdownRef.current = null;
+      }
+    };
   }, [isAuthenticated, navigate, resetarBranding]);
 
   return (
     <AuthContext.Provider value={{
       usuario,
       isLoading,
+      brandingLoading,
       isAuthenticated,
       empresaBranding,
       consentimentoPendente,
@@ -390,6 +458,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loadSubscriptionStatus,
       loadConsentStatus,
       updateUsuario,
+      sessionWarning,
+      sessionSecondsLeft,
+      extenderSessao,
     }}>
       {children}
     </AuthContext.Provider>

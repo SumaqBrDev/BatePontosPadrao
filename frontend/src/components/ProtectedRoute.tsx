@@ -66,7 +66,7 @@ export default function ProtectedRoute({ allowedRoles, whitelist, skipConsentGat
   //   acessíveis para que o usuário nunca fique preso sem recuperação.
   // - Enquanto o status não carrega, mostramos o spinner (evita "flash" do
   //   destino para quem está pendente); falha de carregamento é fail-open.
-  const exigeConsentimento = usuario?.tipo !== 'super_admin';
+  const exigeConsentimento = usuario?.tipo === 'colaborador' || usuario?.tipo === 'professor';
   const precisaAguardarStatus =
     exigeConsentimento && !consentStatusCarregado && !skipConsentGate && !naWhitelist;
 
