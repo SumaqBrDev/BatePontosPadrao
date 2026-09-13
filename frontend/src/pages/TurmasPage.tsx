@@ -143,10 +143,16 @@ export default function TurmasPage() {
                                 {turma.status === 'fechada' ? 'Fechada' : 'Aberta'}
                               </span>
                             </div>
-                            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-medium text-slate-500">
-                              <span>Curso: {turma.curso.nome}</span>
-                              <span>Prof: {turma.professor.nomeCompleto}</span>
-                              <span>{turma._count.aulas} aula{turma._count.aulas !== 1 ? 's' : ''}</span>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-600 text-white">
+                                {turma.curso.nome}
+                              </span>
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500 text-white">
+                                {turma.professor.nomeCompleto}
+                              </span>
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white">
+                                {turma._count.aulas} aula{turma._count.aulas !== 1 ? 's' : ''}
+                              </span>
                             </div>
                           </div>
                         </div>
