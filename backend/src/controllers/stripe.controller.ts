@@ -311,14 +311,20 @@ export async function obterStatusAssinatura(req: Request, res: Response) {
 
   const assinatura = await prisma.assinatura.findUnique({
     where: { empresaId },
-    include: { empresa: { select: { trialEndsAt: true, stripeCustomerId: true } } },
+    include: { empresa: { select: { trialEndsAt: true, stripeCustomerId: true, billingMode: true } } },
   });
+
+  const billingMode = assinatura?.empresa.billingMode ?? await prisma.empresa.findUnique({
+    where: { id: empresaId },
+    select: { billingMode: true },
+  }).then((empresa) => empresa?.billingMode ?? 'stripe');
 
   if (!assinatura) {
     return res.json({
       sucesso: true,
       dados: {
         status: 'none',
+        billingMode,
         message: 'Nenhuma assinatura encontrada.',
       },
     });
@@ -349,6 +355,7 @@ export async function obterStatusAssinatura(req: Request, res: Response) {
       canceledAt: assinatura.canceledAt,
       daysRemaining,
       periodEnd,
+      billingMode,
       stripeCustomerId: assinatura.stripeCustomerId,
       stripeSubscriptionId: assinatura.stripeSubscriptionId,
     },

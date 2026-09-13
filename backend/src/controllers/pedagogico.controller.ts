@@ -116,7 +116,7 @@ async function garantirTurmaAulas(
 export async function listarCursos(req: Request, res: Response) {
   const empresaId = getEmpresaId(req);
   const cursos = await prisma.curso.findMany({
-    where: { empresaId },
+    where: { empresaId, ativo: true },
     include: {
       _count: { select: { aulas: true, turmas: true } },
     },

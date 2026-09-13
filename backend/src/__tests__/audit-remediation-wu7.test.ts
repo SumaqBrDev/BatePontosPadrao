@@ -275,14 +275,14 @@ describe('WU-7: Stripe controller coverage', () => {
       currentPeriodEnd: new Date('2026-08-14T00:00:00.000Z'),
       cancelAtPeriodEnd: true,
       canceledAt: null,
-      empresa: { trialEndsAt: null, stripeCustomerId: 'cus_super' },
+      empresa: { trialEndsAt: null, stripeCustomerId: 'cus_super', billingMode: 'free_forever' },
     });
 
     await obterStatusAssinatura(req, res);
 
     expect(prisma.assinatura.findUnique).toHaveBeenCalledWith({
       where: { empresaId: 'empresa-77' },
-      include: { empresa: { select: { trialEndsAt: true, stripeCustomerId: true } } },
+      include: { empresa: { select: { trialEndsAt: true, stripeCustomerId: true, billingMode: true } } },
     });
     expect(res.json).toHaveBeenCalledWith({
       sucesso: true,
@@ -291,6 +291,7 @@ describe('WU-7: Stripe controller coverage', () => {
         daysRemaining: 4,
         periodEnd: new Date('2026-08-14T00:00:00.000Z'),
         cancelAtPeriodEnd: true,
+        billingMode: 'free_forever',
       }),
     });
   });

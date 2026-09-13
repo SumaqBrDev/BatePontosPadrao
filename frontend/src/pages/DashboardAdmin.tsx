@@ -224,7 +224,7 @@ export default function DashboardAdmin() {
             value={mesNome}
             sub={String(ano)}
             icon={<Clock size={18} />}
-            tone="violet"
+            tone="slate"
           />
         </div>
 

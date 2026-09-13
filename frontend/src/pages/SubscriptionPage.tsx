@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/useAuth';
 import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { BackButton, Card, StatusPill, btnPrimary, btnOutline, btnDanger } from '../components/ui';
@@ -17,6 +16,7 @@ interface SubscriptionStatus {
   periodEnd: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  billingMode?: 'stripe' | 'free_forever' | null;
 }
 
 type PlanId = 'monthly' | 'annual';
@@ -48,7 +48,6 @@ const formatDate = (dateStr: string | null): string => {
 
 export default function SubscriptionPage() {
   const navigate = useNavigate();
-  const { usuario, loadSubscriptionStatus } = useAuth();
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -61,7 +60,6 @@ export default function SubscriptionPage() {
       const { data } = await api.get('/stripe/status');
       if (data.sucesso && data.dados) {
         setStatus(data.dados);
-        await loadSubscriptionStatus();
       }
     } catch (err: unknown) {
       const requestError = err as { response?: { data?: { mensagem?: string } } };
@@ -69,28 +67,11 @@ export default function SubscriptionPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadSubscriptionStatus]);
+  }, []);
 
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
-
-  useEffect(() => {
-    if (usuario?.subscriptionStatus && !loading) {
-      setStatus({
-        status: usuario.subscriptionStatus ?? null,
-        trialEndsAt: usuario.trialEndsAt ?? null,
-        daysRemaining: usuario.daysRemaining ?? null,
-        currentPeriodEnd: usuario.currentPeriodEnd ?? null,
-        stripeCustomerId: usuario.stripeCustomerId ?? null,
-        stripeSubscriptionId: usuario.stripeSubscriptionId ?? null,
-        currentPeriodStart: usuario.currentPeriodStart ?? null,
-        cancelAtPeriodEnd: usuario.cancelAtPeriodEnd ?? null,
-        canceledAt: usuario.canceledAt ?? null,
-        periodEnd: usuario.periodEnd ?? null,
-      });
-    }
-  }, [usuario, loading]);
 
   const handleCheckout = async () => {
     setActionLoading('checkout');
@@ -161,6 +142,33 @@ export default function SubscriptionPage() {
       <AppShell title="Assinatura" subtitle="Plano e faturamento">
         <div className="flex justify-center py-20">
           <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (status?.billingMode === 'free_forever') {
+    return (
+      <AppShell title="Assinatura" subtitle="Plano e faturamento">
+        <div className="max-w-3xl mx-auto space-y-6">
+          <BackButton to="/admin" label="Voltar ao Dashboard" />
+          <Card className="p-8 text-center">
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-emerald-50">
+              <CheckCircle size={32} className="text-emerald-600" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">Plano Gratuito Ativo</h2>
+            <p className="mt-2 text-sm text-slate-500 max-w-sm mx-auto">
+              Esta empresa possui acesso gratuito permanente ao sistema.
+              Não é necessário nenhum plano de assinatura.
+            </p>
+            <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-semibold">
+              <CheckCircle size={14} />
+              Sem cobrança — acesso ilimitado
+            </div>
+            <p className="mt-4 text-xs text-slate-400">
+              Somente o administrador do sistema pode alterar este benefício.
+            </p>
+          </Card>
         </div>
       </AppShell>
     );

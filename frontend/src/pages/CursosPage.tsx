@@ -118,9 +118,13 @@ export default function CursosPage() {
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-slate-900">{curso.nome}</p>
                     <p className="text-xs text-slate-500 mt-0.5 truncate">{curso.descricao || 'Sem descrição'}</p>
-                    <div className="flex gap-4 mt-2 text-xs font-medium text-slate-500">
-                      <span>{curso._count.aulas} aula{curso._count.aulas !== 1 ? 's' : ''}</span>
-                      <span>{curso._count.turmas} turma{curso._count.turmas !== 1 ? 's' : ''}</span>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+                        {curso._count.aulas} aula{curso._count.aulas !== 1 ? 's' : ''}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-100">
+                        {curso._count.turmas} turma{curso._count.turmas !== 1 ? 's' : ''}
+                      </span>
                     </div>
                   </div>
                 </div>

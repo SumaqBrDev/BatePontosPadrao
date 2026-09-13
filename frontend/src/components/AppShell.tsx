@@ -91,28 +91,31 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200">
+    <div className="flex flex-col h-full bg-slate-900 border-r border-slate-700">
       {/* Company context */}
-      <div className="px-5 py-5 border-b border-slate-200">
+      <div
+        className="px-4 py-4 border-b border-slate-700"
+        style={{ background: 'linear-gradient(135deg, var(--color-primary) 0%, color-mix(in srgb, var(--color-primary) 70%, #0f172a) 100%)' }}
+      >
         <button
           onClick={() => go(usuario?.tipo === 'super_admin' ? '/super' : usuario?.tipo === 'colaborador' ? '/dashboard' : usuario?.tipo === 'professor' ? '/professor' : '/admin')}
-          className="flex items-center gap-3 w-full text-left group"
+          className="flex items-center gap-3 w-full text-left"
         >
           {logoUrl ? (
             <img
               src={logoUrl}
               alt={nome}
-              className="size-9 rounded-lg object-contain border border-slate-200 bg-white"
+              className="size-10 rounded-xl object-contain bg-white/10 border-2 border-slate-700/80 shadow-sm"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
             />
           ) : (
-            <div className="size-9 rounded-lg bg-primary text-primary-text flex items-center justify-center text-sm font-bold flex-shrink-0">
+            <div className="size-10 rounded-xl bg-white/15 text-white border-2 border-white/20 flex items-center justify-center text-sm font-bold flex-shrink-0 shadow-sm">
               {nome.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 truncate">{nome}</p>
-            <p className="text-xs text-slate-500 capitalize">
+            <p className="text-sm font-bold text-white truncate">{nome}</p>
+            <p className="text-xs text-white/70 capitalize">
               {usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Administrador' : usuario?.tipo === 'professor' ? 'Professor' : 'Colaborador'}
             </p>
           </div>
@@ -127,7 +130,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           return (
             <React.Fragment key={item.to}>
               {sectionChanged && item.section && (
-                <p className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   {item.section}
                 </p>
               )}
@@ -136,11 +139,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
                   active
-                    ? 'bg-primary/10 text-primary font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'
+                    ? 'bg-primary/20 text-primary font-semibold'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white font-medium'
                 }`}
               >
-                <span className={active ? 'text-primary' : 'text-slate-400'}>{item.icon}</span>
+                <span className={active ? 'text-primary' : 'text-slate-500'}>{item.icon}</span>
                 {item.label}
               </button>
             </React.Fragment>
@@ -149,16 +152,16 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       {/* User + logout */}
-      <div className="px-4 py-4 border-t border-slate-200">
+      <div className="px-4 py-4 border-t border-slate-700">
         <div className="flex items-center gap-3">
           <Avatar name={usuario?.nome || '?'} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900 truncate">{usuario?.nome}</p>
-            <p className="text-xs text-slate-500 truncate">{usuario?.email}</p>
+            <p className="text-sm font-semibold text-white truncate">{usuario?.nome}</p>
+            <p className="text-xs text-slate-400 truncate">{usuario?.email}</p>
           </div>
           <button
             onClick={logout}
-            className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors"
+            className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors"
             title="Sair"
             aria-label="Sair do sistema"
           >
