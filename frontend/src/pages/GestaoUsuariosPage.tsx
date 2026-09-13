@@ -314,6 +314,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
   const [erro, setErro] = useState('');
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [contratos, setContratos] = useState<TipoContrato[]>([]);
+  const [erroContratos, setErroContratos] = useState('');
 
   const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<EditarUsuarioForm>({
     resolver: zodResolver(editarUsuarioSchema),
@@ -338,19 +339,26 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
     let ativo = true;
     Promise.all([
       api.get('/admin/cargos').catch(() => ({ data: { dados: [] } })),
-      api.get('/admin/contratos').catch(() => ({ data: { dados: [] } })),
+      api.get('/admin/contratos'),
       usuario.tipo === 'colaborador'
         ? api.get(`/admin/funcionarios/${usuario.id}/cargos`).catch(() => ({ data: { dados: [] } }))
         : Promise.resolve({ data: { dados: [] } }),
     ]).then(([cargosResp, contratosResp, atuaisResp]) => {
       if (!ativo) return;
       setCargos(cargosResp.data.dados ?? []);
-      setContratos((contratosResp.data.dados ?? []).filter((contrato: TipoContrato) => contrato.ativo));
+      // Treat only an explicit false as inactive so valid contract rows stay selectable
+      // even when a compatible API response omits the optional activity flag.
+      setContratos((contratosResp.data.dados ?? []).filter((contrato: TipoContrato) => contrato.ativo !== false));
+      setErroContratos('');
       const ids = (atuaisResp.data.dados ?? [])
         .filter((fc: { ativo?: boolean }) => fc.ativo !== false)
         .map((fc: { cargoId?: number; cargo?: { id?: number } }) => fc.cargoId ?? fc.cargo?.id)
         .filter((id: unknown): id is number => typeof id === 'number');
       setValue('cargoIds', ids);
+    }).catch(() => {
+      if (!ativo) return;
+      setContratos([]);
+      setErroContratos('Não foi possível carregar os contratos. Feche e abra o formulário novamente ou tente recarregar a página.');
     });
     return () => { ativo = false; };
   }, [usuario.id, usuario.tipo, setValue]);
@@ -483,6 +491,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
                   {contratos.map((contrato) => <option key={contrato.id} value={contrato.id}>{contrato.nome} · {contrato.horasMensuais}h/mês</option>)}
                 </select>
               )} />
+              {erroContratos && <p className="mt-1 text-xs font-medium text-red-600" role="alert">{erroContratos}</p>}
               {contratoSelecionado && <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.06] p-3 text-xs text-slate-700"><strong className="text-primary">Horas mensais: {contratoSelecionado.horasMensuais}h</strong>{' · '}{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((dia, index) => `${dia} ${contratoSelecionado.diasConfig[String(index + 1)] ?? 0}h`).join(', ')}{' · '}Almoço: dias &gt; 8h</div>}
             </div>
             {!tipoContratoId && <div>

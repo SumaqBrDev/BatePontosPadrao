@@ -19,6 +19,7 @@ import {
   Menu,
   ShieldCheck,
   ClipboardList,
+  Banknote,
 } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import { Avatar, StatusPill } from './ui';
@@ -62,6 +63,7 @@ function useNavItems(): NavItem[] {
     { to: '/admin', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
     { to: '/admin/usuarios', label: 'Equipe', icon: <Users size={18} /> },
     { to: '/admin/relatorio', label: 'Relatórios', icon: <FileText size={18} /> },
+    { to: '/admin/salarios', label: 'Salários', icon: <Banknote size={18} /> },
     { to: '/admin/empresa/config', label: 'Configurações', icon: <Settings size={18} /> },
     { to: '/trocar-senha', label: 'Perfil', icon: <UserCog size={18} /> },
     { to: '/admin/cursos', label: 'Cursos', icon: <BookOpen size={18} />, section: 'Gestão' },

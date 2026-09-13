@@ -36,6 +36,7 @@ const TurmasPage = lazy(() => import('./pages/TurmasPage'));
 const AulasPage = lazy(() => import('./pages/AulasPage'));
 const CargosPage = lazy(() => import('./pages/CargosPage'));
 const TiposContratoPage = lazy(() => import('./pages/TiposContratoPage'));
+const SalariosJornadaPage = lazy(() => import('./pages/SalariosJornadaPage'));
 const ProfessorTurmasPage = lazy(() => import('./pages/ProfessorTurmasPage'));
 const ProfessorTurmaDetailPage = lazy(() => import('./pages/ProfessorTurmaDetailPage'));
 
@@ -157,6 +158,7 @@ export default function App() {
                   <Route path="/admin/turmas"       element={<Suspense fallback={<Spinner />}><TurmasPage /></Suspense>} />
                   <Route path="/admin/cargos"       element={<Suspense fallback={<Spinner />}><CargosPage /></Suspense>} />
                   <Route path="/admin/contratos"    element={<Suspense fallback={<Spinner />}><TiposContratoPage /></Suspense>} />
+                  <Route path="/admin/salarios"     element={<Suspense fallback={<Spinner />}><SalariosJornadaPage /></Suspense>} />
                 </Route>
 
                 {/* Rotas do Super Admin */}

@@ -175,8 +175,10 @@ export default function RelatorioDetalhadoPage() {
   const userId = params.get('userId') || '';
 
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const [mes, setMes] = useState(now.getMonth() + 1);
-  const [ano, setAno] = useState(now.getFullYear());
+  const mesParam = Number(params.get('mes'));
+  const anoParam = Number(params.get('ano'));
+  const [mes, setMes] = useState(mesParam >= 1 && mesParam <= 12 ? mesParam : now.getMonth() + 1);
+  const [ano, setAno] = useState(anoParam > 2000 ? anoParam : now.getFullYear());
   const [dados, setDados] = useState<Dados | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
