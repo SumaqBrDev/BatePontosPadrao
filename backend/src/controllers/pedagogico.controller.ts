@@ -202,7 +202,7 @@ export async function desativarCurso(req: Request, res: Response) {
 export async function listarTurmas(req: Request, res: Response) {
   const empresaId = getEmpresaId(req);
   const turmas = await prisma.turma.findMany({
-    where: { empresaId },
+    where: { empresaId, ativo: true },
     include: {
       curso: { select: { id: true, nome: true } },
       professor: { select: { id: true, nomeCompleto: true } },
@@ -575,6 +575,17 @@ export async function removerCargo(req: Request, res: Response) {
   if (!existente) throw new NotFoundError('Cargo');
   if (existente.isProtegido) {
     throw new ForbiddenError('Cargos protegidos não podem ser removidos.');
+  }
+
+  // Verifica se há funcionários com este cargo antes de remover
+  const countFuncionarios = await prisma.funcionarioCargo.count({
+    where: { cargoId: parseInt(id) },
+  });
+  if (countFuncionarios > 0) {
+    throw new ValidationError(
+      `Este cargo possui ${countFuncionarios} funcionário${countFuncionarios > 1 ? 's' : ''} atribuído${countFuncionarios > 1 ? 's' : ''}. ` +
+      'Remova as atribuições antes de eliminar o cargo.'
+    );
   }
 
   await prisma.cargo.delete({ where: { id: parseInt(id) } });

@@ -158,6 +158,7 @@ export default function RelatorioDetalhadoPage() {
   const [statusModal, setStatusModal] = useState<StatusModalState | null>(null);
   const [statusJustificativa, setStatusJustificativa] = useState('');
   const [statusLoading, setStatusLoading] = useState(false);
+  const [colaboradores, setColaboradores] = useState<{ id: string; nomeCompleto: string }[]>([]);
 
   // WU3 — Faltou é admin-only; esta página é exclusiva de admin, mas a checagem
   // explícita garante que o toggle nunca apareça para outro perfil (spec).
@@ -186,10 +187,30 @@ export default function RelatorioDetalhadoPage() {
   useEffect(() => {
     if (!userId) {
       setLoading(false);
+      setDados(null);
       return;
     }
     carregar(mes, ano);
   }, [mes, ano, carregar, userId]);
+
+  useEffect(() => {
+    const carregarColaboradores = async () => {
+      try {
+        const { data } = await api.get('/admin/equipe');
+        if (data.sucesso && Array.isArray(data.dados)) {
+          setColaboradores(
+            data.dados.map((c: { id: string; nomeCompleto: string }) => ({
+              id: c.id,
+              nomeCompleto: c.nomeCompleto,
+            }))
+          );
+        }
+      } catch {
+        // Silencioso — o seletor simplesmente fica vazio
+      }
+    };
+    carregarColaboradores();
+  }, []);
 
   const navMes = (delta: number) => {
     let m = mes + delta;
@@ -301,6 +322,29 @@ export default function RelatorioDetalhadoPage() {
       )}
 
       <div className="max-w-4xl mx-auto space-y-5">
+        {/* Selector de colaborador */}
+        {colaboradores.length > 0 && (
+          <div className="flex items-center gap-3">
+            <label htmlFor="relatorio-colaborador-select" className="text-sm font-semibold text-slate-700 flex-shrink-0">
+              Colaborador:
+            </label>
+            <select
+              id="relatorio-colaborador-select"
+              value={userId}
+              onChange={(e) => {
+                const novoId = e.target.value;
+                if (novoId) navigate(`/admin/relatorio?userId=${novoId}`);
+              }}
+              className="flex-1 max-w-xs px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+            >
+              <option value="">Selecione um colaborador</option>
+              {colaboradores.map((c) => (
+                <option key={c.id} value={c.id}>{c.nomeCompleto}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <BackButton label="Voltar" />
@@ -338,7 +382,11 @@ export default function RelatorioDetalhadoPage() {
           </button>
         </div>
 
-        {loading ? (
+        {!userId && !loading ? (
+          <Card className="text-center py-16">
+            <p className="text-slate-500 font-semibold text-sm">Selecione um colaborador acima para ver o relatório.</p>
+          </Card>
+        ) : loading ? (
           <RelatorioDetalhadoSkeleton />
         ) : (
           <>
