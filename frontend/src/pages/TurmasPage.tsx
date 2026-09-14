@@ -105,22 +105,22 @@ export default function TurmasPage() {
           <div className="space-y-6">
             {turmasPorDia.map(grupo => (
               <section key={grupo.dia} aria-labelledby={`dia-${grupo.dia}`}>
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <CalendarDays size={17} />
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="inline-flex size-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <CalendarDays size={14} />
+                  </span>
+                  <h2 id={`dia-${grupo.dia}`} className="text-xs font-bold uppercase tracking-widest text-primary">
+                    {DIAS_SEMANA_COMPLETO[grupo.dia]}
+                    <span className="ml-2 font-normal normal-case tracking-normal text-slate-400">
+                      {grupo.turmas.length} turma{grupo.turmas.length !== 1 ? 's' : ''}
                     </span>
-                    <div>
-                      <h2 id={`dia-${grupo.dia}`} className="text-sm font-bold text-slate-900">{DIAS_SEMANA_COMPLETO[grupo.dia]}</h2>
-                      <p className="text-xs text-slate-500">{grupo.turmas.length} turma{grupo.turmas.length !== 1 ? 's' : ''}</p>
-                    </div>
-                  </div>
-                  <div className="hidden h-px flex-1 bg-primary/10 sm:block" />
+                  </h2>
+                  <div className="h-px flex-1 bg-primary/15" />
                 </div>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {grupo.turmas.map(turma => (
-                    <Card key={turma.id} className={`p-5 border-l-4 ${turma.status === 'fechada' ? 'border-l-slate-400' : 'border-l-primary'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
+                    <Card key={turma.id} className={`p-5 ${turma.status === 'fechada' ? 'border-slate-200' : 'border-primary/20'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-4 min-w-0">
                           <div
@@ -139,9 +139,15 @@ export default function TurmasPage() {
                                 <Clock3 size={13} />
                                 {turma.horarioInicio}{turma.horarioFim ? `-${turma.horarioFim}` : ''}
                               </span>
-                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${turma.status === 'fechada' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                                {turma.status === 'fechada' ? 'Fechada' : 'Aberta'}
-                              </span>
+                              {turma.status === 'fechada' ? (
+                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                  Fechada
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                                  Aberta
+                                </span>
+                              )}
                             </div>
                             <div className="flex flex-wrap gap-2 mt-2">
                               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-600 text-white">
@@ -177,7 +183,7 @@ export default function TurmasPage() {
                           )}
                           <button
                             onClick={() => setModal({ tipo: 'eliminar', turma })}
-                            className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            className="size-8 flex items-center justify-center rounded-lg text-red-500/70 hover:text-red-600 hover:bg-red-50 transition-colors"
                             aria-label="Eliminar turma"
                             title="Eliminar turma"
                           >

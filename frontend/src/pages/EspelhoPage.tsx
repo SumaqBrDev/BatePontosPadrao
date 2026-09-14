@@ -35,6 +35,12 @@ interface StatusModalState {
   registro: RegistroPonto;
 }
 
+interface DadosSalariais {
+  salario?: number | string | null;
+  horasMensuais?: number | null;
+  tipoContrato?: { nome?: string | null } | null;
+}
+
 const STATUS_CONFIG = {
   verde:      { dot: 'bg-primary',  label: 'Completo', hint: 'Jornada registrada e concluída.' },
   amarelo:    { dot: 'bg-amber-400',  label: 'Parcial', hint: 'Há marcações obrigatórias pendentes.' },
@@ -141,7 +147,7 @@ export default function EspelhoPage() {
   const [mes, setMes] = useState(nowBRT.getMonth() + 1);
   const [ano, setAno] = useState(nowBRT.getFullYear());
   const [registros, setRegistros] = useState<RegistroPonto[]>([]);
-  const [dadosSalariais, setDadosSalariais] = useState<{ salario?: number | string | null; horasMensuais?: number | null } | null>(null);
+  const [dadosSalariais, setDadosSalariais] = useState<DadosSalariais | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; tipo: 'ok' | 'erro' } | null>(null);
   const [showAddDia, setShowAddDia] = useState(false);
@@ -451,6 +457,14 @@ export default function EspelhoPage() {
                 <p className="text-xs text-slate-500">
                   {formatWorkedMinutes(totalMinutosTrabalhados)} trabalhadas de {horasMensuais}h mensais configuradas.
                 </p>
+                {dadosSalariais?.tipoContrato?.nome && (
+                  <p className="text-xs text-slate-500">
+                    Contrato:{' '}
+                    <span className="font-semibold text-slate-700">
+                      {dadosSalariais.tipoContrato.nome}
+                    </span>
+                  </p>
+                )}
                 <div className="h-2 bg-slate-100 rounded-full max-w-xs overflow-hidden">
                   <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${percentualSalario}%` }} />
                 </div>
@@ -560,7 +574,7 @@ export default function EspelhoPage() {
                               className={`p-2 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                                 r.faltou
                                   ? 'text-red-600 bg-red-50'
-                                  : 'text-slate-300 hover:text-red-600 hover:bg-red-50'
+                                  : 'text-red-500/70 hover:text-red-600 hover:bg-red-50'
                               }`}
                               title={r.faltou ? 'Remover falta' : 'Marcar falta'}
                               aria-label={r.faltou ? 'Remover falta' : 'Marcar falta'}
@@ -575,7 +589,7 @@ export default function EspelhoPage() {
                             className={`p-2 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                               r.feriado
                                 ? 'text-amber-600 bg-amber-50'
-                                : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'
+                                : 'text-amber-500/70 hover:text-amber-600 hover:bg-amber-50'
                             }`}
                             title={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}
                             aria-label={r.feriado ? 'Desmarcar feriado' : 'Marcar feriado'}

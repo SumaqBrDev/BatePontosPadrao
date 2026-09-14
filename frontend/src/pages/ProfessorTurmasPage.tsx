@@ -51,6 +51,14 @@ export default function ProfessorTurmasPage() {
   const pct = (t: TurmaDiario) =>
     t.totalAulas === 0 ? 0 : Math.round((t.aulasConcluidas / t.totalAulas) * 100);
 
+  const turmasPorDia = DIAS_SEMANA.map((nome, dia) => ({
+    nome,
+    dia,
+    turmas: turmas
+      .filter(turma => turma.diaSemana === dia)
+      .sort((a, b) => a.horarioInicio.localeCompare(b.horarioInicio)),
+  })).filter(grupo => grupo.turmas.length > 0);
+
   return (
     <AppShell title="Diário do Professor" subtitle="Acompanhe o progresso das suas turmas">
       <div className="max-w-3xl mx-auto space-y-4">
@@ -76,53 +84,73 @@ export default function ProfessorTurmasPage() {
             <p className="text-xs text-slate-400 mt-1">Quando uma turma for atribuída a você, ela aparecerá aqui.</p>
           </Card>
         ) : (
-          turmas.map(t => (
-            <Card
-              key={t.id}
-              className="p-5 hover:shadow-sm hover:border-slate-300 transition-all cursor-pointer"
-              onClick={() => navigate(`/professor/turmas/${t.id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  navigate(`/professor/turmas/${t.id}`);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              aria-label={`Abrir turma ${t.nome}`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="size-11 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary flex-shrink-0">
-                    <GraduationCap size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-slate-900 truncate">{t.nome}</p>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">
-                      {t.curso?.nome || 'Curso'}
-                      {t.diaSemana >= 0 && t.diaSemana <= 6 && ` · ${DIAS_SEMANA[t.diaSemana]}`}
-                      {t.horarioInicio && ` · ${String(t.horarioInicio).slice(0, 5)}`}
-                    </p>
-                    <div className="flex items-center gap-3 mt-2 text-xs font-medium text-slate-500">
-                      <span>{t.aulasConcluidas} de {t.totalAulas} aulas concluídas</span>
-                      <StatusPill tone={pct(t) === 100 ? 'green' : 'primary'}>
-                        {pct(t)}%
-                      </StatusPill>
-                    </div>
-                  </div>
+          <div className="space-y-6">
+            {turmasPorDia.map(grupo => (
+              <section key={grupo.dia} aria-labelledby={`dia-prof-${grupo.dia}`}>
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="inline-flex size-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <GraduationCap size={14} />
+                  </span>
+                  <h2 id={`dia-prof-${grupo.dia}`} className="text-xs font-bold uppercase tracking-widest text-primary">
+                    {grupo.nome}
+                    <span className="ml-2 font-normal normal-case tracking-normal text-slate-400">
+                      {grupo.turmas.length} turma{grupo.turmas.length !== 1 ? 's' : ''}
+                    </span>
+                  </h2>
+                  <div className="h-px flex-1 bg-primary/15" />
                 </div>
-                <ChevronRight size={16} className="text-slate-300 flex-shrink-0 mt-2" />
-              </div>
 
-              {/* Progress bar */}
-              <div className="mt-4 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${pct(t)}%` }}
-                />
-              </div>
-            </Card>
-          ))
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {grupo.turmas.map(t => (
+                    <Card
+                      key={t.id}
+                      className="cursor-pointer border-primary/20 p-5 transition-all hover:border-primary/30 hover:shadow-sm"
+                      onClick={() => navigate(`/professor/turmas/${t.id}`)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          navigate(`/professor/turmas/${t.id}`);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Abrir turma ${t.nome}`}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex size-10 flex-shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+                            <GraduationCap size={18} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">{t.nome}</p>
+                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                              {t.curso?.nome || 'Curso'}
+                              {t.horarioInicio && ` · ${String(t.horarioInicio).slice(0, 5)}`}
+                              {t.horarioFim && `-${String(t.horarioFim).slice(0, 5)}`}
+                            </p>
+                            <div className="mt-2 flex items-center gap-3 text-xs font-medium text-slate-500">
+                              <span>{t.aulasConcluidas} de {t.totalAulas} aulas concluídas</span>
+                              <StatusPill tone={pct(t) === 100 ? 'green' : 'primary'}>
+                                {pct(t)}%
+                              </StatusPill>
+                            </div>
+                          </div>
+                        </div>
+                        <ChevronRight size={16} className="mt-1 flex-shrink-0 text-slate-300" />
+                      </div>
+
+                      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${pct(t)}%` }}
+                        />
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         )}
 
         {!loading && turmas.length > 0 && (

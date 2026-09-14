@@ -391,7 +391,11 @@ export async function obterEspelho(req: Request, res: Response) {
   });
   const usuario = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    select: { salario: true, horasMensuais: true, tipoContrato: { select: { diasConfig: true } } },
+    select: {
+      salario: true,
+      horasMensuais: true,
+      tipoContrato: { select: { nome: true, diasConfig: true } },
+    },
   });
   const sabadoSimplificado = await sabadoSimplificadoDaEmpresa(req.usuario!.empresaId);
   const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(req.usuario!.empresaId);
