@@ -21,11 +21,11 @@ function formatarMoeda(valor: number) {
 
 function classificarDias(salario: SalarioMensalColaborador) {
   return [
-    { label: 'Completo', count: salario.diasCompletos, bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500' },
-    { label: 'Parcial', count: salario.diasParciais, bg: 'bg-amber-50', text: 'text-amber-700', dot: 'bg-amber-400' },
-    { label: 'Irregular', count: salario.diasIrregulares, bg: 'bg-red-50', text: 'text-red-700', dot: 'bg-red-500' },
-    { label: 'Falta', count: salario.diasFalta, bg: 'bg-slate-100', text: 'text-slate-700', dot: 'bg-slate-400' },
-    { label: 'Não lab.', count: salario.diasNaoLaborais, bg: 'bg-slate-50', text: 'text-slate-500', dot: 'bg-slate-300' },
+    { label: 'Completo', count: salario.diasCompletos, bg: 'bg-emerald-50', text: 'text-emerald-700' },
+    { label: 'Parcial', count: salario.diasParciais, bg: 'bg-amber-50', text: 'text-amber-700' },
+    { label: 'Irregular', count: salario.diasIrregulares, bg: 'bg-red-50', text: 'text-red-700' },
+    { label: 'Falta', count: salario.diasFalta, bg: 'bg-slate-100', text: 'text-slate-700' },
+    { label: 'Não lab.', count: salario.diasNaoLaborais, bg: 'bg-slate-50', text: 'text-slate-500' },
   ];
 }
 
@@ -158,50 +158,48 @@ export default function SalariosJornadaPage() {
                   </div>
                   <div className="space-y-4 p-5">
                     <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <p className="text-xs text-slate-500">Pagamento normal</p>
-                        <p className="font-semibold text-emerald-700">{formatarMoeda(salario.pagamentoNormal)}</p>
-                        <p className="text-xs text-slate-500">{formatarHoras(salario.horasNormaisMin)}</p>
+                      <div className="rounded-lg bg-emerald-50 px-3 py-2.5">
+                        <p className="text-xs font-medium text-emerald-700">Pagamento normal</p>
+                        <p className="mt-0.5 font-semibold text-emerald-800">{formatarMoeda(salario.pagamentoNormal)}</p>
+                        <p className="mt-0.5 text-xs text-emerald-700/80">{formatarHoras(salario.horasNormaisMin)}</p>
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-500">Horas efetivas</p>
-                        <p className="font-semibold text-slate-900">{formatarHoras(horasEfetivas)}</p>
-                        <p className="text-xs text-slate-500">de {salario.horasContratoMes || '∞'}h</p>
+                      <div className="rounded-lg bg-lime-50 px-3 py-2.5">
+                        <p className="text-xs font-medium text-lime-700">Horas efetivas</p>
+                        <p className="mt-0.5 font-semibold text-lime-900">{formatarHoras(horasEfetivas)}</p>
+                        <p className="mt-0.5 text-xs text-lime-700/80">de {salario.horasContratoMes || '∞'}h</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <p className="text-xs text-slate-500">Excedente não pago</p>
-                        <p className="font-semibold text-red-700">
+                      <div className="rounded-lg bg-red-50 px-3 py-2.5">
+                        <p className="text-xs font-medium text-red-700">Excedente não pago</p>
+                        <p className="mt-0.5 font-semibold text-red-800">
                           {formatarHoras(salario.horasExcedenteMin)} · {formatarMoeda(salario.valorExcedente)}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-500">Pagamento estimado</p>
-                        <p className="font-semibold text-primary">{formatarMoeda(salario.pagamentoTotal)}</p>
+                      <div className="rounded-lg bg-primary/[0.08] px-3 py-2.5">
+                        <p className="text-xs font-medium text-primary/80">Pagamento estimado</p>
+                        <p className="mt-0.5 font-semibold text-primary">{formatarMoeda(salario.pagamentoTotal)}</p>
                       </div>
-                    </div>
-
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                      <strong>Horas extras: {formatarHoras(salario.horasExtrasMin)} · {formatarMoeda(salario.pagamentoExtras)}</strong>
-                      <br />
-                      <span className="font-medium">Referência apenas — a empresa não paga horas extras.</span>
                     </div>
 
                     <div className="border-t border-slate-100 pt-3">
                       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Classificação dos dias
                       </p>
-                      <div className="grid grid-cols-5 gap-1">
-                        {classificarDias(salario).map(({ label, count, bg, text, dot }) => (
-                          <div key={label} className={`${bg} ${text} rounded p-2 text-center`}>
-                            <span className={`mb-1 inline-block size-2 rounded-full ${dot}`} />
-                            <p className="text-[10px] font-medium leading-tight">{label}</p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                        {classificarDias(salario).map(({ label, count, bg, text }) => (
+                          <div key={label} className={`${bg} ${text} flex items-center justify-between rounded-lg px-2.5 py-2 sm:block sm:text-center`}>
+                            <p className="text-[11px] font-medium leading-tight">{label}</p>
                             <p className="text-sm font-bold tabular-nums">{count}</p>
                           </div>
                         ))}
                       </div>
+                    </div>
+
+                    <div className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                      <strong>Horas extras: {formatarHoras(salario.horasExtrasMin)} · {formatarMoeda(salario.pagamentoExtras)}</strong>
+                      <p className="mt-0.5 font-medium text-amber-800">Referência apenas. A empresa não paga horas extras.</p>
                     </div>
                   </div>
                 </Card>
