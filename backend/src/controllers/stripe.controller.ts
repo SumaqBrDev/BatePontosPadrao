@@ -344,17 +344,20 @@ export async function obterStatusAssinatura(req: Request, res: Response) {
     periodEnd = assinatura.currentPeriodEnd;
   }
 
+  // free_forever overrides any stored subscription status — never show trial/billing banners
+  const effectiveStatus = billingMode === 'free_forever' ? 'free_forever' : assinatura.status;
+
   return res.json({
     sucesso: true,
     dados: {
-      status: assinatura.status,
-      trialEndsAt: assinatura.trialEndsAt,
+      status: effectiveStatus,
+      trialEndsAt: billingMode === 'free_forever' ? null : assinatura.trialEndsAt,
       currentPeriodStart: assinatura.currentPeriodStart,
       currentPeriodEnd: assinatura.currentPeriodEnd,
       cancelAtPeriodEnd: assinatura.cancelAtPeriodEnd,
       canceledAt: assinatura.canceledAt,
-      daysRemaining,
-      periodEnd,
+      daysRemaining: billingMode === 'free_forever' ? null : daysRemaining,
+      periodEnd: billingMode === 'free_forever' ? null : periodEnd,
       billingMode,
       stripeCustomerId: assinatura.stripeCustomerId,
       stripeSubscriptionId: assinatura.stripeSubscriptionId,
