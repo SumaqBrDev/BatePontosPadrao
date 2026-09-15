@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { Card, Spinner, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Download, ChevronLeft, ChevronRight, PlusCircle, X, Pencil, Check, Sun, CalendarOff } from 'lucide-react';
 
@@ -382,6 +383,7 @@ export default function EspelhoPage() {
       )}
 
       <div className="max-w-3xl mx-auto space-y-5">
+        <PageHeader title="Espelho de Ponto" description="Registros e acompanhamento do período." />
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <button onClick={() => navigate(-1)} className={btnOutline}>

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import { Users, Clock, AlertTriangle, TrendingUp, ChevronRight, ChevronLeft, UserCog, Palette, BookOpen, GraduationCap, Briefcase, Calendar, AlertCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { Card, StatusPill, MetricCard, SectionHeading, quickActionPrimaryCls, thCls } from '../components/ui';
 
 interface ResumoItem {
@@ -109,6 +110,7 @@ export default function DashboardAdmin() {
       title={empresaInfo?.nome || 'Painel Administrativo'}
       subtitle={`Visão geral · ${mesNome} ${ano}`}
     >
+      <PageHeader title="Painel Administrativo" description="Visão geral e acompanhamento da equipe." />
       <div className="space-y-6">
         {logado?.alerta?.tipo === 'grace_period_admin' && (
           <div className="bg-red-50 border border-red-300 rounded-xl p-4 flex items-start gap-3" role="alert">

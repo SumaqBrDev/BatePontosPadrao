@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { Card, Spinner, btnOutline, StatusPill } from '../components/ui';
 import { BookOpen, ChevronRight, GraduationCap } from 'lucide-react';
 
@@ -61,6 +62,7 @@ export default function ProfessorTurmasPage() {
 
   return (
     <AppShell title="Diário do Professor" subtitle="Acompanhe o progresso das suas turmas">
+      <PageHeader title="Diário do Professor" description="Acompanhe o progresso das suas turmas." />
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">

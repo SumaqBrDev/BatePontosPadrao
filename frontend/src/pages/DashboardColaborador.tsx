@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { Card } from '../components/ui';
 import { Fingerprint, Coffee, CornerDownLeft, Timer, AlertTriangle } from 'lucide-react';
 
@@ -139,6 +140,7 @@ export default function DashboardColaborador() {
       )}
 
       <div className="max-w-md mx-auto space-y-5">
+        <PageHeader title="Meu Ponto" description="Registro de ponto." />
         {usuario?.alerta?.tipo === 'grace_period_colaborador' && (
           <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3" role="status">
             <AlertTriangle size={22} className="text-amber-600 shrink-0 mt-0.5" />

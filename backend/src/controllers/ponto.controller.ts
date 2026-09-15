@@ -203,7 +203,9 @@ export function calcularTotaisERegistro(
       false,
     );
     const minutos = paraMinutos(total);
-    const status = minutos >= cargaHorariaMinutos - toleranciaMinutos ? 'verde' : 'amarelo';
+    // Mantido por compatibilidade de API; não reduz a jornada mínima para status verde.
+    void toleranciaMinutos;
+    const status = minutos >= cargaHorariaMinutos ? 'verde' : 'amarelo';
     return { status, totalTrabalhado: total, tempoAlmoco: null, horasExtras: paraHHMM(minutos - cargaHorariaMinutos) };
   }
 
@@ -222,16 +224,18 @@ export function calcularTotaisERegistro(
     ? [registro.horaEntrada, registro.saidaAlmoco, registro.retornoAlmoco, registro.horaSaida].filter(Boolean).length
     : [registro.horaEntrada, registro.horaSaida].filter(Boolean).length;
 
+  const almoco = diffHoras(registro.saidaAlmoco, registro.retornoAlmoco);
   let status: 'verde' | 'amarelo' | 'vermelho' | 'incompleto' = 'incompleto';
   if (marcasPresentes === 0) {
     status = 'incompleto';
   } else if (marcasPresentes < marcasRequeridas) {
     status = 'vermelho';
+  } else if (descontaAlmoco && paraMinutos(almoco) < 60) {
+    status = 'amarelo';
   } else {
-    status = minutosTrabalhados >= cargaHorariaMinutos - toleranciaMinutos ? 'verde' : 'amarelo';
+    status = minutosTrabalhados >= cargaHorariaMinutos ? 'verde' : 'amarelo';
   }
 
-  const almoco = diffHoras(registro.saidaAlmoco, registro.retornoAlmoco);
   return {
     status,
     totalTrabalhado,

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CreditCard, Calendar, AlertCircle, CheckCircle, Loader2, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, StatusPill, btnPrimary, btnOutline, btnDanger } from '../components/ui';
 import api from '../services/api';
 
@@ -140,7 +141,8 @@ export default function SubscriptionPage() {
   if (loading) {
     return (
       <AppShell title="Assinatura" subtitle="Plano e faturamento">
-        <div className="flex justify-center py-20">
+      <PageHeader title="Assinatura" description="Plano e faturamento." />
+      <div className="flex justify-center py-20">
           <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
       </AppShell>
@@ -150,7 +152,8 @@ export default function SubscriptionPage() {
   if (status?.billingMode === 'free_forever') {
     return (
       <AppShell title="Assinatura" subtitle="Plano e faturamento">
-        <div className="max-w-3xl mx-auto space-y-6">
+      <PageHeader title="Assinatura" description="Plano e faturamento." />
+      <div className="max-w-3xl mx-auto space-y-6">
           <BackButton to="/admin" label="Voltar ao Dashboard" />
           <Card className="p-8 text-center">
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-emerald-50">
@@ -190,6 +193,7 @@ export default function SubscriptionPage() {
 
   return (
     <AppShell title="Assinatura" subtitle="Plano e faturamento">
+      <PageHeader title="Assinatura" description="Plano e faturamento." />
       <div className="max-w-3xl mx-auto space-y-6">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 

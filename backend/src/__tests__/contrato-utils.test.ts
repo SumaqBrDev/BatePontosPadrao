@@ -20,10 +20,10 @@ describe('contratoUtils', () => {
   it('classifica dias não laborais, faltas, parciais, irregulares e completos', () => {
     const monday = new Date('2026-09-14T12:00:00Z');
     const completo = {
-      horaEntrada: new Date(),
-      saidaAlmoco: new Date(),
-      retornoAlmoco: new Date(),
-      horaSaida: new Date(),
+      horaEntrada: new Date('2026-09-14T08:00:00Z'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00Z'),
+      retornoAlmoco: new Date('2026-09-14T13:00:00Z'),
+      horaSaida: new Date('2026-09-14T17:00:00Z'),
       totalTrabalhado: '08:00',
       faltou: false,
     };
@@ -34,19 +34,46 @@ describe('contratoUtils', () => {
     expect(classificarDia(completo, fulltime, monday)).toBe('completo');
   });
 
-  it('classifica como completo dentro da tolerância configurável', () => {
+  it('classifica sete horas e cinquenta e nove minutos como irregular, sem aplicar tolerância ao completo', () => {
     const monday = new Date('2026-09-14T12:00:00Z');
     const registro = {
-      horaEntrada: new Date(),
-      saidaAlmoco: new Date(),
-      retornoAlmoco: new Date(),
-      horaSaida: new Date(),
-      totalTrabalhado: '07:50',
+      horaEntrada: new Date('2026-09-14T08:00:00Z'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00Z'),
+      retornoAlmoco: new Date('2026-09-14T13:00:00Z'),
+      horaSaida: new Date('2026-09-14T17:00:00Z'),
+      totalTrabalhado: '07:59',
       faltou: false,
     };
 
-    expect(classificarDia(registro, fulltime, monday, 10)).toBe('completo');
-    expect(classificarDia(registro, fulltime, monday, 5)).toBe('irregular');
+    expect(classificarDia(registro, fulltime, monday, 10)).toBe('irregular');
+  });
+
+  it('classifica almoço inferior a sessenta minutos como irregular mesmo com jornada suficiente', () => {
+    const monday = new Date('2026-09-14T12:00:00Z');
+    const registro = {
+      horaEntrada: new Date('2026-09-14T08:00:00Z'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00Z'),
+      retornoAlmoco: new Date('2026-09-14T12:59:00Z'),
+      horaSaida: new Date('2026-09-14T17:59:00Z'),
+      totalTrabalhado: '09:00',
+      faltou: false,
+    };
+
+    expect(classificarDia(registro, fulltime, monday)).toBe('irregular');
+  });
+
+  it('permite classificação completa com almoço de exatamente sessenta minutos', () => {
+    const monday = new Date('2026-09-14T12:00:00Z');
+    const registro = {
+      horaEntrada: new Date('2026-09-14T08:00:00Z'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00Z'),
+      retornoAlmoco: new Date('2026-09-14T13:00:00Z'),
+      horaSaida: new Date('2026-09-14T18:00:00Z'),
+      totalTrabalhado: '09:00',
+      faltou: false,
+    };
+
+    expect(classificarDia(registro, fulltime, monday)).toBe('completo');
   });
 
   it('does not subtract lunch when the contract does not require it', () => {

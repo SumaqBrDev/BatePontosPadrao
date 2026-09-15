@@ -3,6 +3,7 @@ import { ClipboardList, Clock, Clock3, Hourglass, Pencil, Plus, Trash2 } from 'l
 import type { ReactNode } from 'react';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, Modal, Spinner, btnDanger, btnOutline, btnPrimary, inputCls, labelCls } from '../components/ui';
 import { useAuth } from '../contexts/useAuth';
 import type { TipoContrato, TipoContratoBase } from '../types/contrato';
@@ -219,6 +220,7 @@ export default function TiposContratoPage() {
         </Modal>
       )}
       <div className="space-y-5">
+        <PageHeader title="Tipos de Contrato" description="Modelos de jornada e configuração de dias." />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BackButton to="/admin" label="Voltar ao Dashboard" />
           <button type="button" onClick={() => setFormTarget(null)} className={btnPrimary}><Plus size={16} /> Novo tipo de contrato</button>

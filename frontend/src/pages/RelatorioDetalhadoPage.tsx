@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, SkeletonBlock, SkeletonCard, StatusPill, Modal, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Download, ChevronLeft, ChevronRight, CalendarPlus, Sun, CalendarOff, Check } from 'lucide-react';
 
@@ -368,6 +369,7 @@ export default function RelatorioDetalhadoPage() {
       )}
 
       <div className="max-w-4xl mx-auto space-y-5">
+        <PageHeader title="Relatório Detalhado" description="Acompanhamento de jornada e registros." />
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <BackButton label="Voltar" />

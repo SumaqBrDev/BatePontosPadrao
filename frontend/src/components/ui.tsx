@@ -38,6 +38,26 @@ export const btnOutlineSm =
 /* ------------------------------------------------------------------ */
 /* BackButton — standardized return navigation                         */
 /* ------------------------------------------------------------------ */
+export const btnLight =
+  'inline-flex items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/20 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-primary';
+
+export function PageHeader({ title, description, icon, action, className = '' }: { title: React.ReactNode; description?: React.ReactNode; icon?: React.ReactNode; action?: React.ReactNode; className?: string }) {
+  return (
+    <section className={`overflow-hidden rounded-2xl bg-slate-950 px-5 py-5 text-white shadow-[0_18px_35px_rgba(15,23,42,0.18)] sm:px-6 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          {icon && <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">{icon}</span>}
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">{title}</h2>
+            {description && <p className="mt-1 text-sm text-slate-300">{description}</p>}
+          </div>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+    </section>
+  );
+}
+
 export function BackButton({
   to,
   label = 'Voltar',

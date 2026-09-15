@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, StatusPill, Modal, inputCls, labelCls, btnPrimary, Spinner } from '../components/ui';
 import { Plus, Briefcase, Pencil, Trash2, Save, Shield } from 'lucide-react';
 
@@ -51,6 +52,7 @@ export default function CargosPage() {
 
   return (
     <AppShell title="Cargos" subtitle="Funções da equipe">
+      <PageHeader title="Cargos" description="Funções e responsabilidades da equipe." />
       <div className="space-y-5">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 

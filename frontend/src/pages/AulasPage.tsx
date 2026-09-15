@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Plus, BookOpen, Pencil, Trash2, Save, GraduationCap, FileSpreadsheet, Upload } from 'lucide-react';
 
@@ -58,6 +59,7 @@ export default function AulasPage() {
       title={curso?.nome || 'Aulas do Curso'}
       subtitle={curso ? `Curso · ${curso.aulas.length} aula${curso.aulas.length !== 1 ? 's' : ''}` : 'Carregando...'}
     >
+      <PageHeader title="Aulas do Curso" description="Gestão de aulas e professores." />
       <div className="space-y-6">
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">

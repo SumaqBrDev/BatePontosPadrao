@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Avatar, StatusPill, Modal, Card, inputCls, labelCls, btnPrimary, btnOutlineSm, Spinner } from '../components/ui';
 import { UserPlus, Search, KeyRound, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import { maskCPFInput } from '../utils/cpf';
@@ -694,6 +695,7 @@ export default function GestaoUsuariosPage() {
       )}
 
       <div className="space-y-5">
+        <PageHeader title="Equipe" description="Usuários, acessos e senhas." />
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 
         {/* Search + actions */}

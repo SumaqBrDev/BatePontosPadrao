@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, inputCls, labelCls, btnPrimary, btnOutline, Spinner } from '../components/ui';
 import { Save, Palette, Clock, Globe, Upload, Trash2 } from 'lucide-react';
 
@@ -165,6 +166,7 @@ export default function EmpresaConfigPage() {
       title="Configurações da Empresa"
       subtitle={config?.nome || 'Marca, horários e informações'}
     >
+      <PageHeader title="Configurações da Empresa" description="Marca, horários e informações." />
       <div className="space-y-6 pb-24">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 

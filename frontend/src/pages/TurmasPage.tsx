@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary } from '../components/ui';
 import { Plus, GraduationCap, Pencil, Save, LockKeyhole, CalendarDays, Clock3, Trash2 } from 'lucide-react';
 
@@ -68,6 +69,7 @@ export default function TurmasPage() {
 
   return (
     <AppShell title="Turmas" subtitle="Agrupamento de alunos por curso e professor">
+      <PageHeader title="Turmas" description="Organização de cursos, professores e alunos." />
       <div className="space-y-4">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 

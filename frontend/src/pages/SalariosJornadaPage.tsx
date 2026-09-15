@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { Card, SectionHeading } from '../components/ui';
 import api from '../services/api';
 import type { SalarioMensalColaborador } from '../types/contrato';
@@ -78,6 +79,7 @@ export default function SalariosJornadaPage() {
 
   return (
     <AppShell title="Salários e Jornada" subtitle={`Referência de pagamento para ${mesNome} ${ano}`}>
+      <PageHeader title="Salários e Jornada" description="Referência de pagamento e jornada." />
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SectionHeading

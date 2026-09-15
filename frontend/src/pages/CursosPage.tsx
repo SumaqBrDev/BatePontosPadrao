@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, Modal, Spinner, inputCls, labelCls, btnPrimary, btnOutline } from '../components/ui';
 import { Plus, BookOpen, ChevronRight, Pencil, Save, FileSpreadsheet, Upload, Trash2 } from 'lucide-react';
 
@@ -53,6 +54,7 @@ export default function CursosPage() {
 
   return (
     <AppShell title="Cursos" subtitle="Cadastro de cursos e aulas">
+      <PageHeader title="Cursos" description="Cadastro de cursos e aulas." />
       <div className="space-y-4">
         <BackButton to="/admin" label="Voltar ao Dashboard" />
 

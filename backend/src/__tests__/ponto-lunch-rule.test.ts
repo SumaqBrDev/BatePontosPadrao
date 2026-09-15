@@ -31,7 +31,7 @@ describe('ponto lunch rule', () => {
     expect(calcularTotaisERegistro(registro(), 1, 'America/Sao_Paulo', false, 480, true).status).toBe('vermelho');
   });
 
-  it('marks a day as irregular when required stamps exist but worked time is below tolerance', () => {
+  it('marks a day as irregular when required stamps exist but worked time is below contract minutes', () => {
     const result = calcularTotaisERegistro(registro({
       horaSaida: new Date('2026-09-14T16:45:00-03:00'),
       saidaAlmoco: new Date('2026-09-14T12:00:00-03:00'),
@@ -42,14 +42,36 @@ describe('ponto lunch rule', () => {
     expect(result.status).toBe('amarelo');
   });
 
-  it('marks a day as complete when worked time is inside the configured tolerance', () => {
+  it('marks seven hours and fifty-nine minutes as irregular without applying tolerance to complete status', () => {
     const result = calcularTotaisERegistro(registro({
-      horaSaida: new Date('2026-09-14T16:50:00-03:00'),
+      horaSaida: new Date('2026-09-14T16:59:00-03:00'),
       saidaAlmoco: new Date('2026-09-14T12:00:00-03:00'),
       retornoAlmoco: new Date('2026-09-14T13:00:00-03:00'),
     }), 1, 'America/Sao_Paulo', false, 480, true, 10);
 
-    expect(result.totalTrabalhado).toBe('07:50');
+    expect(result.totalTrabalhado).toBe('07:59');
+    expect(result.status).toBe('amarelo');
+  });
+
+  it('marks a short lunch as irregular even when worked time exceeds the contract', () => {
+    const result = calcularTotaisERegistro(registro({
+      horaSaida: new Date('2026-09-14T18:59:00-03:00'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00-03:00'),
+      retornoAlmoco: new Date('2026-09-14T12:59:00-03:00'),
+    }), 1, 'America/Sao_Paulo', false, 480, true);
+
+    expect(result.totalTrabalhado).toBe('10:00');
+    expect(result.status).toBe('amarelo');
+  });
+
+  it('marks a day as complete with exactly sixty minutes of lunch and the contracted duration', () => {
+    const result = calcularTotaisERegistro(registro({
+      horaSaida: new Date('2026-09-14T17:00:00-03:00'),
+      saidaAlmoco: new Date('2026-09-14T12:00:00-03:00'),
+      retornoAlmoco: new Date('2026-09-14T13:00:00-03:00'),
+    }), 1, 'America/Sao_Paulo', false, 480, true);
+
+    expect(result.totalTrabalhado).toBe('08:00');
     expect(result.status).toBe('verde');
   });
 });

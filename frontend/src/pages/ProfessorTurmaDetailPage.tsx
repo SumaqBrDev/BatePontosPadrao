@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import { BackButton, Card, Spinner, btnPrimary, StatusPill } from '../components/ui';
 import { BookOpen, Check, Lock } from 'lucide-react';
 
@@ -145,7 +146,8 @@ export default function ProfessorTurmaDetailPage() {
         </div>
       )}
 
-      <div className="max-w-3xl mx-auto space-y-5">
+      <div className="max-w-5xl mx-auto space-y-5">
+        <PageHeader title="Diário da Turma" description="Acompanhamento das aulas da turma." />
         {/* Action row */}
         <div className="flex items-center justify-between gap-3">
           <BackButton to="/professor" label="Voltar às Turmas" />

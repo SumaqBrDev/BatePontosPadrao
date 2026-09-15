@@ -50,6 +50,12 @@ function tempoParaMinutos(valor: string | null | undefined): number {
   return (Number.isFinite(horas) ? horas : 0) * 60 + (Number.isFinite(minutos) ? minutos : 0);
 }
 
+function intervaloEmMinutos(inicio: Date | null | undefined, fim: Date | null | undefined): number {
+  if (!inicio || !fim) return 0;
+  const intervalo = fim.getTime() - inicio.getTime();
+  return Number.isFinite(intervalo) && intervalo > 0 ? Math.floor(intervalo / 60_000) : 0;
+}
+
 export function classificarDia(
   registro: RegistroParaClassificacao,
   diasConfig: Record<string, number>,
@@ -65,7 +71,13 @@ export function classificarDia(
     && (!temAlmocoObrigatorio || Boolean(registro.saidaAlmoco && registro.retornoAlmoco));
   if (!temMarcacoesObrigatorias) return 'parcial';
 
-  return tempoParaMinutos(registro.totalTrabalhado) >= horasContrato * 60 - toleranciaMinutos
+  if (temAlmocoObrigatorio && intervaloEmMinutos(registro.saidaAlmoco, registro.retornoAlmoco) < 60) {
+    return 'irregular';
+  }
+
+  // A tolerância continua compatível com a API, mas não reduz a jornada mínima para completo.
+  void toleranciaMinutos;
+  return tempoParaMinutos(registro.totalTrabalhado) >= horasContrato * 60
     ? 'completo'
     : 'irregular';
 }
