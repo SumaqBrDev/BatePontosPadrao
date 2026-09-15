@@ -480,7 +480,7 @@ export default function EspelhoPage() {
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: 'Completos',   value: completos,   cls: 'bg-primary/10 border-primary/20 text-primary' },
-            { label: 'Parciais',    value: incompletos, cls: 'bg-amber-50 border-amber-200 text-amber-700' },
+            { label: 'Parciais',    value: incompletos, cls: 'bg-amber-600 border-amber-600 text-white' },
             { label: 'Irregulares', value: problemas,   cls: 'bg-red-50 border-red-200 text-red-700' },
           ].map(c => (
             <div key={c.label} className={`flex flex-col items-center p-4 rounded-xl border ${c.cls}`}>
@@ -525,7 +525,7 @@ export default function EspelhoPage() {
                           {/* WU3 — chips de status: Feriado/Faltou */}
                           <span className="flex flex-wrap gap-1 mt-1">
                             {r.feriado && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-amber-50 text-amber-700 border-amber-200">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-600 text-white">
                                 Feriado
                               </span>
                             )}

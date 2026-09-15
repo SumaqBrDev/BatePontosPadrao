@@ -211,7 +211,7 @@ export default function TiposContratoPage() {
           <div className="space-y-4 p-6">
             {deleteError && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700" role="alert">{deleteError}</div>}
             <p className="text-sm text-slate-600">Deseja desativar o tipo de contrato <strong className="text-slate-900">{deleteTarget.nome}</strong>?</p>
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Se houver colaboradores ativos atribuídos, a exclusão será bloqueada e os nomes serão mostrados aqui para que sejam reatribuídos primeiro.</p>
+            <p className="rounded-lg border border-amber-600 bg-amber-600 text-white p-3 text-xs">Se houver colaboradores ativos atribuídos, a exclusão será bloqueada e os nomes serão mostrados aqui para que sejam reatribuídos primeiro.</p>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => { setDeleteTarget(null); setDeleteError(''); }} className={btnOutline}>Cancelar</button>
               <button type="button" onClick={() => void excluir()} disabled={deleting} className={btnDanger}>{deleting ? <Spinner className="size-4" /> : 'Desativar'}</button>

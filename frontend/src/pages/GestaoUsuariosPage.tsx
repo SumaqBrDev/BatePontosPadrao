@@ -668,7 +668,7 @@ export default function GestaoUsuariosPage() {
               Tem certeza que deseja eliminar{' '}
               <span className="font-semibold text-slate-900">{eliminarTarget.nomeCompleto}</span>?
             </p>
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <p className="text-xs text-white bg-amber-600 rounded-lg p-3">
               O colaborador não conseguirá mais fazer login. O histórico de pontos é preservado por exigência da LGPD.
               Esta ação é <strong>irreversível</strong> pelo painel de administração.
             </p>

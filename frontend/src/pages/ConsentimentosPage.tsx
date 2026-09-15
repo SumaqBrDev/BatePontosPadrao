@@ -156,13 +156,13 @@ export default function ConsentimentosPage() {
         )}
 
         {acaoErro && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
+          <div className="rounded-xl bg-amber-600 p-3 text-sm text-white flex items-center gap-2">
             <AlertCircle size={16} /> {acaoErro}
           </div>
         )}
 
         {status?.consentimentoObrigatorioPendente && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 flex items-center justify-between gap-3">
+          <div className="rounded-xl bg-amber-600 p-4 text-sm text-white flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               <AlertCircle size={16} /> Há documentos obrigatórios com nova versão aguardando
               aceite.

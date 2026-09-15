@@ -199,9 +199,9 @@ export default function SalariosJornadaPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                    <div className="rounded-lg bg-amber-600 px-3 py-2.5 text-xs text-white">
                       <strong>Horas extras: {formatarHoras(salario.horasExtrasMin)} · {formatarMoeda(salario.pagamentoExtras)}</strong>
-                      <p className="mt-0.5 font-medium text-amber-800">Referência apenas. A empresa não paga horas extras.</p>
+                      <p className="mt-0.5 font-medium text-white/80">Referência apenas. A empresa não paga horas extras.</p>
                     </div>
                   </div>
                 </Card>

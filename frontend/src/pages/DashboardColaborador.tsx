@@ -142,11 +142,11 @@ export default function DashboardColaborador() {
       <div className="max-w-md mx-auto space-y-5">
         <PageHeader title="Meu Ponto" description="Registro de ponto." />
         {usuario?.alerta?.tipo === 'grace_period_colaborador' && (
-          <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3" role="status">
-            <AlertTriangle size={22} className="text-amber-600 shrink-0 mt-0.5" />
+          <div className="bg-amber-600 border border-amber-300 rounded-xl p-4 flex items-start gap-3" role="status">
+            <AlertTriangle size={22} className="text-white shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-amber-800">Informação importante</p>
-              <p className="text-xs text-amber-700 mt-1">
+              <p className="text-sm font-semibold text-white">Informação importante</p>
+              <p className="text-xs text-white/80 mt-1">
                 As condições de uso desta empresa foram atualizadas. Por favor, notifique o seu administrador
                 para que regularize a situação em até{' '}
                 <strong>{usuario.alerta.diasRestantes} dia{usuario.alerta.diasRestantes !== 1 ? 's' : ''}</strong>.

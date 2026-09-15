@@ -141,7 +141,7 @@ export type AccentTone = 'blue' | 'emerald' | 'amber' | 'violet' | 'red' | 'slat
 const ACCENT_CHIP: Record<AccentTone, string> = {
   blue: 'bg-primary/10 text-primary',
   emerald: 'bg-emerald-50 text-emerald-600',
-  amber: 'bg-amber-50 text-amber-600',
+  amber: 'bg-amber-600 text-white',
   violet: 'bg-violet-50 text-violet-600',
   red: 'bg-red-50 text-red-600',
   slate: 'bg-slate-100 text-slate-500',
@@ -159,7 +159,7 @@ const ACCENT_BORDER: Record<AccentTone, string> = {
 const ACCENT_SURFACE: Record<AccentTone, string> = {
   blue: 'bg-primary/[0.08] border-primary/25',
   emerald: 'bg-emerald-50/90 border-emerald-200',
-  amber: 'bg-amber-50/90 border-amber-200',
+  amber: 'bg-amber-500/[0.12] border-amber-400',
   violet: 'bg-violet-50/90 border-violet-200',
   red: 'bg-red-50/90 border-red-200',
   slate: 'bg-slate-50/90 border-slate-200',
@@ -272,7 +272,7 @@ type PillTone = 'primary' | 'green' | 'amber' | 'red' | 'neutral' | 'purple';
 const PILL_TONES: Record<PillTone, string> = {
   primary: 'bg-primary/10 text-primary border-primary/25',
   green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-700 border-amber-200',
+  amber: 'bg-amber-600 text-white border-amber-600',
   red: 'bg-red-50 text-red-700 border-red-200',
   neutral: 'bg-slate-100 text-slate-600 border-slate-200',
   purple: 'bg-violet-50 text-violet-700 border-violet-200',
