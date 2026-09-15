@@ -179,7 +179,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function AppShell({
   title,
-  subtitle,
+  subtitle: _subtitle, // eslint-disable-line @typescript-eslint/no-unused-vars
   children,
 }: {
   title?: React.ReactNode;
@@ -227,11 +227,11 @@ export default function AppShell({
 
       {/* Main column */}
       <div className="lg:pl-64 flex flex-col min-h-screen">
-        {/* Compact top utility row */}
-        <header className="sticky top-0 z-20 bg-white/85 backdrop-blur border-b border-slate-200">
-          <div className="flex items-center gap-3 px-4 sm:px-6 h-14">
+        {/* Mobile-only top utility bar — desktop nav is the sidebar */}
+        <header className="lg:hidden sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200">
+          <div className="flex items-center gap-3 px-4 h-14">
             <button
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+              className="p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
               onClick={() => setMenuOpen(true)}
               aria-label="Abrir menu de navegação"
               aria-expanded={menuOpen}
@@ -241,13 +241,10 @@ export default function AppShell({
             </button>
             <div className="min-w-0 flex-1">
               {title && (
-                <h1 className="text-base font-semibold text-slate-900 truncate leading-tight">{title}</h1>
+                <p className="text-sm font-semibold text-slate-700 truncate">{title}</p>
               )}
-              {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
             </div>
-            <div className="hidden sm:flex items-center gap-2">
-              <StatusPill tone="primary">{usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Admin' : usuario?.tipo === 'professor' ? 'Professor' : 'Colaborador'}</StatusPill>
-            </div>
+            <StatusPill tone="primary">{usuario?.tipo === 'super_admin' ? 'Super Admin' : usuario?.tipo === 'administrador' ? 'Admin' : usuario?.tipo === 'professor' ? 'Professor' : 'Colaborador'}</StatusPill>
           </div>
         </header>
 
