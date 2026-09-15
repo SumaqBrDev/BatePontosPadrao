@@ -43,6 +43,7 @@ model ConfiguracaoEmpresa {
   cargaHorariaDiaria Int      @default(480) @map("carga_horaria_diaria")
   tempoAlmocoMaximo  Int      @default(60) @map("tempo_almoco_maximo")
   sabadoSimplificado Boolean  @default(true) @map("sabado_simplificado")
+  toleranciaMinutos  Int      @default(10) @map("tolerancia_minutos")
   fusoHorario        String   @default("America/Sao_Paulo") @map("fuso_horario")
   criadoEm           DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
   atualizadoEm       DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)

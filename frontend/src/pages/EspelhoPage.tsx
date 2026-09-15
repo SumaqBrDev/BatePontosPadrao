@@ -43,8 +43,8 @@ interface DadosSalariais {
 
 const STATUS_CONFIG = {
   verde:      { dot: 'bg-primary',  label: 'Completo', hint: 'Jornada registrada e concluída.' },
-  amarelo:    { dot: 'bg-amber-400',  label: 'Parcial', hint: 'Há marcações obrigatórias pendentes.' },
-  vermelho:   { dot: 'bg-red-500',    label: 'Irregular', hint: 'As horas registradas não atendem à jornada.' },
+  amarelo:    { dot: 'bg-amber-400',  label: 'Irregular', hint: 'As horas registradas não atendem à jornada.' },
+  vermelho:   { dot: 'bg-red-500',    label: 'Parcial', hint: 'Há marcações obrigatórias pendentes.' },
   incompleto: { dot: 'bg-slate-400',  label: 'Pendente', hint: 'Registro ainda não possui classificação contratual.' },
 };
 

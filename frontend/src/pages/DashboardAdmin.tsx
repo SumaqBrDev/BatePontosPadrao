@@ -13,8 +13,8 @@ interface ResumoItem {
   tipo: string;
   totalDias: number;
   completos: number;
-  incompletos: number;
-  problemas: number;
+  parciais: number;
+  irregulares: number;
 }
 
 interface EmpresaInfo {
@@ -78,7 +78,7 @@ export default function DashboardAdmin() {
   useEffect(() => { carregar(mes, ano); }, [carregar, mes, ano]);
 
   const totalCompletos = relatorio.reduce((s, r) => s + r.completos, 0);
-  const totalProblemas = relatorio.reduce((s, r) => s + r.problemas, 0);
+  const totalIrregulares = relatorio.reduce((s, r) => s + r.irregulares, 0);
 
   const mesAtualNum = hoje.getMonth() + 1;
   const anoAtualNum = hoje.getFullYear();
@@ -214,7 +214,7 @@ export default function DashboardAdmin() {
           />
           <MetricCard
             label="Irregulares"
-            value={totalProblemas}
+            value={totalIrregulares}
             sub="no período"
             icon={<AlertTriangle size={18} />}
             tone="amber"
@@ -384,13 +384,13 @@ export default function DashboardAdmin() {
                       <td className="p-4 text-center">
                         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700">
                           <span className="size-1.5 rounded-full bg-amber-500" />
-                          {r.incompletos}
+                          {r.parciais}
                         </span>
                       </td>
                       <td className="p-4 text-center">
                         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700">
                           <span className="size-1.5 rounded-full bg-red-500" />
-                          {r.problemas}
+                          {r.irregulares}
                         </span>
                       </td>
                       <td className="p-4 pr-6 text-slate-400 group-hover:text-slate-600 transition-colors text-right">

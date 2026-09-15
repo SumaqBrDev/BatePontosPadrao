@@ -44,6 +44,11 @@ export default function CargosPage() {
     }
   };
 
+  const grupos = [
+    { key: 'protegidos', label: 'Protegidos', icon: <Shield size={14} />, items: cargos.filter(cargo => cargo.isProtegido) },
+    { key: 'personalizados', label: 'Personalizados', icon: <Briefcase size={14} />, items: cargos.filter(cargo => !cargo.isProtegido) },
+  ].filter(grupo => grupo.items.length > 0);
+
   return (
     <AppShell title="Cargos" subtitle="Funções da equipe">
       <div className="space-y-5">
@@ -61,46 +66,71 @@ export default function CargosPage() {
         {loading ? (
           <div className="flex justify-center py-20"><Spinner /></div>
         ) : cargos.length === 0 ? (
-          <div className="text-center py-20">
+          <Card className="text-center py-16">
             <Briefcase size={40} className="mx-auto mb-4 text-slate-300" />
-            <p className="text-slate-500 font-medium text-sm">Nenhum cargo cadastrado</p>
-          </div>
+            <p className="text-slate-500 font-semibold text-sm">Nenhum cargo cadastrado</p>
+            <p className="text-xs text-slate-400 mt-2">Crie cargos personalizados para organizar a equipe.</p>
+          </Card>
         ) : (
-          <div className="space-y-3">
-            {cargos.map(cargo => (
-              <Card key={cargo.id} className={`p-5 border-l-4 ${cargo.isProtegido ? 'border-l-amber-500' : 'border-l-emerald-500'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="size-11 rounded-lg flex items-center justify-center text-white font-semibold text-sm flex-shrink-0" style={{ backgroundColor: primaria }}>
-                      {cargo.nome.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold text-sm text-slate-900">{cargo.nome}</p>
-                        {cargo.isProtegido && (
-                          <StatusPill tone="amber">
-                            <Shield size={11} /> Protegido
-                          </StatusPill>
+          <div className="space-y-6">
+            {grupos.map(grupo => (
+              <section key={grupo.key} aria-labelledby={`cargo-grupo-${grupo.key}`}>
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="inline-flex size-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    {grupo.icon}
+                  </span>
+                  <h2 id={`cargo-grupo-${grupo.key}`} className="text-xs font-bold uppercase tracking-widest text-primary">
+                    {grupo.label}
+                    <span className="ml-2 font-normal normal-case tracking-normal text-slate-400">
+                      {grupo.items.length} cargo{grupo.items.length !== 1 ? 's' : ''}
+                    </span>
+                  </h2>
+                  <div className="h-px flex-1 bg-primary/15" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {grupo.items.map(cargo => (
+                    <Card key={cargo.id} className="p-5 border-primary/20 hover:-translate-y-0.5 hover:shadow-md transition-all">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div
+                            className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                            style={{ backgroundColor: primaria }}
+                          >
+                            {cargo.nome.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-semibold text-sm text-slate-900">{cargo.nome}</p>
+                              {cargo.isProtegido && (
+                                <StatusPill tone="amber">
+                                  <Shield size={11} /> Protegido
+                                </StatusPill>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5 truncate">{cargo.descricao || 'Sem descrição'}</p>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-600 text-white">
+                                {cargo._count.funcionarios} funcionário{cargo._count.funcionarios !== 1 ? 's' : ''}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        {!cargo.isProtegido && (
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <button onClick={() => setModal({ tipo: 'editar', cargo })} className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label={`Editar ${cargo.nome}`}>
+                              <Pencil size={14} />
+                            </button>
+                            <button onClick={() => handleDelete(cargo)} className="size-8 flex items-center justify-center rounded-lg text-red-500/70 hover:text-red-600 hover:bg-red-50 transition-colors" aria-label={`Remover ${cargo.nome}`}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{cargo.descricao || 'Sem descrição'}</p>
-                      <p className="text-xs text-slate-400 mt-1.5">
-                        {cargo._count.funcionarios} funcionário{cargo._count.funcionarios !== 1 ? 's' : ''}
-                      </p>
-                    </div>
-                  </div>
-                  {!cargo.isProtegido && (
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button onClick={() => setModal({ tipo: 'editar', cargo })} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label={`Editar ${cargo.nome}`}>
-                        <Pencil size={15} />
-                      </button>
-                      <button onClick={() => handleDelete(cargo)} className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors" aria-label={`Remover ${cargo.nome}`}>
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  )}
+                    </Card>
+                  ))}
                 </div>
-              </Card>
+              </section>
             ))}
           </div>
         )}

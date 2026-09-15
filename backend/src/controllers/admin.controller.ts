@@ -8,6 +8,7 @@ import { stripHtml } from '../utils/sanitize';
 import { escopoEmpresa } from '../utils/tenant';
 import { agoraEm, cargaHorariaDiariaDaEmpresa, fusoHorarioDaEmpresa, toUTCNoon } from '../utils/timezone';
 import { calcularResumoSalario } from '../utils/salarioMensal';
+import { classificarDia } from '../utils/contratoUtils';
 
 const criarUsuarioSchema = z.object({
   nomeCompleto: z.string().min(3, 'Nome deve ter ao menos 3 caracteres.').transform(s => stripHtml(s) ?? ''),
@@ -55,6 +56,17 @@ function minutosParaHHMM(minutos: number): string | null {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+function diasConfigFallback(cargaHorariaDiaria: number): Record<string, number> {
+  return Object.fromEntries([1, 2, 3, 4, 5, 6].map((dia) => [String(dia), cargaHorariaDiaria / 60]));
+}
+
+function statusPontoPorClassificacao(classificacao: string): 'verde' | 'amarelo' | 'vermelho' | 'incompleto' {
+  if (classificacao === 'completo') return 'verde';
+  if (classificacao === 'irregular') return 'amarelo';
+  if (classificacao === 'parcial') return 'vermelho';
+  return 'incompleto';
+}
+
 export async function listarRelatorioGeral(req: Request, res: Response) {
   const { mes, ano } = req.query as { mes?: string; ano?: string };
 
@@ -67,6 +79,15 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
   const lastDay = new Date(a, m + 1, 0).getDate();
   const inicio = toUTCNoon(`${a}-${mm}-01`);
   const fim = toUTCNoon(`${a}-${mm}-${String(lastDay).padStart(2, '0')}`);
+  const config = empresaId
+    ? await prisma.configuracaoEmpresa.findUnique({
+        where: { empresaId },
+        select: { cargaHorariaDiaria: true, toleranciaMinutos: true },
+      })
+    : null;
+  const cargaHorariaDiaria = config?.cargaHorariaDiaria ?? 480;
+  const toleranciaMinutos = config?.toleranciaMinutos ?? 10;
+  const fallbackDiasConfig = diasConfigFallback(cargaHorariaDiaria);
 
   const usuarios = await prisma.usuario.findMany({
     where: { 
@@ -81,8 +102,9 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
       tipo: true,
       registros: {
         where: { dataRegistro: { gte: inicio, lte: fim } },
-        select: { status: true, totalTrabalhado: true, dataRegistro: true },
+        select: { totalTrabalhado: true, dataRegistro: true, horaEntrada: true, saidaAlmoco: true, retornoAlmoco: true, horaSaida: true, faltou: true, feriado: true },
       },
+      tipoContrato: { select: { diasConfig: true } },
     },
     orderBy: { nomeCompleto: 'asc' },
   });
@@ -95,9 +117,9 @@ export async function listarRelatorioGeral(req: Request, res: Response) {
     email:        u.email,
     tipo:         u.tipo,
     totalDias:    u.registros.length,
-    completos:    u.registros.filter(r => r.status === 'verde').length,
-    incompletos:  u.registros.filter(r => r.status === 'amarelo' || r.status === 'incompleto').length,
-    problemas:    u.registros.filter(r => r.status === 'vermelho').length,
+    completos:    u.registros.filter(r => classificarDia(r, (u.tipoContrato?.diasConfig as Record<string, number>) ?? fallbackDiasConfig, r.dataRegistro, toleranciaMinutos) === 'completo').length,
+    parciais:     u.registros.filter(r => classificarDia(r, (u.tipoContrato?.diasConfig as Record<string, number>) ?? fallbackDiasConfig, r.dataRegistro, toleranciaMinutos) === 'parcial').length,
+    irregulares:  u.registros.filter(r => classificarDia(r, (u.tipoContrato?.diasConfig as Record<string, number>) ?? fallbackDiasConfig, r.dataRegistro, toleranciaMinutos) === 'irregular').length,
   }));
 
   const totalColaboradores = usuarios.filter(u => u.tipo === 'colaborador').length;
@@ -454,12 +476,20 @@ export async function obterRelatorioDetalhado(req: Request, res: Response) {
       deletedAt: null,
       ...escopoEmpresa(req),
     },
-    select: { id: true, nomeCompleto: true, email: true, tipo: true, salario: true, horasMensuais: true },
+    select: { id: true, nomeCompleto: true, email: true, tipo: true, salario: true, horasMensuais: true, tipoContrato: { select: { diasConfig: true } } },
   });
   if (!usuario) throw new NotFoundError('Usuário');
 
   const fuso = await fusoHorarioDaEmpresa(empresaId);
   const cargaHorariaDiaria = await cargaHorariaDiariaDaEmpresa(empresaId);
+  const config = empresaId
+    ? await prisma.configuracaoEmpresa.findUnique({
+        where: { empresaId },
+        select: { toleranciaMinutos: true },
+      })
+    : null;
+  const toleranciaMinutos = config?.toleranciaMinutos ?? 10;
+  const diasConfig = (usuario.tipoContrato?.diasConfig as Record<string, number>) ?? diasConfigFallback(cargaHorariaDiaria);
   const now = agoraEm(fuso);
   const m = mes ? parseInt(mes) - 1 : now.getUTCMonth();
   const a = ano ? parseInt(ano) : now.getUTCFullYear();
@@ -476,8 +506,10 @@ export async function obterRelatorioDetalhado(req: Request, res: Response) {
 
   const registrosComExtras = registros.map((registro) => {
     const minutosTrabalhados = tempoParaMinutos(registro.totalTrabalhado);
+    const classificacao = classificarDia(registro, diasConfig, registro.dataRegistro, toleranciaMinutos);
     return {
       ...registro,
+      status: statusPontoPorClassificacao(classificacao),
       horasExtras: minutosParaHHMM(minutosTrabalhados - cargaHorariaDiaria),
     };
   });

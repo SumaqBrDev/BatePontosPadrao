@@ -41,7 +41,7 @@ export function calcularHorasMensuais(diasConfig: Record<string, number>): numbe
 }
 
 export function temDireitoAlmoco(diasConfig: Record<string, number>, data: Date): boolean {
-  return horasDoContratoNoDia(diasConfig, data) > 8;
+  return horasDoContratoNoDia(diasConfig, data) >= 8;
 }
 
 function tempoParaMinutos(valor: string | null | undefined): number {
@@ -54,17 +54,18 @@ export function classificarDia(
   registro: RegistroParaClassificacao,
   diasConfig: Record<string, number>,
   data: Date,
+  toleranciaMinutos = 10,
 ): ClassificacaoDia {
   const horasContrato = horasDoContratoNoDia(diasConfig, data);
   if (horasContrato === 0 || registro.feriado) return 'nao_laboral';
   if (registro.faltou) return 'falta';
 
-  const temAlmocoObrigatorio = horasContrato > 8;
+  const temAlmocoObrigatorio = horasContrato >= 8;
   const temMarcacoesObrigatorias = Boolean(registro.horaEntrada && registro.horaSaida)
     && (!temAlmocoObrigatorio || Boolean(registro.saidaAlmoco && registro.retornoAlmoco));
   if (!temMarcacoesObrigatorias) return 'parcial';
 
-  return tempoParaMinutos(registro.totalTrabalhado) >= horasContrato * 60
+  return tempoParaMinutos(registro.totalTrabalhado) >= horasContrato * 60 - toleranciaMinutos
     ? 'completo'
     : 'irregular';
 }

@@ -12,6 +12,7 @@ const atualizarConfigAdminSchema = z.object({
   cargaHorariaDiaria: z.number().int().min(1, 'Carga horária deve ser positiva.').optional(),
   tempoAlmocoMaximo: z.number().int().min(0, 'Tempo de almoço não pode ser negativo.').optional(),
   sabadoSimplificado: z.boolean().optional(),
+  toleranciaMinutos: z.number().int().min(0, 'Tolerância não pode ser negativa.').max(60, 'Tolerância máxima é 60 minutos.').optional(),
 });
 
 const atualizarConfigSuperAdminSchema = atualizarConfigAdminSchema.extend({
@@ -54,6 +55,7 @@ export async function obterMinhaEmpresa(req: Request, res: Response) {
       cargaHorariaDiaria: config.cargaHorariaDiaria,
       tempoAlmocoMaximo: config.tempoAlmocoMaximo,
       sabadoSimplificado: config.sabadoSimplificado,
+      toleranciaMinutos: config.toleranciaMinutos,
       fusoHorario: config.fusoHorario,
     },
   });
@@ -96,6 +98,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
   if (body.cargaHorariaDiaria !== undefined) configData.cargaHorariaDiaria = body.cargaHorariaDiaria;
   if (body.tempoAlmocoMaximo !== undefined) configData.tempoAlmocoMaximo = body.tempoAlmocoMaximo;
   if (body.sabadoSimplificado !== undefined) configData.sabadoSimplificado = body.sabadoSimplificado;
+  if (body.toleranciaMinutos !== undefined) configData.toleranciaMinutos = body.toleranciaMinutos;
 
   if (Object.keys(configData).length > 0) {
     // Upsert: cria se não existir
@@ -112,7 +115,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
       await prisma.configuracaoEmpresa.create({
         data: {
           empresaId,
-          ...configData as { cargaHorariaDiaria?: number; tempoAlmocoMaximo?: number; sabadoSimplificado?: boolean },
+          ...configData as { cargaHorariaDiaria?: number; tempoAlmocoMaximo?: number; sabadoSimplificado?: boolean; toleranciaMinutos?: number },
         },
       });
     }
@@ -137,6 +140,7 @@ export async function atualizarMinhaEmpresa(req: Request, res: Response) {
       cargaHorariaDiaria: config?.cargaHorariaDiaria ?? 480,
       tempoAlmocoMaximo: config?.tempoAlmocoMaximo ?? 60,
       sabadoSimplificado: config?.sabadoSimplificado ?? true,
+      toleranciaMinutos: config?.toleranciaMinutos ?? 10,
       fusoHorario: resolverFusoHorario(config?.fusoHorario),
     },
   });

@@ -11,20 +11,42 @@ describe('contratoUtils', () => {
     expect(calcularHorasMensuais({ '1': 7, '2': 7, '3': 7, '4': 7, '5': 7 })).toBe(152);
   });
 
-  it('exige almoço apenas quando as horas contratuais são estritamente maiores que oito', () => {
-    expect(temDireitoAlmoco({ '1': 8 }, new Date('2026-09-14T12:00:00Z'))).toBe(false);
+  it('exige almoço quando as horas contratuais são oito ou mais', () => {
+    expect(temDireitoAlmoco({ '1': 8 }, new Date('2026-09-14T12:00:00Z'))).toBe(true);
     expect(temDireitoAlmoco({ '1': 9 }, new Date('2026-09-14T12:00:00Z'))).toBe(true);
     expect(temDireitoAlmoco({}, new Date('2026-09-14T12:00:00Z'))).toBe(false);
   });
 
   it('classifica dias não laborais, faltas, parciais, irregulares e completos', () => {
     const monday = new Date('2026-09-14T12:00:00Z');
-    const completo = { horaEntrada: new Date(), horaSaida: new Date(), totalTrabalhado: '08:00', faltou: false };
+    const completo = {
+      horaEntrada: new Date(),
+      saidaAlmoco: new Date(),
+      retornoAlmoco: new Date(),
+      horaSaida: new Date(),
+      totalTrabalhado: '08:00',
+      faltou: false,
+    };
     expect(classificarDia(completo, {}, monday)).toBe('nao_laboral');
     expect(classificarDia({ ...completo, faltou: true }, fulltime, monday)).toBe('falta');
     expect(classificarDia({ ...completo, horaSaida: null }, fulltime, monday)).toBe('parcial');
     expect(classificarDia({ ...completo, totalTrabalhado: '06:00' }, fulltime, monday)).toBe('irregular');
     expect(classificarDia(completo, fulltime, monday)).toBe('completo');
+  });
+
+  it('classifica como completo dentro da tolerância configurável', () => {
+    const monday = new Date('2026-09-14T12:00:00Z');
+    const registro = {
+      horaEntrada: new Date(),
+      saidaAlmoco: new Date(),
+      retornoAlmoco: new Date(),
+      horaSaida: new Date(),
+      totalTrabalhado: '07:50',
+      faltou: false,
+    };
+
+    expect(classificarDia(registro, fulltime, monday, 10)).toBe('completo');
+    expect(classificarDia(registro, fulltime, monday, 5)).toBe('irregular');
   });
 
   it('does not subtract lunch when the contract does not require it', () => {

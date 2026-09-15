@@ -92,63 +92,59 @@ export default function CursosPage() {
             </button>
           </Card>
         ) : (
-          cursos.map(curso => (
-            <Card
-              key={curso.id}
-              className="p-5 border-l-4 border-l-primary hover:-translate-y-0.5 hover:shadow-md hover:border-primary/30 transition-all cursor-pointer"
-              onClick={() => navigate(`/admin/cursos/${curso.id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  navigate(`/admin/cursos/${curso.id}`);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              aria-label={`Abrir curso ${curso.nome}`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div
-                    className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
-                    style={{ backgroundColor: primaria }}
-                  >
-                    {curso.nome.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-slate-900">{curso.nome}</p>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{curso.descricao || 'Sem descrição'}</p>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white">
-                        {curso._count.aulas} aula{curso._count.aulas !== 1 ? 's' : ''}
-                      </span>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-600 text-white">
-                        {curso._count.turmas} turma{curso._count.turmas !== 1 ? 's' : ''}
-                      </span>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {cursos.map(curso => (
+              <Card key={curso.id} className="p-5 border-primary/20 hover:-translate-y-0.5 hover:shadow-md transition-all">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div
+                      className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                      style={{ backgroundColor: primaria }}
+                    >
+                      {curso.nome.charAt(0)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-slate-900">{curso.nome}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">{curso.descricao || 'Sem descrição'}</p>
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white">
+                          {curso._count.aulas} aula{curso._count.aulas !== 1 ? 's' : ''}
+                        </span>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-600 text-white">
+                          {curso._count.turmas} turma{curso._count.turmas !== 1 ? 's' : ''}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => setModal({ tipo: 'editar', curso })}
+                      className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                      aria-label="Editar curso"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => setCursoParaEliminar(curso)}
+                      className="size-8 flex items-center justify-center rounded-lg text-red-500/70 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      aria-label="Eliminar curso"
+                      title="Eliminar curso"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <button
+                      onClick={() => navigate(`/admin/cursos/${curso.id}`)}
+                      className="size-8 flex items-center justify-center rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                      aria-label={`Abrir curso ${curso.nome}`}
+                      title="Ver detalhes"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={e => { e.stopPropagation(); setModal({ tipo: 'editar', curso }); }}
-                    className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                    aria-label="Editar curso"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    onClick={e => { e.stopPropagation(); setCursoParaEliminar(curso); }}
-                    className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                    aria-label="Eliminar curso"
-                    title="Eliminar curso"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                  <ChevronRight size={16} className="text-slate-300" />
-                </div>
-              </div>
-            </Card>
-          ))
+              </Card>
+            ))}
+          </div>
         )}
       </div>
 

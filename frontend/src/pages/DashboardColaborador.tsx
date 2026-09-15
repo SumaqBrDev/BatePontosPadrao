@@ -24,8 +24,8 @@ const STATUS_COLOR: Record<string, string> = {
 
 const STATUS_LABEL: Record<string, string> = {
   verde:      'Completo',
-  amarelo:    'Incompleto',
-  vermelho:   'Horas Extra / Irregular',
+  amarelo:    'Irregular',
+  vermelho:   'Parcial',
   incompleto: 'Em andamento',
 };
 

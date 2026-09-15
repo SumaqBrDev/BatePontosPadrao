@@ -50,8 +50,8 @@ interface Dados {
 
 const STATUS_CONFIG = {
   verde:      { dot: 'bg-primary',    cls: 'bg-primary/10 border-primary/25 text-primary',        label: 'Completo' },
-  amarelo:    { dot: 'bg-amber-400',  cls: 'bg-amber-50 border-amber-200 text-amber-700',          label: 'Incompleto' },
-  vermelho:   { dot: 'bg-red-500',    cls: 'bg-red-50 border-red-200 text-red-700',                label: 'Irregular' },
+  amarelo:    { dot: 'bg-amber-400',  cls: 'bg-amber-50 border-amber-200 text-amber-700',          label: 'Irregular' },
+  vermelho:   { dot: 'bg-red-500',    cls: 'bg-red-50 border-red-200 text-red-700',                label: 'Parcial' },
   incompleto: { dot: 'bg-slate-400',  cls: 'bg-slate-100 border-slate-200 text-slate-600',         label: 'Pendente' },
 };
 

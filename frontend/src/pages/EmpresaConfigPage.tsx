@@ -15,6 +15,7 @@ interface EmpresaConfig {
   cargaHorariaDiaria: number;
   tempoAlmocoMaximo: number;
   sabadoSimplificado: boolean;
+  toleranciaMinutos: number;
   fusoHorario: string;
 }
 
@@ -46,6 +47,7 @@ export default function EmpresaConfigPage() {
   const [cargaHoraria, setCargaHoraria] = useState(480);
   const [tempoAlmoco, setTempoAlmoco] = useState(60);
   const [sabadoSimplificado, setSabadoSimplificado] = useState(true);
+  const [toleranciaMinutos, setToleranciaMinutos] = useState(10);
 
   const carregar = useCallback(async () => {
     try {
@@ -58,6 +60,7 @@ export default function EmpresaConfigPage() {
       setCargaHoraria(c.cargaHorariaDiaria);
       setTempoAlmoco(c.tempoAlmocoMaximo);
       setSabadoSimplificado(c.sabadoSimplificado ?? true);
+      setToleranciaMinutos(c.toleranciaMinutos ?? 10);
     } catch {
       setErro('Erro ao carregar configurações da empresa.');
     } finally {
@@ -117,6 +120,7 @@ export default function EmpresaConfigPage() {
     setCargaHoraria(config.cargaHorariaDiaria);
     setTempoAlmoco(config.tempoAlmocoMaximo);
     setSabadoSimplificado(config.sabadoSimplificado ?? true);
+    setToleranciaMinutos(config.toleranciaMinutos ?? 10);
     setErro('');
     setSuccess(false);
   };
@@ -132,6 +136,7 @@ export default function EmpresaConfigPage() {
         cargaHorariaDiaria: cargaHoraria,
         tempoAlmocoMaximo: tempoAlmoco,
         sabadoSimplificado,
+        toleranciaMinutos,
       };
       // Apenas super_admin pode enviar nome
       if (usuario?.tipo === 'super_admin') {
@@ -420,6 +425,28 @@ export default function EmpresaConfigPage() {
                     <span>0min</span>
                     <span>3h</span>
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="empresa-tolerancia-minutos" className={labelCls}>Tolerância de Jornada (minutos)</label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id="empresa-tolerancia-minutos"
+                      type="number"
+                      min={0}
+                      max={60}
+                      step={1}
+                      value={toleranciaMinutos}
+                      onChange={e => setToleranciaMinutos(Math.min(60, Math.max(0, Number(e.target.value) || 0)))}
+                      className={inputCls}
+                    />
+                    <span className="text-sm font-semibold text-slate-900 min-w-[70px] text-right">
+                      {toleranciaMinutos}min
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Margem para considerar um dia completo mesmo quando faltam poucos minutos. Padrão: 10 min.
+                  </p>
                 </div>
               </Card>
             )}

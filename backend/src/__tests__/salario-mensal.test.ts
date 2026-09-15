@@ -6,8 +6,8 @@ const registro = (totalTrabalhado: string, data = '2026-09-14') => ({
   totalTrabalhado,
   horaEntrada: new Date(`${data}T08:00:00Z`),
   horaSaida: new Date(`${data}T17:00:00Z`),
-  saidaAlmoco: null,
-  retornoAlmoco: null,
+  saidaAlmoco: new Date(`${data}T12:00:00Z`),
+  retornoAlmoco: new Date(`${data}T13:00:00Z`),
   faltou: false,
   feriado: false,
 });

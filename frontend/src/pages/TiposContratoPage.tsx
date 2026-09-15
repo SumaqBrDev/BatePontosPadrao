@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ClipboardList, Clock, Clock3, Hourglass, Pencil, Plus, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import api from '../services/api';
 import AppShell from '../components/AppShell';
-import { BackButton, Card, Modal, Spinner, StatusPill, btnDanger, btnOutline, btnOutlineSm, btnPrimary, inputCls, labelCls, thCls } from '../components/ui';
+import { BackButton, Card, Modal, Spinner, btnDanger, btnOutline, btnPrimary, inputCls, labelCls } from '../components/ui';
+import { useAuth } from '../contexts/useAuth';
 import type { TipoContrato, TipoContratoBase } from '../types/contrato';
 
 const DIAS = [
@@ -13,6 +15,12 @@ const NOME_TIPO: Record<TipoContratoBase, string> = {
   fulltime: 'Full Time',
   meio_periodo: 'Meio Período',
   por_horas: 'Por Horas',
+};
+
+const TIPO_ICONS: Record<TipoContratoBase, ReactNode> = {
+  fulltime: <Clock size={14} />,
+  meio_periodo: <Clock3 size={14} />,
+  por_horas: <Hourglass size={14} />,
 };
 
 const DEFAULTS: Record<TipoContratoBase, Record<string, number>> = {
@@ -87,14 +95,14 @@ function ModalContrato({ contrato, onClose, onSaved }: { contrato: TipoContrato 
       onSaved();
       onClose();
     } catch (err: unknown) {
-      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível salvar o contrato.');
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível salvar o tipo de contrato.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal title={editando ? 'Editar contrato' : 'Novo contrato'} onClose={onClose} maxWidth="max-w-2xl">
+    <Modal title={editando ? 'Editar tipo de contrato' : 'Novo tipo de contrato'} onClose={onClose} maxWidth="max-w-2xl">
       <div className="p-6 space-y-4">
         {erro && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700" role="alert">{erro}</div>}
         <div>
@@ -137,7 +145,7 @@ function ModalContrato({ contrato, onClose, onSaved }: { contrato: TipoContrato 
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className={btnOutline}>Cancelar</button>
-          <button type="button" onClick={() => void salvar()} disabled={loading} className={btnPrimary}>{loading ? <Spinner className="size-4" /> : 'Salvar contrato'}</button>
+          <button type="button" onClick={() => void salvar()} disabled={loading} className={btnPrimary}>{loading ? <Spinner className="size-4" /> : 'Salvar tipo de contrato'}</button>
         </div>
       </div>
     </Modal>
@@ -145,6 +153,8 @@ function ModalContrato({ contrato, onClose, onSaved }: { contrato: TipoContrato 
 }
 
 export default function TiposContratoPage() {
+  const { empresaBranding } = useAuth();
+  const primaria = empresaBranding?.corPrimaria || '#1e4fd6';
   const [contratos, setContratos] = useState<TipoContrato[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -160,13 +170,22 @@ export default function TiposContratoPage() {
       const { data } = await api.get('/admin/contratos');
       setContratos(data.dados ?? []);
     } catch (err: unknown) {
-      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível carregar os contratos.');
+      setErro((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível carregar os tipos de contrato.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => { void carregar(); }, [carregar]);
+
+  const grupos = (['fulltime', 'meio_periodo', 'por_horas'] as TipoContratoBase[])
+    .map(tipoBase => ({
+      tipoBase,
+      label: NOME_TIPO[tipoBase],
+      icon: TIPO_ICONS[tipoBase],
+      items: contratos.filter(contrato => contrato.tipoBase === tipoBase),
+    }))
+    .filter(grupo => grupo.items.length > 0);
 
   const excluir = async () => {
     if (!deleteTarget) return;
@@ -177,20 +196,20 @@ export default function TiposContratoPage() {
       setContratos((atual) => atual.filter((contrato) => contrato.id !== deleteTarget.id));
       setDeleteTarget(null);
     } catch (err: unknown) {
-      setDeleteError((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível desativar o contrato.');
+      setDeleteError((err as { response?: { data?: { mensagem?: string } } })?.response?.data?.mensagem || 'Não foi possível desativar o tipo de contrato.');
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <AppShell title="Contratos" subtitle="Jornadas e tetos mensais da equipe">
+    <AppShell title="Tipos de Contrato" subtitle="Modelos de jornada e configuração de dias">
       {formTarget !== undefined && <ModalContrato contrato={formTarget} onClose={() => setFormTarget(undefined)} onSaved={() => void carregar()} />}
       {deleteTarget && (
-        <Modal title="Desativar contrato" onClose={() => { setDeleteTarget(null); setDeleteError(''); }}>
+        <Modal title="Desativar tipo de contrato" onClose={() => { setDeleteTarget(null); setDeleteError(''); }}>
           <div className="space-y-4 p-6">
             {deleteError && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700" role="alert">{deleteError}</div>}
-            <p className="text-sm text-slate-600">Deseja desativar o contrato <strong className="text-slate-900">{deleteTarget.nome}</strong>?</p>
+            <p className="text-sm text-slate-600">Deseja desativar o tipo de contrato <strong className="text-slate-900">{deleteTarget.nome}</strong>?</p>
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Se houver colaboradores ativos atribuídos, a exclusão será bloqueada e os nomes serão mostrados aqui para que sejam reatribuídos primeiro.</p>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => { setDeleteTarget(null); setDeleteError(''); }} className={btnOutline}>Cancelar</button>
@@ -202,31 +221,87 @@ export default function TiposContratoPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BackButton to="/admin" label="Voltar ao Dashboard" />
-          <button type="button" onClick={() => setFormTarget(null)} className={btnPrimary}><Plus size={16} /> Novo contrato</button>
+          <button type="button" onClick={() => setFormTarget(null)} className={btnPrimary}><Plus size={16} /> Novo tipo de contrato</button>
         </div>
         {erro && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700" role="alert">{erro}</div>}
-        <Card className="overflow-hidden">
-          {loading ? <div className="flex justify-center py-16"><Spinner /></div> : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="border-b border-slate-200 bg-slate-50"><tr>
-                  <th className={`${thCls} pl-6 text-left`}>Contrato</th><th className={`${thCls} text-left`}>Tipo</th><th className={`${thCls} text-right`}>Horas/mês</th><th className={`${thCls} text-left`}>Jornada</th><th className={`${thCls} text-left`}>Status</th><th className={`${thCls} pr-6 text-right`}>Ações</th>
-                </tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {contratos.map((contrato) => <tr key={contrato.id} className="hover:bg-slate-50">
-                    <td className="p-4 pl-6 text-sm font-semibold text-slate-900">{contrato.nome}</td>
-                    <td className="p-4"><StatusPill tone={contrato.tipoBase === 'por_horas' ? 'purple' : 'primary'}>{NOME_TIPO[contrato.tipoBase]}</StatusPill></td>
-                    <td className="p-4 text-right text-sm font-semibold text-slate-700">{contrato.horasMensuais}h</td>
-                    <td className="p-4 text-xs text-slate-500">{horarioResumo(contrato.diasConfig ?? {})}</td>
-                    <td className="p-4"><StatusPill tone={contrato.ativo ? 'green' : 'neutral'} dot>{contrato.ativo ? 'Ativo' : 'Inativo'}</StatusPill></td>
-                    <td className="p-4 pr-6"><div className="flex justify-end gap-2"><button type="button" onClick={() => setFormTarget(contrato)} className={btnOutlineSm}><Pencil size={14} /> Editar</button><button type="button" onClick={() => setDeleteTarget(contrato)} className={`${btnOutlineSm} border-red-200 text-red-700 hover:bg-red-50`}><Trash2 size={14} /> Desativar</button></div></td>
-                  </tr>)}
-                  {contratos.length === 0 && <tr><td colSpan={6} className="p-16 text-center text-sm text-slate-500"><ClipboardList className="mx-auto mb-3 text-slate-300" size={32} />Nenhum contrato ativo cadastrado.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+        {loading ? (
+          <div className="flex justify-center py-16"><Spinner /></div>
+        ) : contratos.length === 0 ? (
+          <Card className="text-center py-16">
+            <ClipboardList className="mx-auto mb-3 text-slate-300" size={32} />
+            <p className="text-slate-500 font-semibold text-sm">Nenhum tipo de contrato cadastrado.</p>
+            <p className="text-xs text-slate-400 mt-2">Crie modelos de jornada para classificar pontos e métricas corretamente.</p>
+          </Card>
+        ) : (
+          <div className="space-y-6">
+            {grupos.map(grupo => (
+              <section key={grupo.tipoBase} aria-labelledby={`contrato-grupo-${grupo.tipoBase}`}>
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="inline-flex size-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    {grupo.icon}
+                  </span>
+                  <h2 id={`contrato-grupo-${grupo.tipoBase}`} className="text-xs font-bold uppercase tracking-widest text-primary">
+                    {grupo.label}
+                    <span className="ml-2 font-normal normal-case tracking-normal text-slate-400">
+                      {grupo.items.length} tipo{grupo.items.length !== 1 ? 's' : ''}
+                    </span>
+                  </h2>
+                  <div className="h-px flex-1 bg-primary/15" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {grupo.items.map(contrato => (
+                    <Card key={contrato.id} className={`p-5 ${contrato.ativo ? 'border-primary/20' : 'border-slate-200'} hover:-translate-y-0.5 hover:shadow-md transition-all`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div
+                            className="size-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                            style={{ backgroundColor: primaria }}
+                          >
+                            {contrato.nome.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-slate-900">{contrato.nome}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{contrato.horasMensuais}h/mês</p>
+                            <p className="text-xs text-slate-400 mt-1 truncate">{horarioResumo(contrato.diasConfig ?? {})}</p>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-600 text-white">
+                                {NOME_TIPO[contrato.tipoBase]}
+                              </span>
+                              {!contrato.ativo && (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">
+                                  Inativo
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setFormTarget(contrato)}
+                            className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                            aria-label={`Editar ${contrato.nome}`}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(contrato)}
+                            className="size-8 flex items-center justify-center rounded-lg text-red-500/70 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            aria-label={`Desativar ${contrato.nome}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     </AppShell>
   );

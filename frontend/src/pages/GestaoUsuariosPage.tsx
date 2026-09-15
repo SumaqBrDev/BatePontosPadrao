@@ -492,7 +492,7 @@ function ModalEditarUsuario({ usuario, onClose, onSaved }: { usuario: Usuario; o
                 </select>
               )} />
               {erroContratos && <p className="mt-1 text-xs font-medium text-red-600" role="alert">{erroContratos}</p>}
-              {contratoSelecionado && <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.06] p-3 text-xs text-slate-700"><strong className="text-primary">Horas mensais: {contratoSelecionado.horasMensuais}h</strong>{' · '}{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((dia, index) => `${dia} ${contratoSelecionado.diasConfig[String(index + 1)] ?? 0}h`).join(', ')}{' · '}Almoço: dias &gt; 8h</div>}
+              {contratoSelecionado && <div className="mt-2 rounded-lg border border-primary/20 bg-primary/[0.06] p-3 text-xs text-slate-700"><strong className="text-primary">Horas mensais: {contratoSelecionado.horasMensuais}h</strong>{' · '}{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((dia, index) => `${dia} ${contratoSelecionado.diasConfig[String(index + 1)] ?? 0}h`).join(', ')}{' · '}Almoço: dias ≥ 8h</div>}
             </div>
             {!tipoContratoId && <div>
               <label className={labelCls}>Horas por mês</label>
