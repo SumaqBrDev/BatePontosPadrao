@@ -41,6 +41,7 @@ export default function DashboardAdmin() {
     status: string;
     daysRemaining: number | null;
     trialEndsAt: string | null;
+    billingMode?: string;
   } | null>(null);
 
   const hoje = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
@@ -69,6 +70,7 @@ export default function DashboardAdmin() {
           status: subRes.data.dados.status,
           daysRemaining: subRes.data.dados.daysRemaining,
           trialEndsAt: subRes.data.dados.trialEndsAt,
+          billingMode: subRes.data.dados.billingMode,
         });
       }
     } finally {
@@ -111,7 +113,7 @@ export default function DashboardAdmin() {
       subtitle={`Visão geral · ${mesNome} ${ano}`}
     >
       <PageHeader title="Painel Administrativo" description="Visão geral e acompanhamento da equipe." />
-      <div className="space-y-6">
+      <div className="mt-6 space-y-6">
         {logado?.alerta?.tipo === 'grace_period_admin' && (
           <div className="bg-red-50 border border-red-300 rounded-xl p-4 flex items-start gap-3" role="alert">
             <AlertCircle size={22} className="text-red-600 shrink-0 mt-0.5" />
@@ -133,16 +135,16 @@ export default function DashboardAdmin() {
           </div>
         )}
 
-        {/* Subscription Status Banner */}
-        {subscriptionStatus && (
+        {/* Subscription Status Banner — hidden for free_forever companies */}
+        {subscriptionStatus && subscriptionStatus.billingMode !== 'free_forever' && (
           <>
             {subscriptionStatus.status === 'trialing' && subscriptionStatus.daysRemaining !== null && subscriptionStatus.daysRemaining > 0 && (
-              <div key="trial-banner" className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div key="trial-banner" className="bg-amber-600 rounded-xl p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <Calendar size={22} className="text-amber-600" />
+                  <Calendar size={22} className="text-white" />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Trial ativo</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-semibold text-white">Trial ativo</p>
+                    <p className="text-xs text-white/70">
                       {subscriptionStatus.daysRemaining} dia{subscriptionStatus.daysRemaining !== 1 ? 's' : ''} restante{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}
                     </p>
                   </div>
