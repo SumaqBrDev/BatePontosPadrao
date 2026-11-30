@@ -411,6 +411,7 @@ Este projeto utiliza um modelo de **Licenciamento Duplo (Dual Licensing)**:
    Se você deseja integrar o **Bate Pontos Padrão** em um produto fechado, oferecer como SaaS proprietário sem liberar seu código-fonte ou precisa de suporte dedicado e personalização, entre em contato para adquirir uma **Licença Comercial**:
    * **Contato:** jose.rocah.pe@gmail.com
 
+Consulte os detalhes em [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
 ---
 
 ## 👥 Contato & Suporte
