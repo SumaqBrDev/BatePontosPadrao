@@ -400,11 +400,16 @@ Internet → Nginx (443/80) →
 
 ---
 
-## 📄 Licença
+## 📄 Licença & Uso Comercial
 
-**Proprietário — Jumper Escola / StratAi Consulting**  
-Uso restrito a clientes e parceiros autorizados.  
-Não distribuir, copiar ou modificar sem autorização prévia por escrito.
+Este projeto utiliza um modelo de **Licenciamento Duplo (Dual Licensing)**:
+
+1. **Licença Open Source (GNU AGPL v3.0):**
+   Você pode usar, estudar, modificar e distribuir este software gratuitamente sob os termos da licença [GNU Affero General Public License v3.0](LICENSE). Se você modificar o código ou utilizá-lo para oferecer um serviço em rede (SaaS), é **obrigatório** disponibilizar o código-fonte completo das suas modificações sob a mesma licença AGPL v3.0.
+
+2. **Licença Comercial (Proprietária):**
+   Se você deseja integrar o **Bate Pontos Padrão** em um produto fechado, oferecer como SaaS proprietário sem liberar seu código-fonte ou precisa de suporte dedicado e personalização, entre em contato para adquirir uma **Licença Comercial**:
+   * **Contato:** jose.rocah.pe@gmail.com
 
 ---
 
